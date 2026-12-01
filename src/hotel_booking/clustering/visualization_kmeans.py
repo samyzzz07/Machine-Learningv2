@@ -26,13 +26,26 @@ def plot_kmeans_validation(features, labels, centers, path):
     FigureCanvasAgg(figure)
     scatter, sizes = figure.subplots(1, 2, width_ratios=(2, 1))
     assignments = scatter.scatter(
-        points[:, 0], points[:, 1], c=labels, cmap="tab20",
-        vmin=-0.5, vmax=len(centers) - 0.5, s=8, alpha=0.55, linewidths=0,
+        points[:, 0],
+        points[:, 1],
+        c=labels,
+        cmap="tab20",
+        vmin=-0.5,
+        vmax=len(centers) - 0.5,
+        s=8,
+        alpha=0.55,
+        linewidths=0,
     )
     scatter.scatter(
-        projected_centers[:, 0], projected_centers[:, 1],
-        c=cluster_ids, cmap=assignments.cmap, norm=assignments.norm,
-        marker="X", s=100, edgecolors="black", label="Centroids",
+        projected_centers[:, 0],
+        projected_centers[:, 1],
+        c=cluster_ids,
+        cmap=assignments.cmap,
+        norm=assignments.norm,
+        marker="X",
+        s=100,
+        edgecolors="black",
+        label="Centroids",
     )
     scatter.set(xlabel=x_label, ylabel=y_label, title="Validation assignments")
     scatter.legend(loc="best")

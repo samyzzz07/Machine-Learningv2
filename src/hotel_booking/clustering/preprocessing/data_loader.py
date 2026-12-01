@@ -1,4 +1,5 @@
 """Load Phase 1 bookings and prepare features shared by clustering experiments."""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -42,12 +43,14 @@ def load_demo(n=3000):
     X = StandardScaler().fit_transform(np.hstack([numeric, categorical]))
     lead = rng.integers(1, 180, n)
     arrival = pd.Timestamp("2015-07-01") + pd.to_timedelta(rng.integers(0, 790, n), unit="D")
-    meta = pd.DataFrame({
-        COL_TIME: arrival - pd.to_timedelta(lead, unit="D"),
-        COL_CANCEL: (rng.random(n) < (0.12 + 0.10 * group)).astype(int),
-        COL_ADR: 75 + 20 * group + rng.normal(0, 10, n),
-        "LeadTime": lead
-    })
+    meta = pd.DataFrame(
+        {
+            COL_TIME: arrival - pd.to_timedelta(lead, unit="D"),
+            COL_CANCEL: (rng.random(n) < (0.12 + 0.10 * group)).astype(int),
+            COL_ADR: 75 + 20 * group + rng.normal(0, 10, n),
+            "LeadTime": lead,
+        }
+    )
     return X, meta
 
 
@@ -56,8 +59,13 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
     df = pd.read_csv(path)
 
     raw_required = [
-        "StaysInWeekendNights", "StaysInWeekNights", "Adults", "Children",
-        "Babies", "PreviousCancellations", "PreviousBookingsNotCanceled"
+        "StaysInWeekendNights",
+        "StaysInWeekNights",
+        "Adults",
+        "Children",
+        "Babies",
+        "PreviousCancellations",
+        "PreviousBookingsNotCanceled",
     ]
     missing_raw = [col for col in raw_required if col not in df.columns]
     if missing_raw:
@@ -68,12 +76,7 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
     df["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
     df["HasPreviousBookings"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
 
-    numeric_features = [
-        "LeadTime",
-        "TotalNights",
-        "TotalGuests",
-        "TotalOfSpecialRequests"
-    ]
+    numeric_features = ["LeadTime", "TotalNights", "TotalGuests", "TotalOfSpecialRequests"]
 
     if use_adr:
         df["ADR_clipped"] = df["ADR"]  # clipped after the split
@@ -100,16 +103,8 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
     if missing_columns:
         raise ValueError(f"Missing columns: {missing_columns}")
 
-    df_rest, df_predict = train_test_split(
-        df,
-        test_size=0.10,
-        random_state=SEED
-    )
-    df_train, df_val = train_test_split(
-        df_rest,
-        test_size=0.20 / 0.90,
-        random_state=SEED
-    )
+    df_rest, df_predict = train_test_split(df, test_size=0.10, random_state=SEED)
+    df_train, df_val = train_test_split(df_rest, test_size=0.20 / 0.90, random_state=SEED)
     if use_adr:
         adr_cap = df_train["ADR"].quantile(0.99)
         for part in (df, df_train, df_val, df_predict):
@@ -122,27 +117,32 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
 
 
 def build_preprocessor(feature_groups):
-    linear_pipeline = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler())
-    ])
+    linear_pipeline = Pipeline(
+        steps=[("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]
+    )
 
-    log_pipeline = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
-        ("scaler", StandardScaler())
-    ])
+    log_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+            ("scaler", StandardScaler()),
+        ]
+    )
 
-    categorical_pipeline = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OneHotEncoder(handle_unknown="ignore", min_frequency=MIN_CAT_FREQ))
-    ])
+    categorical_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("encoder", OneHotEncoder(handle_unknown="ignore", min_frequency=MIN_CAT_FREQ)),
+        ]
+    )
 
-    return ColumnTransformer(transformers=[
-        ("num_linear", linear_pipeline, feature_groups.linear_features),
-        ("num_log", log_pipeline, feature_groups.log_features),
-        ("cat", categorical_pipeline, feature_groups.categorical_features)
-    ])
+    return ColumnTransformer(
+        transformers=[
+            ("num_linear", linear_pipeline, feature_groups.linear_features),
+            ("num_log", log_pipeline, feature_groups.log_features),
+            ("cat", categorical_pipeline, feature_groups.categorical_features),
+        ]
+    )
 
 
 def load_real_data(path=DATA_PATH):

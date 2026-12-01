@@ -1,4 +1,5 @@
 """Run the Phase 1 K-means training, evaluation, and artifact export."""
+
 from datetime import datetime
 
 import joblib
@@ -47,10 +48,8 @@ def run_kmeans(n_clusters=N_CLUSTERS):
 
     print("Training completed!")
 
-
     train_labels = model.predict(X_train)
     val_labels = model.predict(X_val)
-
 
     kmeans = model.named_steps["kmeans"]
     fitted_preprocessor = model.named_steps["preprocessor"]
@@ -72,25 +71,20 @@ def run_kmeans(n_clusters=N_CLUSTERS):
             X_train_processed,
             train_labels,
             sample_size=min(3000, len(train_labels)),
-            random_state=SEED
+            random_state=SEED,
         )
         print("Training Silhouette Score:", train_silhouette)
 
     if 2 <= len(set(val_labels)) < len(val_labels):
         val_silhouette = silhouette_score(
-            X_val_processed,
-            val_labels,
-            sample_size=min(3000, len(val_labels)),
-            random_state=SEED
+            X_val_processed, val_labels, sample_size=min(3000, len(val_labels)), random_state=SEED
         )
         print("Validation Silhouette Score:", val_silhouette)
     else:
         print("Validation Silhouette Score cannot be calculated.")
 
     X_val_dense = (
-        X_val_processed.toarray()
-        if hasattr(X_val_processed, "toarray")
-        else X_val_processed
+        X_val_processed.toarray() if hasattr(X_val_processed, "toarray") else X_val_processed
     )
     val_db = None
     if 2 <= len(set(val_labels)) < len(val_labels):
@@ -106,8 +100,7 @@ def run_kmeans(n_clusters=N_CLUSTERS):
     print(df.groupby("Cluster")[numeric_features].mean().round(2))
 
     profile_only = [
-        c for c in ["ADR", "HasPreviousCancellation", "HasPreviousBookings"]
-        if c in df.columns
+        c for c in ["ADR", "HasPreviousCancellation", "HasPreviousBookings"] if c in df.columns
     ]
     print("\nProfile-only columns per cluster:")
     print(df.groupby("Cluster")[profile_only].mean().round(2))
@@ -147,12 +140,7 @@ def run_kmeans(n_clusters=N_CLUSTERS):
 
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    pd.DataFrame([log_row]).to_csv(
-        LOG_PATH,
-        mode="a",
-        header=not LOG_PATH.exists(),
-        index=False
-    )
+    pd.DataFrame([log_row]).to_csv(LOG_PATH, mode="a", header=not LOG_PATH.exists(), index=False)
 
     print("Attempt logged at:", LOG_PATH)
 

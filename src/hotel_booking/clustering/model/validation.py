@@ -1,4 +1,4 @@
-#aashan paper bashmohandes Nezar
+# aashan paper bashmohandes Nezar
 """Paper-inspired clustering experiment and stability/interpretation checks.
 
 Spearman + average linkage + threshold cuts are an additional clustering
@@ -7,6 +7,7 @@ raw/PCA partitions. Medoids adapt the paper's representative-selection idea:
 the paper's historical test-failure coverage criterion does not transfer
 directly to hotel bookings.
 """
+
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import linkage, fcluster
@@ -18,9 +19,11 @@ from config import THRESHOLDS, COL_TIME, COL_CANCEL, COL_ADR
 from model.agglomerative import size_stats
 from preprocessing.pca_clusters import fit_pca_spaces, transform_future
 
+
 def spearman_condensed(X):
     ranks = rankdata(np.asarray(X, dtype=float), axis=1)
     return np.nan_to_num(pdist(ranks, metric="correlation"), nan=1.0, posinf=2.0)
+
 
 def paper_threshold_experiment(X):
     scaler = MinMaxScaler()
@@ -29,16 +32,18 @@ def paper_threshold_experiment(X):
     tree = linkage(condensed, method="average")
     rows, labels_by_theta = [], {}
     for theta in THRESHOLDS:
-        labels = fcluster(tree, t=1-theta, criterion="distance")
+        labels = fcluster(tree, t=1 - theta, criterion="distance")
         labels_by_theta[theta] = labels
-        row = {"similarity_threshold": theta, "distance_cut": 1-theta}
+        row = {"similarity_threshold": theta, "distance_cut": 1 - theta}
         row.update(size_stats(labels))
         row["silhouette_spearman"] = (
             silhouette_score(Xm, labels, metric="correlation")
-            if 2 <= len(np.unique(labels)) < len(labels) else np.nan
+            if 2 <= len(np.unique(labels)) < len(labels)
+            else np.nan
         )
         rows.append(row)
     return pd.DataFrame(rows), labels_by_theta, tree, scaler
+
 
 def agreement(partitions):
     names = list(partitions)
@@ -46,9 +51,10 @@ def agreement(partitions):
     ami = ari.copy()
     for a in names:
         for b in names:
-            ari.loc[a,b] = adjusted_rand_score(partitions[a], partitions[b])
-            ami.loc[a,b] = adjusted_mutual_info_score(partitions[a], partitions[b])
+            ari.loc[a, b] = adjusted_rand_score(partitions[a], partitions[b])
+            ami.loc[a, b] = adjusted_mutual_info_score(partitions[a], partitions[b])
     return ari, ami
+
 
 def medoids(X, labels, metric="euclidean"):
     result = {}
@@ -61,21 +67,36 @@ def medoids(X, labels, metric="euclidean"):
             result[c] = int(idx[np.argmin(D.sum(axis=1))])
     return result
 
+
 def spearman_medoid_assigner(X_scaled, labels):
     medoid_idx = medoids(X_scaled, labels, metric="correlation")
     ids = np.array(sorted(medoid_idx))
     M = X_scaled[[medoid_idx[c] for c in ids]]
+
     def normalize(A):
         R = rankdata(A, axis=1)
         R -= R.mean(axis=1, keepdims=True)
         return R / np.maximum(np.linalg.norm(R, axis=1, keepdims=True), 1e-12)
+
     Mr = normalize(M)
+
     def assign(X_new):
         return ids[np.argmax(normalize(X_new) @ Mr.T, axis=1)]
+
     return assign
 
-def temporal_generalisation(X, meta, kind="ward_raw", k=5, threshold=0.8,
-                            train_fraction=0.5, n_cycles=5, fit_size=1000, seed=42):
+
+def temporal_generalisation(
+    X,
+    meta,
+    kind="ward_raw",
+    k=5,
+    threshold=0.8,
+    train_fraction=0.5,
+    n_cycles=5,
+    fit_size=1000,
+    seed=42,
+):
     """Train on earlier BookingDate rows, assign later cycles.
 
     For Ward models, future assignment is nearest training-cluster centroid.
@@ -98,16 +119,18 @@ def temporal_generalisation(X, meta, kind="ward_raw", k=5, threshold=0.8,
         train_labels = fcluster(tree, t=k, criterion="maxclust")
         ids = np.unique(train_labels)
         centers = np.vstack([Zfit[train_labels == c].mean(axis=0) for c in ids])
+
         def assign(A):
             Z = transform_future(A, pca_models)[space]
-            d = ((Z[:,None,:] - centers[None,:,:])**2).sum(axis=2)
+            d = ((Z[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
             return ids[np.argmin(d, axis=1)]
     elif kind == "spearman":
         scaler = MinMaxScaler().fit(Xfit)
         Xfit_s = scaler.transform(Xfit)
         tree = linkage(spearman_condensed(Xfit_s), method="average")
-        train_labels = fcluster(tree, t=1-threshold, criterion="distance")
+        train_labels = fcluster(tree, t=1 - threshold, criterion="distance")
         assign_medoid = spearman_medoid_assigner(Xfit_s, train_labels)
+
         def assign(A):
             return assign_medoid(scaler.transform(A))
     else:
@@ -115,27 +138,42 @@ def temporal_generalisation(X, meta, kind="ward_raw", k=5, threshold=0.8,
 
     ids = np.unique(train_labels)
     train_share = np.array([(train_labels == c).mean() for c in ids])
-    rows = [{"cycle":"train", "share_drift_tv":0.0, "n_bookings":len(fit_idx),
-             "cancel_rate":meta.iloc[fit_idx][COL_CANCEL].mean(),
-             "mean_ADR":meta.iloc[fit_idx][COL_ADR].mean()}]
+    rows = [
+        {
+            "cycle": "train",
+            "share_drift_tv": 0.0,
+            "n_bookings": len(fit_idx),
+            "cancel_rate": meta.iloc[fit_idx][COL_CANCEL].mean(),
+            "mean_ADR": meta.iloc[fit_idx][COL_ADR].mean(),
+        }
+    ]
     for i, block in enumerate(np.array_split(future, n_cycles), 1):
         if not len(block):
             continue
         labels = assign(X[block])
         share = np.array([(labels == c).mean() for c in ids])
-        rows.append({"cycle":i, "share_drift_tv":0.5*np.abs(share-train_share).sum(),
-                     "n_bookings":len(block),
-                     "cancel_rate":meta.iloc[block][COL_CANCEL].mean(),
-                     "mean_ADR":meta.iloc[block][COL_ADR].mean()})
+        rows.append(
+            {
+                "cycle": i,
+                "share_drift_tv": 0.5 * np.abs(share - train_share).sum(),
+                "n_bookings": len(block),
+                "cancel_rate": meta.iloc[block][COL_CANCEL].mean(),
+                "mean_ADR": meta.iloc[block][COL_ADR].mean(),
+            }
+        )
     return pd.DataFrame(rows)
+
 
 def cluster_profile(meta, labels):
     d = meta.copy().reset_index(drop=True)
     d["cluster"] = labels
     p = d.groupby("cluster").agg(
-        n_bookings=("cluster","size"),
-        LeadTime_mean=("LeadTime","mean"), LeadTime_median=("LeadTime","median"),
-        ADR_mean=(COL_ADR,"mean"), ADR_median=(COL_ADR,"median"),
-        cancellation_rate_posthoc=(COL_CANCEL,"mean"))
-    p.insert(1, "percentage", 100*p.n_bookings/len(d))
+        n_bookings=("cluster", "size"),
+        LeadTime_mean=("LeadTime", "mean"),
+        LeadTime_median=("LeadTime", "median"),
+        ADR_mean=(COL_ADR, "mean"),
+        ADR_median=(COL_ADR, "median"),
+        cancellation_rate_posthoc=(COL_CANCEL, "mean"),
+    )
+    p.insert(1, "percentage", 100 * p.n_bookings / len(d))
     return p

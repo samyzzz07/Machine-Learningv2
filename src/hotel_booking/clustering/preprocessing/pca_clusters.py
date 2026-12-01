@@ -1,7 +1,9 @@
 """PCA fitting and transformation."""
+
 import numpy as np
 from sklearn.decomposition import PCA
 from config import SEED, PCA_VARIANCES
+
 
 def fit_pca_spaces(X_train, variance_targets=PCA_VARIANCES):
     X_train = np.asarray(X_train, dtype=float)
@@ -15,6 +17,7 @@ def fit_pca_spaces(X_train, variance_targets=PCA_VARIANCES):
         spaces[name] = model.fit_transform(X_train)
         models[name] = model
     return spaces, models, cumulative
+
 
 def transform_future(X, models):
     result = {"raw": np.asarray(X, dtype=float)}

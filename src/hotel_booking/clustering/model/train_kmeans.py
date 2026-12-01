@@ -1,4 +1,5 @@
 """Compatibility entry point for python model/train_kmeans.py [k]."""
+
 import argparse
 
 if not __package__:
