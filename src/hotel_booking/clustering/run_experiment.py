@@ -1,20 +1,65 @@
-"""Run: python run_experiment.py --demo --sample 1000"""
+"""Run agglomerative clustering or train K-means on Phase 1 bookings.
+
+Examples:
+    python run_experiment.py --demo --sample 1000
+    python run_experiment.py --algorithm kmeans --k 4
+"""
 import argparse
+
 import numpy as np
 from scipy.cluster.hierarchy import fcluster
-from config import SEED, N_SAMPLE, OUTPUT_DIR, FIGURE_DIR, K_CANDIDATES
-from preprocessing.data_loader import load_demo, load_real_data, validate_inputs
-from preprocessing.pca_clusters import fit_pca_spaces
-from model.agglomerative import run_grid, shortlist
-from model.validation import paper_threshold_experiment, agreement, temporal_generalisation, medoids, cluster_profile
-from visualization import plot_pca_variance, plot_metrics, plot_thresholds, plot_dendrogram, plot_clusters_2d
+
+if not __package__:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from hotel_booking.clustering.config import (
+    FIGURE_DIR,
+    K_CANDIDATES,
+    N_CLUSTERS,
+    N_SAMPLE,
+    OUTPUT_DIR,
+    SEED,
+)
+from hotel_booking.clustering.model.agglomerative import run_grid, shortlist
+from hotel_booking.clustering.model.validation import (
+    agreement,
+    cluster_profile,
+    medoids,
+    paper_threshold_experiment,
+    temporal_generalisation,
+)
+from hotel_booking.clustering.preprocessing.data_loader import (
+    load_demo,
+    load_real_data,
+    validate_inputs,
+)
+from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces
+from hotel_booking.clustering.run_kmeans import run_kmeans
+from hotel_booking.clustering.visualization import (
+    plot_clusters_2d,
+    plot_dendrogram,
+    plot_metrics,
+    plot_pca_variance,
+    plot_thresholds,
+)
+
 
 def main():
     ap=argparse.ArgumentParser()
+    ap.add_argument("--algorithm", choices=("agglomerative", "kmeans"), default="agglomerative")
     ap.add_argument("--demo",action="store_true")
     ap.add_argument("--sample",type=int,default=N_SAMPLE)
     ap.add_argument("--k",type=int,default=None)
     args=ap.parse_args()
+    if args.algorithm == "kmeans":
+        if args.demo:
+            ap.error("K-means training requires the Phase 1 CSV.")
+        run_kmeans(N_CLUSTERS if args.k is None else args.k)
+        return
+
     OUTPUT_DIR.mkdir(exist_ok=True); FIGURE_DIR.mkdir(parents=True,exist_ok=True)
     X,meta=load_demo() if args.demo else load_real_data()
     X,meta=validate_inputs(X,meta)

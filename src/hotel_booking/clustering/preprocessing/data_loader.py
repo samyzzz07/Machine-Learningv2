@@ -1,8 +1,38 @@
-"""Connect load_real_data() to the Phase-1 preprocessing pipeline."""
+"""Load Phase 1 bookings and prepare features shared by clustering experiments."""
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
-from config import SEED, COL_TIME, COL_CANCEL, COL_ADR
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+from hotel_booking.clustering.config import (
+    CAT_MODE,
+    COL_ADR,
+    COL_CANCEL,
+    COL_TIME,
+    DATA_PATH,
+    MIN_CAT_FREQ,
+    SEED,
+    USE_ADR,
+    USE_LOG,
+)
+
+
+@dataclass
+class FeatureGroups:
+    numeric_features: list[str]
+    linear_features: list[str]
+    log_features: list[str]
+    categorical_features: list[str]
+
+    @property
+    def all_features(self):
+        return self.numeric_features + self.categorical_features
+
 
 def load_demo(n=3000):
     rng = np.random.default_rng(SEED)
@@ -20,13 +50,121 @@ def load_demo(n=3000):
     })
     return X, meta
 
-def load_real_data():
-    # Replace this with your existing Phase-1 loader.
-    # Return X (encoded/scaled numeric matrix) and aligned metadata DataFrame.
-    # meta must contain BookingDate, IsCanceled, ADR, LeadTime.
-    # Keep outcome columns out of X. If needed, approximate BookingDate using
-    # ArrivalDate - LeadTime, and document that limitation.
-    raise NotImplementedError("Connect this function to your Phase-1 pipeline.")
+
+def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mode=CAT_MODE):
+    """Read the Phase 1 CSV, build booking features, and make a 70/20/10 split."""
+    df = pd.read_csv(path)
+
+    raw_required = [
+        "StaysInWeekendNights", "StaysInWeekNights", "Adults", "Children",
+        "Babies", "PreviousCancellations", "PreviousBookingsNotCanceled"
+    ]
+    missing_raw = [col for col in raw_required if col not in df.columns]
+    if missing_raw:
+        raise ValueError(f"Missing columns: {missing_raw}")
+
+    df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
+    df["TotalGuests"] = df["Adults"] + df["Children"].fillna(0) + df["Babies"]
+    df["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
+    df["HasPreviousBookings"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
+
+    numeric_features = [
+        "LeadTime",
+        "TotalNights",
+        "TotalGuests",
+        "TotalOfSpecialRequests"
+    ]
+
+    if use_adr:
+        df["ADR_clipped"] = df["ADR"]  # clipped after the split
+        numeric_features.append("ADR_clipped")
+
+    # Skewed, non-negative features that get log1p before scaling
+    log_candidates = ["LeadTime", "TotalNights", "TotalOfSpecialRequests", "ADR_clipped"]
+    log_features = [c for c in numeric_features if use_log and c in log_candidates]
+    linear_features = [c for c in numeric_features if c not in log_features]
+
+    if cat_mode == "none":
+        categorical_features = []
+    elif cat_mode == "reduced":
+        categorical_features = ["MarketSegment", "DepositType"]
+    elif cat_mode == "all":
+        categorical_features = ["Meal", "MarketSegment", "DepositType", "ReservedRoomType"]
+    else:
+        raise ValueError("cat_mode must be 'all', 'reduced' or 'none'")
+
+    all_features = numeric_features + categorical_features
+
+    missing_columns = [col for col in all_features if col not in df.columns]
+
+    if missing_columns:
+        raise ValueError(f"Missing columns: {missing_columns}")
+
+    df_rest, df_predict = train_test_split(
+        df,
+        test_size=0.10,
+        random_state=SEED
+    )
+    df_train, df_val = train_test_split(
+        df_rest,
+        test_size=0.20 / 0.90,
+        random_state=SEED
+    )
+    if use_adr:
+        adr_cap = df_train["ADR"].quantile(0.99)
+        for part in (df, df_train, df_val, df_predict):
+            part["ADR_clipped"] = part["ADR"].clip(lower=0, upper=adr_cap)
+
+    feature_groups = FeatureGroups(
+        numeric_features, linear_features, log_features, categorical_features
+    )
+    return df, (df_train, df_val, df_predict), feature_groups
+
+
+def build_preprocessor(feature_groups):
+    linear_pipeline = Pipeline(steps=[
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler())
+    ])
+
+    log_pipeline = Pipeline(steps=[
+        ("imputer", SimpleImputer(strategy="median")),
+        ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
+        ("scaler", StandardScaler())
+    ])
+
+    categorical_pipeline = Pipeline(steps=[
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore", min_frequency=MIN_CAT_FREQ))
+    ])
+
+    return ColumnTransformer(transformers=[
+        ("num_linear", linear_pipeline, feature_groups.linear_features),
+        ("num_log", log_pipeline, feature_groups.log_features),
+        ("cat", categorical_pipeline, feature_groups.categorical_features)
+    ])
+
+
+def load_real_data(path=DATA_PATH):
+    """Return encoded features and row-aligned metadata for agglomerative clustering."""
+    df, (df_train, _, _), feature_groups = load_phase1_data(path)
+    preprocessor = build_preprocessor(feature_groups)
+    preprocessor.fit(df_train)
+    X = preprocessor.transform(df)
+    if hasattr(X, "toarray"):
+        X = X.toarray()
+
+    meta = df[[COL_CANCEL, COL_ADR, "LeadTime"]].copy()
+    if COL_TIME in df:
+        meta[COL_TIME] = df[COL_TIME]
+    else:
+        # Phase 1 stores arrival dates in date. Estimate booking dates from lead time.
+        arrival_column = "date" if "date" in df else "ArrivalDate"
+        meta[COL_TIME] = pd.to_datetime(df[arrival_column], errors="coerce") - pd.to_timedelta(
+            df["LeadTime"], unit="D"
+        )
+    return X, meta
+
 
 def validate_inputs(X, meta):
     X = np.asarray(X, dtype=float)
