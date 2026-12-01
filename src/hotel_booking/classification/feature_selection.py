@@ -1,10 +1,12 @@
 import pandas as pd
 
-from .models import build_hgb
+from .models import build_hgb, build_rf
 from .evaluate import evaluate_cv
 
 
-EXPERIMENTS = {
+# ==================== HGB EXPERIMENTS ====================
+
+HGB_EXPERIMENTS = {
     "Experiment 1": [],
 
     "Experiment 2": [
@@ -28,61 +30,88 @@ EXPERIMENTS = {
 }
 
 
+# ==================== RF EXPERIMENTS ====================
+
+RF_EXPERIMENTS = {
+    "Experiment 1": [],
+
+    # Remove negative-importance features
+    "Experiment 2": [
+        "total_nights",
+        "StaysInWeekNights",
+        "StaysInWeekendNights",
+        "total_guests",
+        "Adults",
+        "Children",
+        "has_children"
+    ],
+
+    # Remove negative and near-zero importance features
+    "Experiment 3": [
+        "total_nights",
+        "StaysInWeekNights",
+        "StaysInWeekendNights",
+        "total_guests",
+        "Adults",
+        "Children",
+        "has_children",
+        "Babies",
+        "has_agent"
+    ]
+}
+
+
+# ==================== FEATURE EXPERIMENTS ====================
+
 def run_feature_experiments(
-    X_train, y_train, groups_train
+    X_train,
+    y_train,
+    groups_train,
+    model_builder=build_hgb,
+    model_name="HistGradientBoosting",
+    experiments=HGB_EXPERIMENTS,
+    baseline_results=None
 ):
 
     comparison = []
 
-    for name, dropped_features in EXPERIMENTS.items():
+    for name, dropped_features in experiments.items():
 
         print("\n" + "=" * 50)
-        print(name)
+        print(model_name, "-", name)
         print("=" * 50)
 
-        # Remove unnecessary features
-        X_selected = X_train.drop(
-            columns=dropped_features
-        )
+        # Select remaining features
+        selected_features = [
+            col for col in X_train.columns
+            if col not in dropped_features
+        ]
 
-        print("Number of features:", X_selected.shape[1])
+        print("Number of features:", len(selected_features))
         print("Dropped features:", dropped_features)
 
-        # Build a new HGB model
-        model = build_hgb()
+        # Reuse baseline results if available
+        if not dropped_features and baseline_results is not None:
 
-        # Update the transformer to use remaining features
-        preprocessor = model.named_steps["preprocessor"]
+            results = baseline_results
 
-        transformers = []
+        else:
 
-        for label, transformer, columns in preprocessor.transformers:
+            # Build model with selected features
+            model = model_builder(selected_features)
 
-            remaining = [
-                col for col in columns
-                if col in X_selected.columns
-            ]
+            # Cross-validation
+            results = evaluate_cv(
+                model,
+                X_train,
+                y_train,
+                groups_train
+            )
 
-            if remaining:
-                transformers.append(
-                    (label, transformer, remaining)
-                )
-
-        preprocessor.set_params(
-            transformers=transformers
-        )
-
-        # Evaluate the selected features
-        results = evaluate_cv(
-            model,
-            X_selected,
-            y_train,
-            groups_train
-        )
-
+        # Store results
         comparison.append({
             "Experiment": name,
-            "Features": X_selected.shape[1],
+            "Features": len(selected_features),
             "Accuracy": results["test_accuracy"].mean(),
             "Precision": results["test_precision"].mean(),
             "Recall": results["test_recall"].mean(),
@@ -94,7 +123,7 @@ def run_feature_experiments(
     comparison_df = pd.DataFrame(comparison)
 
     print("\n" + "=" * 80)
-    print("FEATURE SELECTION COMPARISON")
+    print(model_name, "- FEATURE SELECTION COMPARISON")
     print("=" * 80)
 
     print(comparison_df.round(4).to_string(index=False))
