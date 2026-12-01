@@ -1,6 +1,7 @@
 from .preprocessing import MakeClassificationCSV
 from .data_split import split_data
-from .feature_transformer import build_preprocessor
+from .models import build_hgb, HGB_FEATURES
+from .evaluate import evaluate_cv
 
 
 def main():
@@ -19,20 +20,32 @@ def main():
         groups_train, groups_test
     ) = split_data(df)
 
-    # Step 3: Feature transformation
-    preprocessor = build_preprocessor()
+    # Step 3: HGB with selected features
+    print("\n" + "=" * 50)
+    print("HGB BASELINE - 13 SELECTED FEATURES")
+    print("=" * 50)
 
-    X_train_transformed = preprocessor.fit_transform(X_train)
+    print("\nNumber of features:", len(HGB_FEATURES))
+    print("Selected features:", HGB_FEATURES)
 
-    X_test_transformed = preprocessor.transform(X_test)
+    hgb = build_hgb(HGB_FEATURES)
 
-    print("\nBefore transformation:")
-    print("Training:", X_train.shape)
-    print("Testing:", X_test.shape)
+    # Step 4: Cross-validation
+    cv_results = evaluate_cv(
+        hgb,
+        X_train,
+        y_train,
+        groups_train
+    )
 
-    print("\nAfter transformation:")
-    print("Training:", X_train_transformed.shape)
-    print("Testing:", X_test_transformed.shape)
+    # Step 5: Check overlapping selected feature combinations
+    overlap = X_train[HGB_FEATURES].drop_duplicates().merge(
+        X_test[HGB_FEATURES].drop_duplicates(),
+        on=HGB_FEATURES
+    )
+
+    print("\nOverlapping selected feature combinations:",
+          len(overlap))
 
 
 if __name__ == "__main__":
