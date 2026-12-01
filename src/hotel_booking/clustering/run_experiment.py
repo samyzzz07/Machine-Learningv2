@@ -1,0 +1,78 @@
+"""Run: python run_experiment.py --demo --sample 1000"""
+import argparse
+import numpy as np
+from scipy.cluster.hierarchy import fcluster
+from config import SEED, N_SAMPLE, OUTPUT_DIR, FIGURE_DIR, K_CANDIDATES
+from preprocessing.data_loader import load_demo, load_real_data, validate_inputs
+from preprocessing.pca_clusters import fit_pca_spaces
+from model.agglomerative import run_grid, shortlist
+from model.validation import paper_threshold_experiment, agreement, temporal_generalisation, medoids, cluster_profile
+from visualization import plot_pca_variance, plot_metrics, plot_thresholds, plot_dendrogram, plot_clusters_2d
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--demo",action="store_true")
+    ap.add_argument("--sample",type=int,default=N_SAMPLE)
+    ap.add_argument("--k",type=int,default=None)
+    args=ap.parse_args()
+    OUTPUT_DIR.mkdir(exist_ok=True); FIGURE_DIR.mkdir(parents=True,exist_ok=True)
+    X,meta=load_demo() if args.demo else load_real_data()
+    X,meta=validate_inputs(X,meta)
+    rng=np.random.default_rng(SEED)
+    idx=np.sort(rng.choice(len(X),min(args.sample,len(X)),replace=False))
+    Xs=X[idx]; ms=meta.iloc[idx].reset_index(drop=True)
+    print("Full shape:",X.shape," Sample:",Xs.shape)
+
+    # 1. PCA
+    spaces,pca_models,cumulative=fit_pca_spaces(Xs)
+    for name,Z in spaces.items(): print(name,Z.shape)
+    plot_pca_variance(cumulative,FIGURE_DIR)
+
+    # 2. Agglomerative on raw, PCA90, PCA95
+    results,trees=run_grid(spaces,Xs)
+    results.to_csv(OUTPUT_DIR/"agglomerative_baseline_results.csv",index=False)
+    best=shortlist(results)
+    best.to_csv(OUTPUT_DIR/"agglomerative_candidate_shortlist.csv",index=False)
+    print(best.round(3).to_string(index=False))
+    plot_metrics(results,FIGURE_DIR)
+
+    raw=results[(results.space=="raw")&(results.linkage=="ward")&
+                (results.requested_k.isin(K_CANDIDATES))]
+    k=args.k or int(raw.sort_values("silhouette").iloc[-1].requested_k)
+    labels_raw=fcluster(trees[("raw","ward")],t=k,criterion="maxclust")
+    labels_pca=fcluster(trees[("pca95","ward")],t=k,criterion="maxclust")
+
+    # 3. Paper-inspired Spearman / average-linkage threshold clustering
+    thr,thr_labels,sp_tree,scaler=paper_threshold_experiment(Xs)
+    thr.to_csv(OUTPUT_DIR/"paper_spearman_threshold_results.csv",index=False)
+    plot_thresholds(thr,FIGURE_DIR)
+
+    # 4. Compare partitions using ARI and AMI
+    partitions={"ward_raw":labels_raw,"ward_pca95":labels_pca}
+    partitions.update({f"spearman_{t}":lab for t,lab in thr_labels.items()})
+    ari,ami=agreement(partitions)
+    ari.to_csv(OUTPUT_DIR/"partition_agreement_ari.csv")
+    ami.to_csv(OUTPUT_DIR/"partition_agreement_ami.csv")
+
+    # 5. Medoids and cluster profiles
+    prof=cluster_profile(ms,labels_raw)
+    med=medoids(Xs,labels_raw)
+    prof["medoid_row_in_sample"]=__import__("pandas").Series(med)
+    prof.to_csv(OUTPUT_DIR/"cluster_profiles_raw_ward.csv")
+
+    # 6. Temporal generalisation analogue, using BookingDate
+    for kind in ("ward_raw","ward_pca95","spearman"):
+        temporal_generalisation(X,meta,kind=kind,k=k,threshold=.8,
+                                fit_size=min(args.sample,1000)).to_csv(
+            OUTPUT_DIR/f"temporal_{kind}.csv",index=False)
+
+    # 7. Visualizations
+    plot_dendrogram(trees[("raw","ward")],FIGURE_DIR/"dendrogram_raw_ward.png",
+                    "Ward dendrogram on raw features")
+    plot_clusters_2d(Xs,labels_raw,FIGURE_DIR/"raw_ward_clusters_2d.png",
+                     "Raw/Ward clusters projected into 2D PCA")
+    plot_clusters_2d(Xs,labels_pca,FIGURE_DIR/"pca95_ward_clusters_2d.png",
+                     "PCA95/Ward clusters projected into 2D PCA")
+    print("Finished. Outputs:",OUTPUT_DIR.resolve())
+
+if __name__=="__main__": main()
