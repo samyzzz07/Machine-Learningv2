@@ -1,0 +1,12 @@
+{
+  "dataset": "data/processed/H2_classification.csv",
+  "total_rows": 53050,
+  "total_features": 22,
+  "train_rows": 42440,
+  "test_rows": 10610,
+  "train_cancel_rate": 0.30073044297832235,
+  "test_cancel_rate": 0.3006597549481621,
+  "unique_groups": 49984,
+  "overlap_groups": 0,
+  "random_seed": 42
+}

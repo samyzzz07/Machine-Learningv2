@@ -1,5 +1,5 @@
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.preprocessing import RobustScaler, StandardScaler, OneHotEncoder
 
 
 NUMERICAL_FEATURES = [
@@ -41,6 +41,7 @@ def build_preprocessor():
             (
                 "numerical",
                 StandardScaler(),
+                #RobustScaler(),
                 NUMERICAL_FEATURES
             ),
             (

@@ -1,0 +1,5 @@
+Experiment ID,Preprocessing configuration,Selected features,Model,Hyperparameters,CV-3 ROC-AUC,CV ROC-AUC,Test ROC-AUC,Accuracy,Precision,Recall,F1-score,PR-AUC,Training time,Inference time
+BASE-01,RobustScaler + OHE(min_freq=10),RF_FEATURES (13),Original RF (main_pipeline.py),"n_estimators=100, max_depth=None, max_features='sqrt'",0.8192,0.8223,0.8141,0.7577,0.6065,0.5527,0.5783,0.6543,6.754,0.257
+BASE-02,RobustScaler + OHE(min_freq=10),All H2_classification (22),Original RF (all 22 features),"n_estimators=100, max_depth=None, max_features='sqrt'",0.822,0.8257,0.8259,0.7598,0.6179,0.5273,0.569,0.6625,6.194,0.274
+BASE-03,RobustScaler + OHE(min_freq=10),HGB_FEATURES (13),Original HGB (HGB_FEATURES 13),"lr=0.1, max_iter=100, max_leaf_nodes=31",0.8449,0.8449,0.8459,0.7769,0.6738,0.5,0.5741,0.7011,8.547,0.326
+BASE-04,RobustScaler + OHE(min_freq=10),All H2_classification (22),Original HGB (all 22 features),"lr=0.1, max_iter=100, max_leaf_nodes=31",0.8453,0.8452,0.8471,0.7792,0.6746,0.5129,0.5827,0.7025,7.522,0.322
