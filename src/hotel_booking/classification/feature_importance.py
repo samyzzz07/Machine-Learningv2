@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 
 from sklearn.inspection import permutation_importance
 
-
 def evaluate_feature_importance(
     cv_results, X_train, y_train,
     model_name="HistGradientBoosting"
