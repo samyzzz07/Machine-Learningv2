@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from hotel_booking.regression.experiment_journal import (
+from hotel_booking.regression.experiments.experiment_journal import (
     CSV_FILENAME,
     EXPERIMENTS_SUBDIR,
     JSONL_FILENAME,

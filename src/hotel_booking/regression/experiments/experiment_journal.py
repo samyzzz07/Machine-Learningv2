@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_JOURNAL_DIR = REPO_ROOT / "docs" / "regression_journal"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "outputs" / "results" / "regression"
 

@@ -1,0 +1,211 @@
+{
+  "experiment_id": "EXP-0002",
+  "timestamp": "2026-12-02T01:00:06",
+  "recorded_at": "2026-12-02T01:00:06",
+  "provenance": "recorded_automatically",
+  "stage": "preprocessing",
+  "status": "completed",
+  "hypothesis": "Adding LogLeadTime = log1p(LeadTime) alongside the unmodified LeadTime feature may help linear models capture diminishing marginal rate changes at long lead times and improve 5-fold CV RMSE relative to EXP-0001.",
+  "changes": [
+    "Added experimental preprocessing branch log_lead_time__LogLeadTime = log1p(LeadTime) after training-fold median imputation and explicit LeadTime >= 0 validation.",
+    "Preserved original LeadTime and all other V1 features and defaults unchanged.",
+    "Evaluated LinearRegression and RandomForestRegressor with exact EXP-0001 settings."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 deduplicated rows).",
+    "Split: Reused locked 80/20 split (train=42,440, test=10,610 untouched, seed=42).",
+    "Validation: 5-fold KFold(shuffle=True, random_state=42) on training split only.",
+    "Preprocessing fitted strictly inside each CV fold; no hyperparameter tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_plus_log_lead_time",
+    "base_version": "v1",
+    "module": "src/hotel_booking/regression/exp_0002_log_lead_time.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "derived_features_added": [
+      "log_lead_time__LogLeadTime (log1p(LeadTime))"
+    ],
+    "non_negative_validation": true,
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "KFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false
+  },
+  "reproducibility": {
+    "git_commit": "3ebd703d6bba41afc1b1a7e871fc4c0a01fd3460",
+    "git_commit_short": "3ebd703",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "models": [
+    {
+      "model": "RandomForestRegressor",
+      "cv_rmse_mean": 18.7146070566668,
+      "cv_rmse_std": 0.2645670131078209,
+      "cv_mae_mean": 10.635109926353769,
+      "cv_mae_std": 0.1690037360061463,
+      "cv_r2_mean": 0.8017891925363572,
+      "cv_r2_std": 0.008490762164535232,
+      "fit_time_mean_s": 115.7589180469513,
+      "total_cv_time_s": 580.8002039000057,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_rmse": [
+        18.846630475761437,
+        18.367530098107785,
+        19.13674965460831,
+        18.68992510316818,
+        18.53219995168829
+      ],
+      "fold_mae": [
+        10.69792213318779,
+        10.56013471521013,
+        10.936803623330151,
+        10.477863383894663,
+        10.50282577614611
+      ],
+      "fold_r2": [
+        0.7945321007907171,
+        0.8115919220440014,
+        0.7891214511158899,
+        0.8067947451012321,
+        0.8069057436299447
+      ],
+      "fold_fit_time_s": [
+        98.02499222755432,
+        151.53816628456116,
+        134.6273090839386,
+        97.4207501411438,
+        97.1833724975586
+      ]
+    },
+    {
+      "model": "LinearRegression",
+      "cv_rmse_mean": 22.455359271781326,
+      "cv_rmse_std": 0.2478054340578342,
+      "cv_mae_mean": 15.121326638814807,
+      "cv_mae_std": 0.19078133776612127,
+      "cv_r2_mean": 0.7147009917563485,
+      "cv_r2_std": 0.009766513135298478,
+      "fit_time_mean_s": 0.781236982345581,
+      "total_cv_time_s": 4.3356033000018215,
+      "estimator_class": "LinearRegression",
+      "estimator_params": {
+        "copy_X": true,
+        "fit_intercept": true,
+        "n_jobs": null,
+        "positive": false,
+        "tol": 1e-06
+      },
+      "fold_rmse": [
+        22.715630205529322,
+        22.205573872230165,
+        22.359954166919415,
+        22.211291431757004,
+        22.784346682470733
+      ],
+      "fold_mae": [
+        15.33301310546806,
+        14.858030545030703,
+        15.192775657493,
+        14.934559780165268,
+        15.288254105917
+      ],
+      "fold_r2": [
+        0.7015125129324479,
+        0.7246265906274325,
+        0.7121025147232063,
+        0.7271327378662185,
+        0.708130602632437
+      ],
+      "fold_fit_time_s": [
+        0.966048002243042,
+        0.8132994174957275,
+        0.7179162502288818,
+        0.6771652698516846,
+        0.7317559719085693
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review before accepting or rejecting",
+  "reasoning": "5-fold training CV completed with LogLeadTime added alongside unmodified V1 features: RandomForestRegressor: RMSE 18.7146 \u00b1 0.2646 (\u0394=+0.0038 vs V1), MAE 10.6351 (\u0394=+0.0044), R\u00b2 0.8018 (\u0394=-0.0001); LinearRegression: RMSE 22.4554 \u00b1 0.2478 (\u0394=-0.1042 vs V1), MAE 15.1213 (\u0394=-0.1662), R\u00b2 0.7147 (\u0394=+0.0026). Marked 'completed' pending review against promotion criteria; held-out test set remains untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0002/exp_0002_cv_results.csv",
+    "results_json": "outputs/results/regression/exp_0002/exp_0002_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0002/exp_0002_comparison.md"
+  }
+}
