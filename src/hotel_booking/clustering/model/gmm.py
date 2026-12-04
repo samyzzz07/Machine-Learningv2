@@ -1,74 +1,88 @@
+"""Gaussian Mixture Model experimentation on preprocessed clustering features."""
 
 import numpy as np
 import pandas as pd
-
-from sklearn.mixture import GaussianMixture
 from sklearn.metrics import (
-    silhouette_score,
+    calinski_harabasz_score,
     davies_bouldin_score,
-    calinski_harabasz_score
+    silhouette_score,
 )
-from sklearn.preprocessing import StandardScaler
+from sklearn.mixture import GaussianMixture
+
+from hotel_booking.clustering.config import K_RANGE, SEED
+from hotel_booking.clustering.preprocessing.data_loader import as_dense_float
+
+
+def _validate_features(X):
+    X_arr = as_dense_float(X)
+    if X_arr.ndim != 2 or not np.isfinite(X_arr).all():
+        raise ValueError("X must be a finite 2D numeric matrix.")
+    return X_arr
 
 
 def run_gmm_experiments(
     X,
-    components=range(2, 16),
+    *,
+    X_val=None,
+    components=K_RANGE,
     covariance_types=("full", "tied", "diag", "spherical"),
-    random_state=42
+    random_state=SEED,
 ):
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
+    X_train = _validate_features(X)
+    X_eval = X_train if X_val is None else _validate_features(X_val)
 
     results = []
     best_model = None
     best_bic = float("inf")
+    best_k = None
+    best_covariance = None
 
     for covariance in covariance_types:
         for k in components:
-
             try:
                 model = GaussianMixture(
                     n_components=k,
                     covariance_type=covariance,
                     n_init=3,
                     reg_covar=1e-6,
-                    random_state=random_state
+                    random_state=random_state,
                 )
 
-                model.fit(X_scaled)
-                labels = model.predict(X_scaled)
+                model.fit(X_train)
+                eval_labels = model.predict(X_eval)
 
                 # Skip invalid clustering results
-                if len(np.unique(labels)) < 2:
+                n_unique = len(np.unique(eval_labels))
+                if n_unique < 2 or n_unique >= len(X_eval):
                     continue
 
-                if len(np.unique(labels)) >= len(X_scaled):
-                    continue
-
-                # Evaluation metrics
+                # Evaluation metrics on the preprocessed matrix
                 silhouette = silhouette_score(
-                    X_scaled,
-                    labels,
-                    sample_size=min(2000, len(X_scaled)),
-                    random_state=random_state
+                    X_eval,
+                    eval_labels,
+                    sample_size=min(2000, len(X_eval)),
+                    random_state=random_state,
                 )
 
-                db = davies_bouldin_score(X_scaled, labels)
-                ch = calinski_harabasz_score(X_scaled, labels)
+                db = davies_bouldin_score(X_eval, eval_labels)
+                ch = calinski_harabasz_score(X_eval, eval_labels)
 
-                aic = model.aic(X_scaled)
-                bic = model.bic(X_scaled)
+                aic = model.aic(X_train)
+                bic = model.bic(X_train)
 
-                results.append({
+                row = {
                     "n_components": k,
                     "covariance_type": covariance,
                     "silhouette": silhouette,
                     "davies_bouldin": db,
                     "calinski_harabasz": ch,
                     "AIC": aic,
-                    "BIC": bic
-                })
+                    "BIC": bic,
+                }
+                if X_val is not None:
+                    row["val_log_likelihood"] = float(model.score(X_eval))
+
+                results.append(row)
 
                 # Select the model with the lowest BIC
                 if bic < best_bic:
@@ -77,10 +91,7 @@ def run_gmm_experiments(
                     best_k = k
                     best_covariance = covariance
 
-                print(
-                    f"GMM: K={k}, covariance={covariance}, "
-                    f"BIC={bic:.2f}"
-                )
+                print(f"GMM: K={k}, covariance={covariance}, BIC={bic:.2f}")
 
             except Exception as e:
                 print(f"Skipped K={k}, {covariance}: {e}")
@@ -90,10 +101,4 @@ def run_gmm_experiments(
 
     results_df = pd.DataFrame(results)
 
-    return (
-        scaler,
-        best_model,
-        results_df,
-        best_k,
-        best_covariance
-    )
+    return best_model, results_df, best_k, best_covariance

@@ -5,7 +5,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from load import load_dataset
+
+from hotel_booking.data.load import load_dataset
 
 # Continuous / count columns worth looking at for skew and outliers.
 NUMERIC = [
@@ -291,7 +292,7 @@ def outliers(clean, out, show):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("path", nargs="?", default="data/H2.csv")
+    ap.add_argument("path", nargs="?", default="data/raw/H2.csv")
     ap.add_argument("--out", default="outputs/eda")
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--dedup", action="store_true")

@@ -54,10 +54,9 @@ def load_demo(n=3000):
     return X, meta
 
 
-def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mode=CAT_MODE):
-    """Read the Phase 1 CSV, build booking features, and make a 70/20/10 split."""
-    df = pd.read_csv(path)
-
+def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
+    """Build derived Phase 1 booking features without mutating the input DataFrame."""
+    df = df.copy()
     raw_required = [
         "StaysInWeekendNights",
         "StaysInWeekNights",
@@ -76,10 +75,24 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
     df["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
     df["HasPreviousBookings"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
 
+    if use_adr:
+        if "ADR" not in df.columns:
+            raise ValueError("Missing columns: ['ADR']")
+        if adr_cap is not None:
+            df["ADR_clipped"] = df["ADR"].clip(lower=0, upper=adr_cap)
+        else:
+            df["ADR_clipped"] = df["ADR"]  # clipped after the split
+
+    return df
+
+
+def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mode=CAT_MODE):
+    """Read the Phase 1 CSV, build booking features, and make a 70/20/10 split."""
+    df = engineer_features(pd.read_csv(path), use_adr=use_adr)
+
     numeric_features = ["LeadTime", "TotalNights", "TotalGuests", "TotalOfSpecialRequests"]
 
     if use_adr:
-        df["ADR_clipped"] = df["ADR"]  # clipped after the split
         numeric_features.append("ADR_clipped")
 
     # Skewed, non-negative features that get log1p before scaling
@@ -145,14 +158,18 @@ def build_preprocessor(feature_groups):
     )
 
 
+def as_dense_float(X: object) -> np.ndarray:
+    """Convert dense array-like or sparse preprocessing output to a float array."""
+    toarray = getattr(X, "toarray", None)
+    return np.asarray(toarray() if callable(toarray) else X, dtype=float)
+
+
 def load_real_data(path=DATA_PATH):
     """Return encoded features and row-aligned metadata for agglomerative clustering."""
     df, (df_train, _, _), feature_groups = load_phase1_data(path)
     preprocessor = build_preprocessor(feature_groups)
     preprocessor.fit(df_train)
-    X = preprocessor.transform(df)
-    if hasattr(X, "toarray"):
-        X = X.toarray()
+    X = as_dense_float(preprocessor.transform(df))
 
     meta = df[[COL_CANCEL, COL_ADR, "LeadTime"]].copy()
     if COL_TIME in df:

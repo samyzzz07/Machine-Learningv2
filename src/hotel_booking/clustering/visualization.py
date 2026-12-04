@@ -1,13 +1,14 @@
 """All visualization functions are kept in this file."""
 
 from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from sklearn.decomposition import PCA
 from scipy.cluster.hierarchy import dendrogram
+from sklearn.decomposition import PCA
 
 
 def plot_pca_variance(cumulative, folder):

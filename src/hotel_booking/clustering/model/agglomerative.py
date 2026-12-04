@@ -38,7 +38,11 @@ def run_grid(spaces, X_common):
         for method in LINKAGES:
             tree = linkage(Z, method=method, metric="euclidean")
             trees[(space, method)] = tree
-            coph = cophenet(tree, condensed)[0]
+            coph = (
+                cophenet(tree, condensed)[0]
+                if np.ptp(condensed) > 0 and np.ptp(tree[:, 2]) > 0
+                else np.nan
+            )
             for k in K_RANGE:
                 labels = fcluster(tree, t=k, criterion="maxclust")
                 row = dict(

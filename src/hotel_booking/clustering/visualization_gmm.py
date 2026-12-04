@@ -1,11 +1,9 @@
 
 from pathlib import Path
+
 import matplotlib.pyplot as plt
-import pandas as pd
 import numpy as np
-
 from sklearn.decomposition import PCA
-
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs" / "gmm"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

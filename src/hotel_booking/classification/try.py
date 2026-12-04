@@ -1,11 +1,12 @@
-import os
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 # new csv file for the cleaned data
 # ---------------- 1. LOAD ----------------
-df = pd.read_csv(r"data\processed\H2_noduplicates.csv")
+root = Path(__file__).resolve().parents[3]
+df = pd.read_csv(root / "data/raw/H2.csv").drop_duplicates()
 df.columns = df.columns.str.strip()
 
 # strip spaces inside text values, and turn the text "NULL" into real NaN
@@ -82,8 +83,8 @@ keep = df["Country"].value_counts().nlargest(15).index
 df["Country"] = df["Country"].where(df["Country"].isin(keep), "Other")
 
 # ---------------- 7. SAVE THE NEW CSV ----------------
-os.makedirs(r"data\processed", exist_ok=True)
-out_path = r"data\processed\H2_clean.csv"
+out_path = root / "data/processed/H2_clean.csv"
+out_path.parent.mkdir(parents=True, exist_ok=True)
 df.to_csv(out_path, index=False)
 print("Saved:", out_path, df.shape)
 print(df.isnull().sum().sum(), "missing values left")

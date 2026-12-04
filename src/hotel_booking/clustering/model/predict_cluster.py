@@ -1,9 +1,10 @@
-import pandas as pd
-import joblib
 from pathlib import Path
 
-from sklearn.metrics import silhouette_score, davies_bouldin_score
+import joblib
+import pandas as pd
+from sklearn.metrics import davies_bouldin_score, silhouette_score
 
+from hotel_booking.clustering.preprocessing.data_loader import as_dense_float
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -88,9 +89,7 @@ if 2 <= labels.nunique() < len(labels):
     )
     print("Prediction Silhouette Score:", pred_silhouette)
 
-    X_new_dense = (
-        X_new_processed.toarray() if hasattr(X_new_processed, "toarray") else X_new_processed
-    )
+    X_new_dense = as_dense_float(X_new_processed)
     print("Prediction Davies-Bouldin Score:", davies_bouldin_score(X_new_dense, labels))
 else:
     print("Silhouette and Davies-Bouldin cannot be calculated.")

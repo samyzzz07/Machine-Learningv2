@@ -17,7 +17,7 @@ from hotel_booking.clustering.config import (
     SEED,
 )
 from hotel_booking.clustering.model.kmeans import build_kmeans
-from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
+from hotel_booking.clustering.preprocessing.data_loader import as_dense_float, load_phase1_data
 from hotel_booking.clustering.visualization_kmeans import plot_kmeans_validation
 
 
@@ -83,9 +83,7 @@ def run_kmeans(n_clusters=N_CLUSTERS):
     else:
         print("Validation Silhouette Score cannot be calculated.")
 
-    X_val_dense = (
-        X_val_processed.toarray() if hasattr(X_val_processed, "toarray") else X_val_processed
-    )
+    X_val_dense = as_dense_float(X_val_processed)
     val_db = None
     if 2 <= len(set(val_labels)) < len(val_labels):
         val_db = davies_bouldin_score(X_val_dense, val_labels)

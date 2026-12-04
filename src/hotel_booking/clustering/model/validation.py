@@ -8,6 +8,8 @@ the paper's historical test-failure coverage criterion does not transfer
 directly to hotel bookings.
 """
 
+from typing import Any, cast
+
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage
@@ -23,7 +25,8 @@ from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces, 
 
 def spearman_condensed(X):
     ranks = rankdata(np.asarray(X, dtype=float), axis=1)
-    return np.nan_to_num(pdist(ranks, metric="correlation"), nan=1.0, posinf=2.0)
+    distances = pdist(ranks, metric="correlation")
+    return np.clip(np.nan_to_num(distances, nan=1.0, posinf=2.0), 0.0, 2.0)
 
 
 def paper_threshold_experiment(X):
@@ -31,6 +34,7 @@ def paper_threshold_experiment(X):
     Xm = scaler.fit_transform(X)
     condensed = spearman_condensed(Xm)
     tree = linkage(condensed, method="average")
+    distances = squareform(condensed)
     rows, labels_by_theta = [], {}
     for theta in THRESHOLDS:
         labels = fcluster(tree, t=1 - theta, criterion="distance")
@@ -38,7 +42,7 @@ def paper_threshold_experiment(X):
         row = {"similarity_threshold": theta, "distance_cut": 1 - theta}
         row.update(size_stats(labels))
         row["silhouette_spearman"] = (
-            silhouette_score(Xm, labels, metric="correlation")
+            float(silhouette_score(distances, labels, metric="precomputed"))
             if 2 <= len(np.unique(labels)) < len(labels)
             else np.nan
         )
@@ -64,13 +68,18 @@ def medoids(X, labels, metric="euclidean"):
         if len(idx) == 1:
             result[c] = int(idx[0])
         else:
-            D = squareform(pdist(X[idx], metric=metric))
+            distances = (
+                spearman_condensed(X[idx])
+                if metric == "spearman"
+                else pdist(X[idx], metric=cast(Any, metric))
+            )
+            D = squareform(distances)
             result[c] = int(idx[np.argmin(D.sum(axis=1))])
     return result
 
 
 def spearman_medoid_assigner(X_scaled, labels):
-    medoid_idx = medoids(X_scaled, labels, metric="correlation")
+    medoid_idx = medoids(X_scaled, labels, metric="spearman")
     ids = np.array(sorted(medoid_idx))
     M = X_scaled[[medoid_idx[c] for c in ids]]
 
@@ -121,10 +130,11 @@ def temporal_generalisation(
         ids = np.unique(train_labels)
         centers = np.vstack([Zfit[train_labels == c].mean(axis=0) for c in ids])
 
-        def assign(A):
+        def assign_ward(A):
             Z = transform_future(A, pca_models)[space]
             d = ((Z[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
             return ids[np.argmin(d, axis=1)]
+        assign_future = assign_ward
     elif kind == "spearman":
         scaler = MinMaxScaler().fit(Xfit)
         Xfit_s = scaler.transform(Xfit)
@@ -132,8 +142,9 @@ def temporal_generalisation(
         train_labels = fcluster(tree, t=1 - threshold, criterion="distance")
         assign_medoid = spearman_medoid_assigner(Xfit_s, train_labels)
 
-        def assign(A):
+        def assign_spearman(A):
             return assign_medoid(scaler.transform(A))
+        assign_future = assign_spearman
     else:
         raise ValueError("kind must be ward_raw, ward_pca95, or spearman")
 
@@ -151,7 +162,7 @@ def temporal_generalisation(
     for i, block in enumerate(np.array_split(future, n_cycles), 1):
         if not len(block):
             continue
-        labels = assign(X[block])
+        labels = assign_future(X[block])
         share = np.array([(labels == c).mean() for c in ids])
         rows.append(
             {

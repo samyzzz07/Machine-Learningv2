@@ -1,8 +1,11 @@
 """Cancellation classification experiments and inference pipeline."""
 
+from pathlib import Path
+
 import pandas as pd
 
-df = pd.read_csv(r"data\processed\H2_noduplicates.csv")
+root = Path(__file__).resolve().parents[3]
+df = pd.read_csv(root / "data/raw/H2.csv").drop_duplicates()
 # Remove extra spaces from column names
 df.columns = df.columns.str.strip()
 
