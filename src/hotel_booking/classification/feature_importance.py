@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from pathlib import Path
 import matplotlib.pyplot as plt
 
 from sklearn.inspection import permutation_importance
@@ -70,6 +71,31 @@ def evaluate_feature_importance(
     plt.title(f"{model_name} - Permutation Importance")
 
     plt.tight_layout()
+
+    # Create output directory
+    ROOT = Path(__file__).resolve().parents[3]
+
+    output_dir = ROOT / "outputs/figures/classification"
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Generate filename
+    filename = model_name.lower().replace(" ", "_")
+
+    # Save graph
+    plt.savefig(
+        output_dir / f"{filename}_importance.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    # Save numerical importance values
+    importance_df.to_csv(
+        output_dir / f"{filename}_importance.csv",
+        index=False
+    )
+
     plt.show()
+    plt.close()
 
     return importance_df

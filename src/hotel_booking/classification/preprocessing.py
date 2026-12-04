@@ -10,7 +10,13 @@ ROOT = Path(__file__).resolve().parents[3]
 INPUT_PATH = ROOT / "data/processed/H2_cleaned.csv"
 
 OUTPUT_PATH = ROOT / "data/processed/H2_classification.csv"
+EXTENDED_OUTPUT_PATH = ROOT / "data/processed/H2_classification_experiment5.csv"
 
+ADDITIONAL_FEATURES = [
+    "ADR",
+    "DepositType",
+    "TotalOfSpecialRequests"
+]
 
 # ==================== LEAKAGE ====================
 
@@ -29,7 +35,7 @@ LEAKAGE_COLUMNS = [
 
 # ==================== PREPROCESSING ====================
 
-def MakeClassificationCSV():
+def MakeClassificationCSV(include_additional=False):
 
     # 1. Load shared cleaned dataset
     df = pd.read_csv(INPUT_PATH)
@@ -39,7 +45,12 @@ def MakeClassificationCSV():
     print("Initial shape:", df.shape)
 
     # 2. Remove leakage-risk columns
-    df = df.drop(columns=LEAKAGE_COLUMNS)
+    excluded_columns = [
+    col for col in LEAKAGE_COLUMNS
+    if not (include_additional and col in ADDITIONAL_FEATURES)
+    ]
+
+    df = df.drop(columns=excluded_columns)
 
     # 3. Handle missing values
     df["Children"] = df["Children"].fillna(0)
@@ -78,8 +89,15 @@ def MakeClassificationCSV():
     df = df.drop(columns=["date"])
 
     # 6. Save classification dataset
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    output_path = (
+    EXTENDED_OUTPUT_PATH
+    if include_additional
+    else OUTPUT_PATH
+    )
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    df.to_csv(output_path, index=False)
     df.to_csv(OUTPUT_PATH, index=False)
 
     # 7. Display information
@@ -94,6 +112,6 @@ def MakeClassificationCSV():
     print("\nTarget distribution:")
     print(df["IsCanceled"].value_counts())
 
-    print("\nDataset saved to:", OUTPUT_PATH)
+    print("\nDataset saved to:", output_path)
 
     return df

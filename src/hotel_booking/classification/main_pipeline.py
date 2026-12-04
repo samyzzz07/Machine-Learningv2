@@ -1,8 +1,19 @@
 import pandas as pd
 
-from .preprocessing import MakeClassificationCSV
+from .preprocessing import (
+    MakeClassificationCSV,
+    ADDITIONAL_FEATURES
+)
+
 from .data_split import split_data
-from .models import build_rf, RF_FEATURES
+
+from .models import (
+    build_hgb,
+    build_rf,
+    HGB_FEATURES,
+    RF_FEATURES
+)
+
 from .evaluate import evaluate_cv
 
 
@@ -13,39 +24,87 @@ def main():
     print("=" * 50)
 
     # Step 1: Dataset preparation
-    df = MakeClassificationCSV()
+    df = MakeClassificationCSV(
+        include_additional=True
+    )
 
-    # Step 2: Data splitting
+    # Step 2: Preserve the original grouping
+    group_features = [
+        col for col in df.columns
+        if col != "IsCanceled"
+        and col not in ADDITIONAL_FEATURES
+    ]
+
+    # Step 3: Data splitting
     (
         X_train, X_test,
         y_train, y_test,
         groups_train, groups_test
-    ) = split_data(df)
+    ) = split_data(
+        df,
+        group_features=group_features
+    )
 
-    # Step 3: Define experiments
-    experiments = {
-        "Without Balancing": None,
-        "With Balancing": "balanced"
-    }
+    all_features = X_train.columns.tolist()
+
+    # Step 4: Define experiments
+    experiments = [
+        (
+            "HGB - Full",
+            build_hgb(all_features),
+            len(all_features)
+        ),
+
+        (
+            "HGB - Selected",
+            build_hgb(HGB_FEATURES),
+            len(HGB_FEATURES)
+        ),
+
+        (
+            "HGB - Selected Balanced",
+            build_hgb(
+                HGB_FEATURES,
+                class_weight="balanced"
+            ),
+            len(HGB_FEATURES)
+        ),
+
+        (
+            "RF - Full",
+            build_rf(all_features),
+            len(all_features)
+        ),
+
+        (
+            "RF - Selected",
+            build_rf(RF_FEATURES),
+            len(RF_FEATURES)
+        ),
+
+        (
+            "RF - Selected Balanced",
+            build_rf(
+                RF_FEATURES,
+                class_weight="balanced"
+            ),
+            len(RF_FEATURES)
+        )
+    ]
 
     comparison = []
 
-    # Step 4: Evaluate both configurations
-    for name, class_weight in experiments.items():
+    # Step 5: Evaluate experiments
+    for name, model, feature_count in experiments:
 
-        print("\n" + "=" * 50)
-        print("RANDOM FOREST -", name)
-        print("=" * 50)
+        print("\n" + "=" * 60)
+        print(name)
+        print("=" * 60)
 
-        print("Number of features:", len(RF_FEATURES))
-
-        rf = build_rf(
-            selected_features=RF_FEATURES,
-            class_weight=class_weight
-        )
+        print("Number of features:", feature_count)
 
         results = evaluate_cv(
-            rf,
+            model,
             X_train,
             y_train,
             groups_train
@@ -53,6 +112,7 @@ def main():
 
         comparison.append({
             "Experiment": name,
+            "Features": feature_count,
             "Accuracy": results["test_accuracy"].mean(),
             "Precision": results["test_precision"].mean(),
             "Recall": results["test_recall"].mean(),
@@ -61,11 +121,11 @@ def main():
             "Time": results["fit_time"].mean()
         })
 
-    # Step 5: Display comparison
+    # Step 6: Final comparison
     comparison_df = pd.DataFrame(comparison)
 
     print("\n" + "=" * 80)
-    print("CLASS BALANCING COMPARISON")
+    print("FEATURE SELECTION AND BALANCING COMPARISON")
     print("=" * 80)
 
     print(comparison_df.round(4).to_string(index=False))

@@ -34,15 +34,27 @@ BINARY_FEATURES = [
 ]
 
 
-def build_preprocessor():
+def build_preprocessor(include_additional=False):
+
+    numerical = NUMERICAL_FEATURES.copy()
+    categorical = CATEGORICAL_FEATURES.copy()
+    binary = BINARY_FEATURES.copy()
+
+    if include_additional:
+
+        numerical.extend([
+            "ADR",
+            "TotalOfSpecialRequests"
+        ])
+
+        categorical.append("DepositType")
 
     preprocessor = ColumnTransformer(
         transformers=[
             (
                 "numerical",
                 StandardScaler(),
-                #RobustScaler(),
-                NUMERICAL_FEATURES
+                numerical
             ),
             (
                 "categorical",
@@ -51,14 +63,15 @@ def build_preprocessor():
                     min_frequency=10,
                     sparse_output=False
                 ),
-                CATEGORICAL_FEATURES
+                categorical
             ),
             (
                 "binary",
                 "passthrough",
-                BINARY_FEATURES
+                binary
             )
         ],
+
         remainder="drop"
     )
 
