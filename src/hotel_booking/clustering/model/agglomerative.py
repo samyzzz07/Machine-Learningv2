@@ -2,10 +2,11 @@
 
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import linkage, fcluster, cophenet
+from scipy.cluster.hierarchy import cophenet, fcluster, linkage
 from scipy.spatial.distance import pdist
-from sklearn.metrics import silhouette_score, davies_bouldin_score, calinski_harabasz_score
-from config import K_RANGE, K_CANDIDATES, LINKAGES
+from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
+
+from hotel_booking.clustering.config import K_CANDIDATES, K_RANGE, LINKAGES
 
 
 def metrics(X, labels):

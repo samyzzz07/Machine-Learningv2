@@ -10,14 +10,15 @@ directly to hotel bookings.
 
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import pdist, squareform
 from scipy.stats import rankdata
+from sklearn.metrics import adjusted_mutual_info_score, adjusted_rand_score, silhouette_score
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.metrics import adjusted_rand_score, adjusted_mutual_info_score, silhouette_score
-from config import THRESHOLDS, COL_TIME, COL_CANCEL, COL_ADR
-from model.agglomerative import size_stats
-from preprocessing.pca_clusters import fit_pca_spaces, transform_future
+
+from hotel_booking.clustering.config import COL_ADR, COL_CANCEL, COL_TIME, THRESHOLDS
+from hotel_booking.clustering.model.agglomerative import size_stats
+from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces, transform_future
 
 
 def spearman_condensed(X):

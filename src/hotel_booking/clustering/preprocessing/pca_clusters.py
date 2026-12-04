@@ -2,7 +2,8 @@
 
 import numpy as np
 from sklearn.decomposition import PCA
-from config import SEED, PCA_VARIANCES
+
+from hotel_booking.clustering.config import PCA_VARIANCES, SEED
 
 
 def fit_pca_spaces(X_train, variance_targets=PCA_VARIANCES):
