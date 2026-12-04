@@ -1,0 +1,5 @@
+Split,Tier,Include arrival_days,Train rows,Test rows,Model,Test ROC-AUC,PR-AUC,Accuracy,F1-score
+Chronological (>=2017-04-01),tier_a,True,39127,13923,LightGBM,0.799,0.6592,0.707,0.4417
+Chronological (>=2017-04-01),tier_b,True,39127,13923,LightGBM,0.8274,0.7114,0.7528,0.6063
+Chronological (>=2017-04-01),tier_a,False,39127,13923,LightGBM,0.7936,0.6591,0.7148,0.5161
+Chronological (>=2017-04-01),tier_b,False,39127,13923,LightGBM,0.8206,0.6987,0.7508,0.6011

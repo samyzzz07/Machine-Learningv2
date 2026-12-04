@@ -28,7 +28,15 @@ def main():
     print("\nNumber of features:", len(RF_FEATURES))
     print("Selected features:", RF_FEATURES)
 
-    rf = build_rf(RF_FEATURES)
+    # rf = build_rf(RF_FEATURES)
+    # Experiment 1: Original Random Forest
+    rf_baseline = build_rf(RF_FEATURES)
+
+    # Experiment 2: Balanced Random Forest
+    rf_balanced = build_rf(
+        RF_FEATURES,
+        class_weight="balanced"
+    )
 
     # Step 4: Cross-validation
     cv_results = evaluate_cv(

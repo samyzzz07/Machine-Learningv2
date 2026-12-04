@@ -160,6 +160,7 @@ def get_model_specs():
                 random_seed=RANDOM_SEED,
                 verbose=0,
                 thread_count=-1,
+                allow_writing_files=False,
             ),
             "iterations=400, lr=0.06, depth=6",
         ),
