@@ -1,3 +1,5 @@
+import pandas as pd
+
 from .preprocessing import MakeClassificationCSV
 from .data_split import split_data
 from .models import build_rf, RF_FEATURES
@@ -20,31 +22,53 @@ def main():
         groups_train, groups_test
     ) = split_data(df)
 
-    # Step 3: Random Forest with selected features
-    print("\n" + "=" * 50)
-    print("RANDOM FOREST BASELINE - 13 SELECTED FEATURES")
-    print("=" * 50)
+    # Step 3: Define experiments
+    experiments = {
+        "Without Balancing": None,
+        "With Balancing": "balanced"
+    }
 
-    print("\nNumber of features:", len(RF_FEATURES))
-    print("Selected features:", RF_FEATURES)
+    comparison = []
 
-    # rf = build_rf(RF_FEATURES)
-    # Experiment 1: Original Random Forest
-    rf_baseline = build_rf(RF_FEATURES)
+    # Step 4: Evaluate both configurations
+    for name, class_weight in experiments.items():
 
-    # Experiment 2: Balanced Random Forest
-    rf_balanced = build_rf(
-        RF_FEATURES,
-        class_weight="balanced"
-    )
+        print("\n" + "=" * 50)
+        print("RANDOM FOREST -", name)
+        print("=" * 50)
 
-    # Step 4: Cross-validation
-    cv_results = evaluate_cv(
-        rf,
-        X_train,
-        y_train,
-        groups_train
-    )
+        print("Number of features:", len(RF_FEATURES))
+
+        rf = build_rf(
+            selected_features=RF_FEATURES,
+            class_weight=class_weight
+        )
+
+        results = evaluate_cv(
+            rf,
+            X_train,
+            y_train,
+            groups_train
+        )
+
+        comparison.append({
+            "Experiment": name,
+            "Accuracy": results["test_accuracy"].mean(),
+            "Precision": results["test_precision"].mean(),
+            "Recall": results["test_recall"].mean(),
+            "F1": results["test_f1"].mean(),
+            "ROC-AUC": results["test_roc_auc"].mean(),
+            "Time": results["fit_time"].mean()
+        })
+
+    # Step 5: Display comparison
+    comparison_df = pd.DataFrame(comparison)
+
+    print("\n" + "=" * 80)
+    print("CLASS BALANCING COMPARISON")
+    print("=" * 80)
+
+    print(comparison_df.round(4).to_string(index=False))
 
 
 if __name__ == "__main__":
