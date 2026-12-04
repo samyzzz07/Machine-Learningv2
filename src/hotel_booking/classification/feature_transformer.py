@@ -42,10 +42,7 @@ def build_preprocessor(include_additional=False):
 
     if include_additional:
 
-        numerical.extend([
-            "ADR",
-            "TotalOfSpecialRequests"
-        ])
+        numerical.append("ADR")
 
         categorical.append("DepositType")
 
@@ -71,7 +68,6 @@ def build_preprocessor(include_additional=False):
                 binary
             )
         ],
-
         remainder="drop"
     )
 
