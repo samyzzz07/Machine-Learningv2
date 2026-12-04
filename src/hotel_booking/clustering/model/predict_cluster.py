@@ -4,7 +4,7 @@ import joblib
 import pandas as pd
 from sklearn.metrics import davies_bouldin_score, silhouette_score
 
-from hotel_booking.clustering.preprocessing.data_loader import as_dense_float
+from hotel_booking.clustering.preprocessing.data_loader import as_dense_float, engineer_features
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -16,9 +16,9 @@ NEW_DATA_PATH = ROOT / "data" / "processed" / "H2_prediction_10pct.csv"
 OUTPUT_PATH = ROOT / "data" / "new_bookings_clustered.csv"
 
 
-# 1. Features: must match train_kmeans.py (CAT_MODE = "none", USE_ADR = False)
+# 1. Features: must match train_kmeans.py (Trial A, CAT_MODE = "none", USE_ADR = False)
 
-numeric_features = ["LeadTime", "TotalNights", "TotalGuests", "TotalOfSpecialRequests"]
+numeric_features = ["LeadTime", "TotalNights", "HasWeekend", "HasSpecialReq"]
 
 categorical_features = []
 
@@ -36,22 +36,7 @@ print("New data loaded:", new_data.shape)
 
 # 3. Same feature engineering as training (row-wise, no leakage)
 
-raw_required = [
-    "LeadTime",
-    "StaysInWeekendNights",
-    "StaysInWeekNights",
-    "Adults",
-    "Children",
-    "Babies",
-    "TotalOfSpecialRequests",
-]
-
-missing_raw = [col for col in raw_required if col not in new_data.columns]
-if missing_raw:
-    raise ValueError(f"Missing columns: {missing_raw}")
-
-new_data["TotalNights"] = new_data["StaysInWeekendNights"] + new_data["StaysInWeekNights"]
-new_data["TotalGuests"] = new_data["Adults"] + new_data["Children"].fillna(0) + new_data["Babies"]
+new_data = engineer_features(new_data, use_adr=False)
 
 
 # 4. Predict clusters

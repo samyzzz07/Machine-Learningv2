@@ -7,6 +7,7 @@ from hotel_booking.clustering.model.gmm import run_gmm_experiments
 from hotel_booking.clustering.model.predict_gmm import predict_gmm
 from hotel_booking.clustering.model.train_gmm import train_gmm
 from hotel_booking.clustering.preprocessing.data_loader import (
+    QuantileClipper,
     build_preprocessor,
     load_demo,
     load_phase1_data,
@@ -110,3 +111,39 @@ def test_gmm_demo_mode_uses_data_loader_demo_without_extra_scaler(tmp_path) -> N
 
     preds = predict_gmm(X[:5], model_path=tmp_path / "best_gmm_model.pkl")
     assert len(preds) == 5
+
+
+def test_trial_a_features_and_train_fitted_quantile_clipper(tmp_path) -> None:
+    csv_path = tmp_path / "phase1_trial_a.csv"
+    raw_df = _synthetic_phase1_df(100)
+    raw_df.to_csv(csv_path, index=False)
+
+    df, (df_train, df_val, _), feature_groups = load_phase1_data(
+        csv_path, use_adr=False, use_log=True, cat_mode="none"
+    )
+
+    assert feature_groups.numeric_features == [
+        "LeadTime",
+        "TotalNights",
+        "HasWeekend",
+        "HasSpecialReq",
+    ]
+    assert feature_groups.log_features == ["LeadTime", "TotalNights"]
+    assert feature_groups.linear_features == ["HasWeekend", "HasSpecialReq"]
+    assert set(df["HasWeekend"].unique()).issubset({0, 1})
+    assert set(df["HasSpecialReq"].unique()).issubset({0, 1})
+
+    preprocessor = build_preprocessor(feature_groups)
+    preprocessor.fit(df_train[feature_groups.all_features])
+    clipper = preprocessor.named_transformers_["num_log"].named_steps["clip"]
+    assert isinstance(clipper, QuantileClipper)
+
+    # Extreme unseen outlier in validation/new data must be capped at train p99
+    extreme = df_val[feature_groups.all_features].iloc[:1].copy()
+    extreme["LeadTime"] = 10_000
+    extreme["TotalNights"] = 500
+    capped = df_val[feature_groups.all_features].iloc[:1].copy()
+    capped["LeadTime"] = clipper.upper_bounds_[0]
+    capped["TotalNights"] = clipper.upper_bounds_[1]
+
+    assert np.allclose(preprocessor.transform(extreme), preprocessor.transform(capped))

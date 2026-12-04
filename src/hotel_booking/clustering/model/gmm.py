@@ -9,7 +9,7 @@ from sklearn.metrics import (
 )
 from sklearn.mixture import GaussianMixture
 
-from hotel_booking.clustering.config import K_RANGE, SEED
+from hotel_booking.clustering.config import GMM_REG_COVAR, K_RANGE, SEED
 from hotel_booking.clustering.preprocessing.data_loader import as_dense_float
 
 
@@ -26,6 +26,7 @@ def run_gmm_experiments(
     X_val=None,
     components=K_RANGE,
     covariance_types=("full", "tied", "diag", "spherical"),
+    reg_covar=GMM_REG_COVAR,
     random_state=SEED,
 ):
     X_train = _validate_features(X)
@@ -44,7 +45,7 @@ def run_gmm_experiments(
                     n_components=k,
                     covariance_type=covariance,
                     n_init=3,
-                    reg_covar=1e-6,
+                    reg_covar=reg_covar,
                     random_state=random_state,
                 )
 

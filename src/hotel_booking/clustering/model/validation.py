@@ -9,7 +9,6 @@ directly to hotel bookings.
 """
 
 from typing import Any, cast
-
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage

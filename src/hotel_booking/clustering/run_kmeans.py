@@ -98,7 +98,15 @@ def run_kmeans(n_clusters=N_CLUSTERS):
     print(df.groupby("Cluster")[numeric_features].mean().round(2))
 
     profile_only = [
-        c for c in ["ADR", "HasPreviousCancellation", "HasPreviousBookings"] if c in df.columns
+        c
+        for c in [
+            "ADR",
+            "TotalGuests",
+            "TotalOfSpecialRequests",
+            "HasPreviousCancellation",
+            "HasPreviousBookings",
+        ]
+        if c in df.columns
     ]
     print("\nProfile-only columns per cluster:")
     print(df.groupby("Cluster")[profile_only].mean().round(2))
