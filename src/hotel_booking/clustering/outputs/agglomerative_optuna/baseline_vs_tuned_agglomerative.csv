@@ -1,0 +1,3 @@
+variant,n_clusters,linkage,metric,sample_size,connectivity_neighbors,cv_silhouette_mean,sample_silhouette,val_silhouette,val_davies_bouldin,val_calinski_harabasz,min_cluster_pct,fit_time_sec,tuning_time_sec
+Baseline Agglomerative,4,ward,euclidean,1500,0,,0.389,0.3838,1.173,4657.91,21.36,0.2051,0.0
+Optuna-Tuned Agglomerative,6,ward,euclidean,2000,0,0.4096,0.3987,0.4112,1.0502,4894.12,8.86,0.0977,43.79
