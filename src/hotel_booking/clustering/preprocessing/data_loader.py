@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
@@ -12,6 +13,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 
 from hotel_booking.clustering.config import (
     CAT_MODE,
+    CLIP_UPPER_QUANTILE,
     COL_ADR,
     COL_CANCEL,
     COL_TIME,
@@ -21,6 +23,26 @@ from hotel_booking.clustering.config import (
     USE_ADR,
     USE_LOG,
 )
+
+
+class QuantileClipper(BaseEstimator, TransformerMixin):
+    """Clip numeric features to [lower, train upper_quantile] to prevent outlier distortion."""
+
+    def __init__(self, lower: float = 0.0, upper_quantile: float = CLIP_UPPER_QUANTILE):
+        self.lower = lower
+        self.upper_quantile = upper_quantile
+
+    def fit(self, X, y=None):
+        arr = np.asarray(X, dtype=float)
+        self.upper_bounds_ = np.nanquantile(arr, self.upper_quantile, axis=0)
+        return self
+
+    def transform(self, X):
+        arr = np.asarray(X, dtype=float)
+        return np.clip(arr, self.lower, self.upper_bounds_)
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(input_features, dtype=object)
 
 
 @dataclass
@@ -65,6 +87,7 @@ def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
         "Babies",
         "PreviousCancellations",
         "PreviousBookingsNotCanceled",
+        "TotalOfSpecialRequests",
     ]
     missing_raw = [col for col in raw_required if col not in df.columns]
     if missing_raw:
@@ -72,6 +95,8 @@ def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
 
     df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
     df["TotalGuests"] = df["Adults"] + df["Children"].fillna(0) + df["Babies"]
+    df["HasWeekend"] = (df["StaysInWeekendNights"] > 0).astype(int)
+    df["HasSpecialReq"] = (df["TotalOfSpecialRequests"] > 0).astype(int)
     df["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
     df["HasPreviousBookings"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
 
@@ -90,13 +115,14 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
     """Read the Phase 1 CSV, build booking features, and make a 70/20/10 split."""
     df = engineer_features(pd.read_csv(path), use_adr=use_adr)
 
-    numeric_features = ["LeadTime", "TotalNights", "TotalGuests", "TotalOfSpecialRequests"]
+    # Trial A clean behavioral feature set
+    numeric_features = ["LeadTime", "TotalNights", "HasWeekend", "HasSpecialReq"]
 
     if use_adr:
         numeric_features.append("ADR_clipped")
 
-    # Skewed, non-negative features that get log1p before scaling
-    log_candidates = ["LeadTime", "TotalNights", "TotalOfSpecialRequests", "ADR_clipped"]
+    # Skewed, non-negative features that get train-fitted p99 clipping + log1p before scaling
+    log_candidates = ["LeadTime", "TotalNights", "ADR_clipped"]
     log_features = [c for c in numeric_features if use_log and c in log_candidates]
     linear_features = [c for c in numeric_features if c not in log_features]
 
@@ -137,6 +163,7 @@ def build_preprocessor(feature_groups):
     log_pipeline = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median")),
+            ("clip", QuantileClipper(lower=0.0, upper_quantile=CLIP_UPPER_QUANTILE)),
             ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
             ("scaler", StandardScaler()),
         ]

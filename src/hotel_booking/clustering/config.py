@@ -26,11 +26,17 @@ LOG_PATH = ROOT / "logs" / "kmeans_experiments.csv"
 N_CLUSTERS = 4
 USE_ADR = False
 USE_LOG = True
+CLIP_UPPER_QUANTILE = 0.99
+GMM_REG_COVAR = 1e-2
 CAT_MODE = "none"
 MIN_CAT_FREQ = None
 NOTES = (
-    "no previous-booking flags in training; "
+    "Trial A behavioral features (LeadTime, TotalNights, HasWeekend, HasSpecialReq); "
     + ("ADR clipped p99 included; " if USE_ADR else "ADR excluded; ")
-    + ("log1p on skewed features; " if USE_LOG else "no log transform; ")
+    + (
+        f"clipped p{int(CLIP_UPPER_QUANTILE * 100)} + log1p on skewed features; "
+        if USE_LOG
+        else "no log transform; "
+    )
     + f"cat_mode={CAT_MODE}; min_cat_freq={MIN_CAT_FREQ}"
 )
