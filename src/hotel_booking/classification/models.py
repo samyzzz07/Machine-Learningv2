@@ -1,5 +1,6 @@
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
 from sklearn.pipeline import Pipeline
 
 from .feature_transformer import build_preprocessor
@@ -113,6 +114,7 @@ def build_hgb(selected_features=None, class_weight=None):
 
     return pipeline
 
+
 # ==================== RANDOM FOREST MODEL ====================
 
 def build_rf(selected_features=None, class_weight=None):
@@ -131,6 +133,39 @@ def build_rf(selected_features=None, class_weight=None):
         class_weight=class_weight,
         random_state=42,
         n_jobs=-1
+    )
+
+    pipeline = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", model)
+    ])
+
+    return pipeline
+
+
+# ==================== SVM MODEL ====================
+
+def build_svm(
+    selected_features=None,
+    C=1.0,
+    gamma="scale",
+    class_weight=None
+):
+
+    preprocessor = build_selected_preprocessor(
+        selected_features
+    )
+
+    model = SVC(
+        kernel="rbf",
+        C=C,
+        gamma=gamma,
+        class_weight=class_weight,
+        probability=False,
+        cache_size=1024,
+        shrinking=True,
+        tol=0.001,
+        max_iter=-1
     )
 
     pipeline = Pipeline([
