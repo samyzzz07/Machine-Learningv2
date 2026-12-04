@@ -465,3 +465,93 @@ Chronological, append-only record of ADR regression experiments. Canonical full 
 - **comparison_md:** `outputs/results/regression/exp_0010/exp_0010_comparison.md`
 
 ---
+## EXP-0011 — preprocessing (`completed`)
+
+- **Provenance:** `Recorded automatically` (`recorded_automatically`)
+- **Experiment Timestamp:** `2026-12-04T03:05:49`
+- **Logged At:** `2026-12-04T03:05:49`
+- **Status:** `completed`
+- **Decision:** Completed; pending human review before pipeline integration
+- **Canonical Snapshot:** `docs/regression_journal/experiments/EXP-0011.json`
+
+### Hypothesis & Context
+- **Hypothesis:** Encoding ArrivalDateWeekNumber cyclically via sin/cos with period 53 (matching SQL Server DATEPART(wk) weeks 1..53) may capture smooth year-boundary seasonality (week 53 adjacent to week 1) and improve tree-model CV RMSE/MAE either replacing or augmenting raw week number.
+- **Reasoning:** 5-fold GroupKFold cyclic week encoding experiment (period=53, fold digest 939b68677866cd41): XGBRegressor: B-A ΔRMSE=+0.0072 (+0.04%, 3/5 folds), ΔMAE=-0.0370 (-0.36%) | C-A ΔRMSE=-0.0195 (-0.12%, 3/5 folds), ΔMAE=-0.0023 (-0.02%); CatBoostRegressor: B-A ΔRMSE=-0.0528 (-0.32%, 5/5 folds), ΔMAE=-0.0588 (-0.58%) | C-A ΔRMSE=-0.0511 (-0.31%, 4/5 folds), ΔMAE=-0.0695 (-0.68%); RandomForestRegressor: B-A ΔRMSE=-0.0241 (-0.14%, 2/5 folds), ΔMAE=-0.0193 (-0.21%) | C-A ΔRMSE=-0.0269 (-0.16%, 2/5 folds), ΔMAE=-0.0305 (-0.33%). Marked 'completed' pending human review; held-out test set untouched.
+- **Changes:**
+  - Compared three controlled week-encoding conditions (A: baseline raw week; B: replace raw week with ArrivalWeekSin/ArrivalWeekCos; C: keep raw week and add ArrivalWeekSin/ArrivalWeekCos) using theta = 2*pi*(week - 1)/53.
+  - Evaluated XGBRegressor, CatBoostRegressor, and RandomForestRegressor with identical untuned EXP-0010 configs and model-specific preprocessing.
+- **Fixed Conditions:**
+  - Target: ADR (original ADR units; MSE in ADR²; ADR == 0 rows retained; no target log transform).
+  - Dataset: data/processed/H2_cleaned.csv (53,050 rows; unmodified).
+  - Split: Locked 80/20 split (train=42440, test=10610 untouched, seed=42).
+  - Validation: Exact EXP-0006 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) grouped strictly by the 19 V1 features (digest=939b68677866cd41; groups not redefined).
+  - Shared models/shared/preprocessing/regression.py unmodified; no hyperparameter tuning, no pipeline integration, no ensembling.
+
+### Protocol & Preprocessing
+- **Preprocessing:** `{"base_version": "v1_plus_derived_totals_plus_calendar", "calendar_module": "src/hotel_booking/regression/experiments/exp_0009_calendar_features.py", "conditions": {"A_baseline_raw_week": {"calendar_numeric_features": ["ArrivalDateWeekNumber", "ArrivalDateDayOfMonth"], "label": "A: Baseline (Raw Week)"}, "B_cyclic_replace_week": {"calendar_numeric_features": ["ArrivalDateDayOfMonth", "ArrivalWeekSin", "ArrivalWeekCos"], "label": "B: Cyclic Only (No Raw Week)"}, "C_cyclic_plus_raw_week": {"calendar_numeric_features": ["ArrivalDateWeekNumber", "ArrivalDateDayOfMonth", "ArrivalWeekSin", "ArrivalWeekCos"], "label": "C: Raw Week + Cyclic"}}, "cyclic_formula": {"angle": "2 * pi * (ArrivalDateWeekNumber - 1) / 53", "cos_feature": "ArrivalWeekCos = cos(angle)", "period": 53, "sin_feature": "ArrivalWeekSin = sin(angle)", "week_53_handling": "Under SQL Server DATEPART(wk, date) every calendar year spans weeks 1..53 (740 training rows in week 53 across 2015-2016). Using P=53 maps every week 1..53 uniquely on the unit circle with week 53 one step before week 1, avoiding the week-53/week-1 collision produced by a naive P=52 formula."}, "cyclic_module": "src/hotel_booking/regression/experiments/exp_0011_cyclic_week_encoding.py", "derived_module": "src/hotel_booking/regression/experiments/exp_0005_derived_features.py", "features": ["LeadTime", "ArrivalDateYear", "StaysInWeekendNights", "StaysInWeekNights", "Adults", "Children", "Babies", "PreviousCancellations", "PreviousBookingsNotCanceled", "ArrivalDateMonth", "Meal", "Country", "MarketSegment", "DistributionChannel", "IsRepeatedGuest", "ReservedRoomType", "DepositType", "Agent", "CustomerType"], "n_input_features": 19, "training_week_stats": {"max_week": 53, "min_week": 1, "n_rows_week_1": 462, "n_rows_week_52": 413, "n_rows_week_53": 740, "n_unique_weeks": 53, "period": 53}, "v1_module": "models/shared/preprocessing/regression.py", "version": "v1_plus_derived_plus_calendar_cyclic_week_comparison"}`
+- **Split Metadata:** `{"created_at": "2026-12-01T20:46:30", "n_rows": 53050, "n_test": 10610, "n_train": 42440, "random_state": 42, "stratify": "ADR == 0", "test_size": 0.2}`
+- **CV Protocol:** `{"fold_verification": {"derived_features_excluded_from_group_key": true, "exact_single_validation_coverage_verified": true, "fold_assignment_digest": "939b68677866cd41", "folds": [{"fold": 1, "n_train_groups": 32008, "n_train_rows": 33944, "n_val_groups": 8003, "n_val_rows": 8496, "overlapping_groups": 0, "val_indices_sha256_prefix": "a3a79ad478b6ef77"}, {"fold": 2, "n_train_groups": 32009, "n_train_rows": 33967, "n_val_groups": 8002, "n_val_rows": 8473, "overlapping_groups": 0, "val_indices_sha256_prefix": "571db7eca2151d06"}, {"fold": 3, "n_train_groups": 32009, "n_train_rows": 33974, "n_val_groups": 8002, "n_val_rows": 8466, "overlapping_groups": 0, "val_indices_sha256_prefix": "359e2c4839f6b14d"}, {"fold": 4, "n_train_groups": 32009, "n_train_rows": 33944, "n_val_groups": 8002, "n_val_rows": 8496, "overlapping_groups": 0, "val_indices_sha256_prefix": "7d265e7e35e7fce8"}, {"fold": 5, "n_train_groups": 32009, "n_train_rows": 33931, "n_val_groups": 8002, "n_val_rows": 8509, "overlapping_groups": 0, "val_indices_sha256_prefix": "e43fbab6d58f5133"}], "group_key": "exact_19_approved_v1_features_canonical_tuple", "identical_folds_shared_across_all_configs": true, "n_duplicate_feature_groups": 1897, "n_rows_in_duplicate_groups": 4326, "n_splits": 5, "n_train_rows": 42440, "n_unique_groups": 40011, "random_state": 42, "shuffle": true, "splitter": "GroupKFold", "target_excluded_from_group_key": true, "zero_group_overlap_verified": true}, "hyperparameter_tuning": false, "n_splits": 5, "preprocessing_fitted_inside_fold": true, "random_state": 42, "shuffle": true, "splitter": "GroupKFold", "test_set_evaluated": false}`
+- **Reproducibility:** `git_commit=09867d9`, `git_branch=regression-experiment`, `git_dirty=True`, `dataset_sha256=79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d`, `split_sha256=14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e`, `python=3.14.10`
+
+### Cross-Validation Results
+
+| Model | CV RMSE (mean ± std) | CV MAE (mean ± std) | CV R² (mean ± std) | Mean Fold Fit (s) | Total CV (s) |
+|---|---:|---:|---:|---:|---:|
+| XGBRegressor (A: Baseline (Raw Week)) | 16.7814 ± 0.5827 | 10.3962 ± 0.2187 | 0.8406 ± 0.0102 | 1.96 | 11.66 |
+| XGBRegressor (B: Cyclic Only (No Raw Week)) | 16.7885 ± 0.7527 | 10.3592 ± 0.1665 | 0.8404 ± 0.0129 | 2.01 | 11.94 |
+| XGBRegressor (C: Raw Week + Cyclic) | 16.7618 ± 0.6667 | 10.3939 ± 0.1989 | 0.8410 ± 0.0111 | 1.69 | 10.08 |
+| CatBoostRegressor (A: Baseline (Raw Week)) | 16.5346 ± 0.5988 | 10.2144 ± 0.2018 | 0.8452 ± 0.0105 | 102.52 | 514.43 |
+| CatBoostRegressor (B: Cyclic Only (No Raw Week)) | 16.4818 ± 0.6302 | 10.1556 ± 0.1879 | 0.8462 ± 0.0110 | 87.31 | 438.08 |
+| CatBoostRegressor (C: Raw Week + Cyclic) | 16.4835 ± 0.6396 | 10.1449 ± 0.2048 | 0.8461 ± 0.0113 | 104.23 | 523.23 |
+| RandomForestRegressor (A: Baseline (Raw Week)) | 16.9329 ± 0.9050 | 9.1921 ± 0.1716 | 0.8376 ± 0.0157 | 153.45 | 770.33 |
+| RandomForestRegressor (B: Cyclic Only (No Raw Week)) | 16.9088 ± 0.8502 | 9.1728 ± 0.1554 | 0.8381 ± 0.0142 | 147.58 | 740.91 |
+| RandomForestRegressor (C: Raw Week + Cyclic) | 16.9060 ± 0.8515 | 9.1616 ± 0.1599 | 0.8381 ± 0.0143 | 255.10 | 1279.19 |
+
+### Artifacts
+- **split_json:** `outputs/results/regression/train_test_split_v1.json`
+- **results_csv:** `outputs/results/regression/exp_0011/exp_0011_cv_results.csv`
+- **results_json:** `outputs/results/regression/exp_0011/exp_0011_cv_results.json`
+- **comparison_md:** `outputs/results/regression/exp_0011/exp_0011_comparison.md`
+
+---
+## EXP-0012 — model_comparison (`completed`)
+
+- **Provenance:** `Recorded automatically` (`recorded_automatically`)
+- **Experiment Timestamp:** `2026-12-04T03:29:32`
+- **Logged At:** `2026-12-04T03:29:32`
+- **Status:** `completed`
+- **Decision:** Completed; pending human review before retaining or discarding ExtraTrees
+- **Canonical Snapshot:** `docs/regression_journal/experiments/EXP-0012.json`
+
+### Hypothesis & Context
+- **Hypothesis:** ExtraTreesRegressor with randomized split thresholds may train faster than RandomForestRegressor on the 24-feature sparse OHE representation while reducing variance or matching RF's strong MAE/RMSE trade-off under 5-fold GroupKFold CV.
+- **Reasoning:** 5-fold GroupKFold ExtraTreesRegressor benchmark completed on V1+Derived+Calendar (fold digest 939b68677866cd41): ExtraTreesRegressor: RMSE=18.0307±0.8672, MSE=325.86, MAE=9.5058, R²=0.8159, total=920.37s; vs historical EXP-0010 RandomForestRegressor: ΔRMSE=+1.0978 (+6.48%), ΔMAE=+0.3138 (+3.41%); vs historical EXP-0010 CatBoostRegressor: ΔRMSE=+1.4962 (+9.05%), ΔMAE=-0.7086 (-6.94%); vs historical EXP-0010 XGBRegressor: ΔRMSE=+1.2494 (+7.45%), ΔMAE=-0.8904 (-8.56%). Marked 'completed' pending human review; held-out test set untouched.
+- **Changes:**
+  - Benchmarked untuned sklearn.ensemble.ExtraTreesRegressor(random_state=42, n_jobs=-1) using EXP-0009's exact sparse OHE preprocessing pipeline (24 logical features).
+  - Compared results against historical EXP-0010 baselines (RandomForestRegressor, CatBoostRegressor, XGBRegressor) without re-fitting those models.
+- **Fixed Conditions:**
+  - Target: ADR (original ADR units; MSE in ADR²; ADR == 0 rows retained; no target log transform).
+  - Dataset: data/processed/H2_cleaned.csv (53,050 rows; unmodified).
+  - Split: Locked 80/20 split (train=42440, test=10610 untouched, seed=42).
+  - Validation: Exact EXP-0006 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) grouped strictly by the 19 V1 features (digest=939b68677866cd41; groups not redefined).
+  - Shared models/shared/preprocessing/regression.py unmodified; no hyperparameter tuning, no pipeline integration, no ensembling.
+
+### Protocol & Preprocessing
+- **Preprocessing:** `{"benchmark_module": "src/hotel_booking/regression/experiments/exp_0012_extra_trees_benchmark.py", "calendar_module": "src/hotel_booking/regression/experiments/exp_0009_calendar_features.py", "categorical_features": ["ArrivalDateMonth", "Meal", "Country", "MarketSegment", "DistributionChannel", "IsRepeatedGuest", "ReservedRoomType", "DepositType", "Agent", "CustomerType", "ArrivalDayOfWeek"], "defaults": {"min_frequency": 10, "scale_numeric": false}, "derived_module": "src/hotel_booking/regression/experiments/exp_0005_derived_features.py", "features": ["LeadTime", "ArrivalDateYear", "StaysInWeekendNights", "StaysInWeekNights", "Adults", "Children", "Babies", "PreviousCancellations", "PreviousBookingsNotCanceled", "ArrivalDateMonth", "Meal", "Country", "MarketSegment", "DistributionChannel", "IsRepeatedGuest", "ReservedRoomType", "DepositType", "Agent", "CustomerType"], "logical_feature_count": 24, "n_input_features": 19, "numeric_features": ["LeadTime", "ArrivalDateYear", "StaysInWeekendNights", "StaysInWeekNights", "Adults", "Children", "Babies", "PreviousCancellations", "PreviousBookingsNotCanceled", "ArrivalDateWeekNumber", "ArrivalDateDayOfMonth", "TotalNights", "TotalGuests"], "v1_module": "models/shared/preprocessing/regression.py", "version": "v1_plus_derived_totals_plus_calendar"}`
+- **Split Metadata:** `{"created_at": "2026-12-01T20:46:30", "n_rows": 53050, "n_test": 10610, "n_train": 42440, "random_state": 42, "stratify": "ADR == 0", "test_size": 0.2}`
+- **CV Protocol:** `{"fold_verification": {"derived_features_excluded_from_group_key": true, "exact_single_validation_coverage_verified": true, "fold_assignment_digest": "939b68677866cd41", "folds": [{"fold": 1, "n_train_groups": 32008, "n_train_rows": 33944, "n_val_groups": 8003, "n_val_rows": 8496, "overlapping_groups": 0, "val_indices_sha256_prefix": "a3a79ad478b6ef77"}, {"fold": 2, "n_train_groups": 32009, "n_train_rows": 33967, "n_val_groups": 8002, "n_val_rows": 8473, "overlapping_groups": 0, "val_indices_sha256_prefix": "571db7eca2151d06"}, {"fold": 3, "n_train_groups": 32009, "n_train_rows": 33974, "n_val_groups": 8002, "n_val_rows": 8466, "overlapping_groups": 0, "val_indices_sha256_prefix": "359e2c4839f6b14d"}, {"fold": 4, "n_train_groups": 32009, "n_train_rows": 33944, "n_val_groups": 8002, "n_val_rows": 8496, "overlapping_groups": 0, "val_indices_sha256_prefix": "7d265e7e35e7fce8"}, {"fold": 5, "n_train_groups": 32009, "n_train_rows": 33931, "n_val_groups": 8002, "n_val_rows": 8509, "overlapping_groups": 0, "val_indices_sha256_prefix": "e43fbab6d58f5133"}], "group_key": "exact_19_approved_v1_features_canonical_tuple", "identical_folds_shared_across_all_configs": true, "n_duplicate_feature_groups": 1897, "n_rows_in_duplicate_groups": 4326, "n_splits": 5, "n_train_rows": 42440, "n_unique_groups": 40011, "random_state": 42, "shuffle": true, "splitter": "GroupKFold", "target_excluded_from_group_key": true, "zero_group_overlap_verified": true}, "hyperparameter_tuning": false, "n_splits": 5, "preprocessing_fitted_inside_fold": true, "random_state": 42, "shuffle": true, "splitter": "GroupKFold", "test_set_evaluated": false}`
+- **Reproducibility:** `git_commit=09867d9`, `git_branch=regression-experiment`, `git_dirty=True`, `dataset_sha256=79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d`, `split_sha256=14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e`, `python=3.14.10`
+
+### Cross-Validation Results
+
+| Model | CV RMSE (mean ± std) | CV MAE (mean ± std) | CV R² (mean ± std) | Mean Fold Fit (s) | Total CV (s) |
+|---|---:|---:|---:|---:|---:|
+| ExtraTreesRegressor (V1 + Derived + Calendar) | 18.0307 ± 0.8672 | 9.5058 ± 0.1725 | 0.8159 ± 0.0156 | 183.68 | 920.37 |
+
+### Artifacts
+- **split_json:** `outputs/results/regression/train_test_split_v1.json`
+- **results_csv:** `outputs/results/regression/exp_0012/exp_0012_cv_results.csv`
+- **results_json:** `outputs/results/regression/exp_0012/exp_0012_cv_results.json`
+- **comparison_md:** `outputs/results/regression/exp_0012/exp_0012_comparison.md`
+
+---
