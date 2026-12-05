@@ -19,6 +19,17 @@ HGB_BASELINE_PARAMS = {
     "max_bins": 255
 }
 
+# ==================== FINAL TUNED PARAMETERS ====================
+
+HGB_TUNED_PARAMS = {
+    "learning_rate": 0.03293254149385389,
+    "max_iter": 400,
+    "max_leaf_nodes": 111,
+    "max_depth": 12,
+    "min_samples_leaf": 10,
+    "l2_regularization": 1.0,
+    "max_bins": 255
+}
 
 # ==================== OPTUNA SEARCH SPACE ====================
 
@@ -103,3 +114,12 @@ def build_tuned_hgb(
     ])
 
     return pipeline
+
+# ==================== FINAL HGB MODEL ====================
+
+def build_final_hgb():
+
+    return build_tuned_hgb(
+        selected_features=HGB_FEATURES,
+        params=HGB_TUNED_PARAMS.copy()
+    )
