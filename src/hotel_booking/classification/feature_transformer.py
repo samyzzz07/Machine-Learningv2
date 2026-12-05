@@ -10,7 +10,8 @@ NUMERICAL_FEATURES = [
     "Children",
     "Babies",
     "PreviousCancellations",
-    "PreviousBookingsNotCanceled",
+    ""
+    "",
     "total_guests",
     "total_nights",
     "arrival_days"
