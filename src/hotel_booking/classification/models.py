@@ -24,7 +24,8 @@ HGB_FEATURES = [
     "IsRepeatedGuest",
     "ReservedRoomType",
     "ADR",
-    "DepositType"
+    "DepositType",
+    "TotalOfSpecialRequests"
 ]
 
 
@@ -45,7 +46,8 @@ RF_FEATURES = [
     "IsRepeatedGuest",
     "ReservedRoomType",
     "ADR",
-    "DepositType"
+    "DepositType",
+    "TotalOfSpecialRequests"
 ]
 
 
