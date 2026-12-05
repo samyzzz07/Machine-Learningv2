@@ -40,15 +40,15 @@ from .hgb_tuned import (
 
 ROOT = Path(__file__).resolve().parents[3]
 
-OUTPUT_DIR = ROOT / "outputs/results/hgb_optuna"
+OUTPUT_DIR = ROOT / "outputs/results/hgb_optuna_16_features"
 
 DATABASE_PATH = OUTPUT_DIR / "hgb_study.db"
 
 STORAGE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
-STUDY_NAME = "balanced_hgb_15_features_v1"
+STUDY_NAME = "balanced_hgb_16_features_v1"
 
-TOTAL_TRIALS = 300
+TOTAL_TRIALS = 200
 
 N_SPLITS = 3
 
@@ -124,16 +124,16 @@ def create_objective(X_train, y_train, splits):
 
     def objective(trial):
 
-        # Step 1: Select hyperparameters
+        # Select hyperparameters
         params = suggest_hgb_parameters(trial)
 
-        # Step 2: Build balanced HGB
+        # Build balanced HGB model
         model = build_tuned_hgb(
             selected_features=HGB_FEATURES,
             params=params
         )
 
-        # Step 3: Cross-validation
+        # Cross-validation
         metrics = evaluate_model(
             model,
             X_train,
@@ -141,7 +141,7 @@ def create_objective(X_train, y_train, splits):
             splits
         )
 
-        # Step 4: Store all evaluation metrics
+        # Store all evaluation metrics
         for name, value in metrics.items():
 
             trial.set_user_attr(
@@ -149,7 +149,7 @@ def create_objective(X_train, y_train, splits):
                 value
             )
 
-        # Step 5: Return optimization metric
+        # Return the optimization metric
         return metrics[OPTIMIZATION_METRIC]
 
     return objective
@@ -189,7 +189,8 @@ def trial_callback(study, trial):
 
     print(
         "Training time:",
-        round(metrics["training_time"], 4)
+        round(metrics["training_time"], 4),
+        "seconds"
     )
 
     print(
@@ -267,10 +268,12 @@ def save_visualizations(study):
 
             axes = plot_function(study)
 
-            # Some Optuna plots return multiple axes
             if hasattr(axes, "figure"):
+
                 figure = axes.figure
+
             else:
+
                 figure = plt.gcf()
 
             figure.set_size_inches(14, 8)
@@ -282,6 +285,8 @@ def save_visualizations(study):
             )
 
             plt.close("all")
+
+            print(f"Saved: {name}.png")
 
         except Exception as error:
 
@@ -378,6 +383,8 @@ def compare_baseline_and_tuned(
         index=False
     )
 
+    return comparison_df
+
 
 # ==================== MAIN PIPELINE ====================
 
@@ -399,18 +406,23 @@ def main():
     )
 
     # Verify current feature configuration
-    if len(HGB_FEATURES) != 15:
+    if len(HGB_FEATURES) != 16:
 
         raise ValueError(
-            "Expected exactly 15 HGB features."
+            "Expected exactly 16 HGB features."
         )
 
-    if "TotalOfSpecialRequests" in df.columns:
+    # Verify that special requests are included
+    if (
+        "TotalOfSpecialRequests" not in df.columns
+        or "TotalOfSpecialRequests" not in HGB_FEATURES
+    ):
 
         raise ValueError(
-            "TotalOfSpecialRequests must be excluded."
+            "TotalOfSpecialRequests must be included."
         )
 
+    # Verify all selected features exist
     missing_features = [
         feature
         for feature in HGB_FEATURES
@@ -423,6 +435,13 @@ def main():
             f"Missing features: {missing_features}"
         )
 
+    # Verify total available features
+    if df.shape[1] != 26:
+
+        raise ValueError(
+            "Expected 25 features and one target column."
+        )
+
     # ==================== PRESERVE ORIGINAL GROUPS ====================
 
     group_features = [
@@ -430,6 +449,12 @@ def main():
         if col != "IsCanceled"
         and col not in ADDITIONAL_FEATURES
     ]
+
+    if len(group_features) != 22:
+
+        raise ValueError(
+            "Expected 22 original grouping features."
+        )
 
     # ==================== DATA SPLITTING ====================
 
@@ -445,10 +470,16 @@ def main():
     print("\nSelected HGB features:")
 
     for feature in HGB_FEATURES:
+
         print("-", feature)
 
     print(
-        "\nNumber of features:",
+        "\nNumber of available features:",
+        X_train.shape[1]
+    )
+
+    print(
+        "Number of selected features:",
         len(HGB_FEATURES)
     )
 
@@ -490,6 +521,8 @@ def main():
         load_if_exists=True
     )
 
+    # ==================== STUDY CONFIGURATION ====================
+
     # Prevent mixing trials from different datasets
     data_hash = hashlib.sha256(
         pd.util.hash_pandas_object(
@@ -499,14 +532,23 @@ def main():
     ).hexdigest()
 
     configuration = {
+
         "data_hash": data_hash,
+
         "features": list(HGB_FEATURES),
+
         "group_features": group_features,
+
         "folds": N_SPLITS,
+
         "random_state": RANDOM_STATE,
+
         "metric": OPTIMIZATION_METRIC,
+
         "sklearn_version": sklearn.__version__,
+
         "search_space_version": 1,
+
         "class_weight": "balanced"
     }
 
@@ -528,7 +570,9 @@ def main():
             "Use a new STUDY_NAME before continuing."
         )
 
-    # Include original HGB baseline as the first trial
+    # ==================== BASELINE TRIAL ====================
+
+    # Evaluate the original balanced HGB first
     if len(study.trials) == 0:
 
         study.enqueue_trial(
@@ -563,7 +607,16 @@ def main():
 
     print("CV folds:", N_SPLITS)
 
+    print("Selected features:", len(HGB_FEATURES))
+
+    print("Class balancing: Enabled")
+
     print("Optimization metric:", OPTIMIZATION_METRIC)
+
+    print(
+        "Remaining CV trainings:",
+        remaining_trials * N_SPLITS
+    )
 
     # ==================== START OPTIMIZATION ====================
 
@@ -606,10 +659,25 @@ def main():
 
         return
 
+    metric_columns = {
+        "accuracy": "Accuracy",
+        "precision": "Precision",
+        "recall": "Recall",
+        "f1": "F1",
+        "roc_auc": "ROC-AUC",
+        "pr_auc": "PR-AUC (AP)"
+    }
+
+    ranking_column = metric_columns[
+        OPTIMIZATION_METRIC
+    ]
+
     comparison = comparison.sort_values(
-        by="ROC-AUC",
+        by=ranking_column,
         ascending=False
-    )
+    ).reset_index(drop=True)
+
+    # ==================== SAVE TRIAL RESULTS ====================
 
     comparison.to_csv(
         OUTPUT_DIR / "hgb_optuna_comparison.csv",
@@ -624,7 +692,11 @@ def main():
     # ==================== TOP 20 CONFIGURATIONS ====================
 
     print("\n" + "=" * 100)
-    print("TOP 20 CONFIGURATIONS BY ROC-AUC")
+
+    print(
+        f"TOP 20 CONFIGURATIONS BY {ranking_column}"
+    )
+
     print("=" * 100)
 
     print(
@@ -654,19 +726,45 @@ def main():
     # ==================== BEST METRICS ====================
 
     print("\n" + "=" * 70)
-    print("BEST HGB RESULTS")
+    print("BEST HGB CROSS-VALIDATION RESULTS")
     print("=" * 70)
 
-    for metric, value in study.best_trial.user_attrs.items():
+    print("Best trial:", study.best_trial.number)
 
-        print(f"{metric}: {value:.4f}")
+    for metric in SCORING:
+
+        mean = study.best_trial.user_attrs[metric]
+
+        std = study.best_trial.user_attrs[
+            f"{metric}_std"
+        ]
+
+        print(
+            f"{metric}: "
+            f"{mean:.4f} (+/- {std:.4f})"
+        )
+
+    print(
+        "Training time:",
+        round(
+            study.best_trial.user_attrs[
+                "training_time"
+            ],
+            4
+        ),
+        "seconds"
+    )
 
     # ==================== SAVE BEST PARAMETERS ====================
 
     best_parameters_output = {
+
         **best_params,
+
         "class_weight": "balanced",
+
         "early_stopping": False,
+
         "random_state": RANDOM_STATE
     }
 
@@ -678,6 +776,20 @@ def main():
 
         json.dump(
             best_parameters_output,
+            file,
+            indent=4
+        )
+
+    # ==================== SAVE SELECTED FEATURES ====================
+
+    with open(
+        OUTPUT_DIR / "hgb_selected_features.json",
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            HGB_FEATURES,
             file,
             indent=4
         )
@@ -720,9 +832,27 @@ def main():
 
         save_visualizations(study)
 
-    print("\nAll results saved to:")
+    # ==================== FINAL INFORMATION ====================
 
-    print(OUTPUT_DIR)
+    print("\n" + "=" * 80)
+    print("OPTUNA TUNING RESULTS SAVED")
+    print("=" * 80)
+
+    print("Output directory:", OUTPUT_DIR)
+
+    print("Best trial:", study.best_trial.number)
+
+    print(
+        "Best optimization score:",
+        round(study.best_value, 4)
+    )
+
+    print(
+        "Completed trials:",
+        len(comparison)
+    )
+
+    return study
 
 
 if __name__ == "__main__":

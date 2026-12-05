@@ -10,13 +10,13 @@ ROOT = Path(__file__).resolve().parents[3]
 INPUT_PATH = ROOT / "data/processed/H2_cleaned.csv"
 
 OUTPUT_PATH = ROOT / "data/processed/H2_classification.csv"
-EXTENDED_OUTPUT_PATH = ROOT / "data/processed/H2_classification_extended.csv"
+EXTENDED_OUTPUT_PATH = ROOT / "data/processed/H2_classification_experiment5.csv"
 
 ADDITIONAL_FEATURES = [
     "ADR",
-    "DepositType"
+    "DepositType",
+    "TotalOfSpecialRequests"
 ]
-
 # ==================== LEAKAGE ====================
 
 LEAKAGE_COLUMNS = [
