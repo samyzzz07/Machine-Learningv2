@@ -1,5 +1,5 @@
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
+
 
 from .preprocessing import (
     MakeClassificationCSV,
@@ -11,8 +11,10 @@ from .data_split import split_data
 from .models import (
     build_hgb,
     build_rf,
+    build_lr,
     HGB_FEATURES,
-    RF_FEATURES
+    RF_FEATURES,
+    LR_FEATURES
 )
 
 from .evaluate import evaluate_cv
@@ -90,7 +92,29 @@ def main():
                 class_weight="balanced"
             ),
             len(RF_FEATURES)
+        ),
+
+        (
+            "LR - Full",
+            build_lr(all_features),
+            len(all_features)
+        ),
+
+        (
+            "LR - Selected",
+            build_lr(LR_FEATURES),
+            len(LR_FEATURES)
+        ),
+
+        (
+            "LR - Selected Balanced",
+            build_lr(
+                LR_FEATURES,
+                class_weight="balanced"
+            ),
+            len(LR_FEATURES)
         )
+
     ]
 
     comparison = []
