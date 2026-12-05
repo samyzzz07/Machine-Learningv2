@@ -2,6 +2,9 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.svm import SVC
 from sklearn.pipeline import Pipeline
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC
 
 from .feature_transformer import build_preprocessor
 from .preprocessing import ADDITIONAL_FEATURES
@@ -49,7 +52,24 @@ RF_FEATURES = [
     "DepositType",
     "TotalOfSpecialRequests"
 ]
+# ==================== LR FEATURES ====================
 
+LR_FEATURES = [
+    "Agent",
+    "Country",
+    "TotalOfSpecialRequests",
+    "CustomerType",
+    "LeadTime",
+    "is_prev_canceller",
+    "DepositType",
+    "DistributionChannel",
+    "PreviousBookingsNotCanceled",
+    "arrival_days",
+    "IsRepeatedGuest",
+    "StaysInWeekNights",
+    "MarketSegment",
+    "total_nights"
+]
 
 # ==================== PREPROCESSOR ====================
 
@@ -166,6 +186,33 @@ def build_svm(
         shrinking=True,
         tol=0.001,
         max_iter=-1
+    )
+
+    pipeline = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", model)
+    ])
+
+    return pipeline
+
+# ==================== LOGISTIC REGRESSION MODEL ====================
+
+def build_lr(
+    selected_features=None,
+    C=1.0,
+    class_weight=None
+):
+
+    preprocessor = build_selected_preprocessor(
+        selected_features
+    )
+
+    model = LogisticRegression(
+        C=C,
+        solver="lbfgs",
+        max_iter=2000,
+        class_weight=class_weight,
+        random_state=42
     )
 
     pipeline = Pipeline([
