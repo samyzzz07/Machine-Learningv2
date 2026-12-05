@@ -121,6 +121,22 @@ Every rejected idea below was tested on 5-fold CV and dropped because it hurt RM
 | **6** | `RandomForestRegressor` | `5.68` | `15.1837 ± 0.5952` | `9.50` | **`8.3805`** | `0.8550` | *(slowest)* |
 | **7** | `Ridge (OHE + Scaled)` | `19.77` | `19.8950 ± 0.5815` | `0.13` | `13.9060` | `0.7512` | `9.6 s` |
 
+### One-Time Read-Only Baseline Overfitting Audit (Train vs. CV vs. Held-Out Test)
+
+Per TA recommendation, after locking the finalized 25-feature V2 preprocessing (and before any hyperparameter tuning), each untuned baseline model was fitted **once** on all `37,574` training rows and scored **once** on the `9,394`-row `0.00%`-twin held-out test split (`regression_v2_test.csv`) strictly to verify there was no CV overfitting. **No features, preprocessing steps, or hyperparameters were changed based on these test results**, and all subsequent model tuning remains strictly on 5-fold training CV.
+
+| Model (Untuned Baseline, 25f V2) | Full Train RMSE | 5-Fold CV RMSE | **Held-Out Test RMSE** | **Test − CV** | **Test MAE** | **Test R²** | Single Fit Time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`CatBoostRegressor`** | `13.03` | `14.7290` | **`14.2407`** | `−0.4883` | `8.7639` | **`0.8742`** | `79.6 s` |
+| **`XGBRegressor (Native Cat)`** | `9.96` | `14.4812` | **`14.3256`** | `−0.1556` | `8.5288` | **`0.8727`** | `2.4 s` |
+| `HistGradientBoostingRegressor` | `13.59` | `15.0452` | `14.6035` | `−0.4416` | `9.1435` | `0.8677` | `3.4 s` |
+| `XGBRegressor (OHE)` | `11.80` | `15.0624` | `14.6037` | `−0.4587` | `9.0454` | `0.8677` | `2.8 s` |
+| `LGBMRegressor` | `13.67` | `15.1024` | `14.6831` | `−0.4193` | `9.1314` | `0.8663` | `2.1 s` |
+| `RandomForestRegressor` | `5.54` | `15.1837` | `14.7004` | `−0.4833` | **`8.1744`** | `0.8660` | `215.6 s` |
+| `Ridge (OHE + Scaled)` | `19.77` | `19.8950` | `19.5404` | `−0.3546` | `13.7983` | `0.7632` | `2.7 s` |
+
+- **Takeaway:** Every model scored `0.16` to `0.49` RMSE **better** on the unseen `0.00%`-twin test split than on 5-fold CV (consistent with refitting on `100%` of train rows vs. `80%` inside CV folds), confirming **zero CV overfitting** across the finalized V2 preprocessing pipeline.
+
 ---
 
 ## 5. Final 25 Features Reference
