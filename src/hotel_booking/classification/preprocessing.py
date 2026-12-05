@@ -97,7 +97,6 @@ def MakeClassificationCSV(include_additional=False):
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     df.to_csv(output_path, index=False)
-    df.to_csv(OUTPUT_PATH, index=False)
 
     # 7. Display information
     print("\nFinal shape:", df.shape)

@@ -1,7 +1,6 @@
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import RobustScaler, StandardScaler, OneHotEncoder
 
-
 NUMERICAL_FEATURES = [
     "LeadTime",
     "StaysInWeekendNights",
@@ -10,8 +9,7 @@ NUMERICAL_FEATURES = [
     "Children",
     "Babies",
     "PreviousCancellations",
-    ""
-    "",
+    "PreviousBookingsNotCanceled",
     "total_guests",
     "total_nights",
     "arrival_days"
