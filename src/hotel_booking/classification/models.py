@@ -69,7 +69,8 @@ LR_FEATURES = [
     "StaysInWeekNights",
     "MarketSegment",
     "total_nights"
-]
+]   
+
 
 # ==================== PREPROCESSOR ====================
 
