@@ -8,7 +8,10 @@ the paper's historical test-failure coverage criterion does not transfer
 directly to hotel bookings.
 """
 
+from pathlib import Path
+import sys
 from typing import Any, cast
+
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import fcluster, linkage
@@ -16,6 +19,9 @@ from scipy.spatial.distance import pdist, squareform
 from scipy.stats import rankdata
 from sklearn.metrics import adjusted_mutual_info_score, adjusted_rand_score, silhouette_score
 from sklearn.preprocessing import MinMaxScaler
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from hotel_booking.clustering.config import COL_ADR, COL_CANCEL, COL_TIME, THRESHOLDS
 from hotel_booking.clustering.model.agglomerative import size_stats
@@ -188,3 +194,60 @@ def cluster_profile(meta, labels):
     )
     p.insert(1, "percentage", 100 * p.n_bookings / len(d))
     return p
+
+
+if __name__ == "__main__":
+    import argparse
+
+    from hotel_booking.clustering.config import K_CANDIDATES, N_SAMPLE, SEED
+    from hotel_booking.clustering.model.agglomerative import run_grid
+    from hotel_booking.clustering.preprocessing.data_loader import load_real_data, validate_inputs
+
+    parser = argparse.ArgumentParser(description="Run and print clustering validation checks.")
+    parser.add_argument("--sample", type=int, default=N_SAMPLE)
+    parser.add_argument("--k", type=int, default=None)
+    args = parser.parse_args()
+
+    X, meta = validate_inputs(*load_real_data())
+    rng = np.random.default_rng(SEED)
+    idx = np.sort(rng.choice(len(X), min(args.sample, len(X)), replace=False))
+    Xs = X[idx]
+    ms = meta.iloc[idx].reset_index(drop=True)
+
+    spaces, _, _ = fit_pca_spaces(Xs)
+    results, trees = run_grid(spaces, Xs)
+    raw = results[
+        (results.space == "raw")
+        & (results.linkage == "ward")
+        & (results.requested_k.isin(K_CANDIDATES))
+    ]
+    k = args.k or int(raw.sort_values("silhouette").iloc[-1].requested_k)
+    labels_raw = fcluster(trees[("raw", "ward")], t=k, criterion="maxclust")
+    labels_pca = fcluster(trees[("pca95", "ward")], t=k, criterion="maxclust")
+
+    print(f"=== Using Ward k={k} on sample n={len(Xs)} (full n={len(X)}) ===")
+
+    thr, thr_labels, _, _ = paper_threshold_experiment(Xs)
+    print("\n--- 1. Spearman Threshold Experiment ---")
+    print(thr.round(3).to_string(index=False))
+
+    partitions = {"ward_raw": labels_raw, "ward_pca95": labels_pca}
+    partitions.update({f"spearman_{t}": lab for t, lab in thr_labels.items()})
+    ari, ami = agreement(partitions)
+    print("\n--- 2a. Partition Agreement (ARI) ---")
+    print(ari.round(3).to_string())
+    print("\n--- 2b. Partition Agreement (AMI) ---")
+    print(ami.round(3).to_string())
+
+    prof = cluster_profile(ms, labels_raw)
+    prof["medoid_row"] = pd.Series(medoids(Xs, labels_raw))
+    print("\n--- 3. Cluster Profiles & Medoids (Ward Raw) ---")
+    print(prof.round(2).to_string())
+
+    print("\n--- 4. Temporal Generalisation (Drift Over 5 Future Cycles) ---")
+    for kind in ("ward_raw", "ward_pca95", "spearman"):
+        print(f"\n[{kind}]")
+        temporal_df = temporal_generalisation(
+            X, meta, kind=kind, k=k, threshold=0.8, fit_size=min(args.sample, 1000)
+        )
+        print(temporal_df.round(3).to_string(index=False))
