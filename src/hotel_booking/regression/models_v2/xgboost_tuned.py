@@ -1,9 +1,3 @@
-"""Tuned Model 1: Optuna-tuned XGBRegressor with native categorical handling on V2.
-
-Edit any value in ``XGBOOST_TUNED_PARAMS`` below and run this file directly to evaluate
-via 5-fold KFold CV strictly on ``regression_v2_train.csv`` (held-out test untouched).
-"""
-
 from __future__ import annotations
 
 import sys

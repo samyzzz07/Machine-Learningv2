@@ -1,17 +1,3 @@
-"""Model 2 (Tuned): CV-only Optuna hyperparameter tuning for LGBMRegressor.
-
-Strictly uses ``regression_v2_train.csv`` (37,574 unique 25-feature profiles, 0.00% twins).
-Held-out ``regression_v2_test.csv`` is NEVER accessed (blocked by ``load_v2_train_xy``).
-
-Protocol:
-1. Precompute the 5 fold-local ``build_v2_native_categorical_preprocessor()`` transforms
-   strictly inside each training fold (zero validation leakage; exact parity with Pipeline).
-2. Run a reproducible Optuna TPE study with MedianPruner minimizing 5-fold CV RMSE.
-3. Re-evaluate the best parameters with full unfitted Pipelines on BOTH ``seed=42`` AND an
-   independent second CV split (``seed=999``) to confirm zero CV-selection overfitting.
-4. Save only the lightweight JSON tuning report locally (no binary model files committed).
-"""
-
 from __future__ import annotations
 
 import argparse

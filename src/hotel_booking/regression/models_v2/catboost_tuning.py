@@ -1,18 +1,3 @@
-"""Model 3 (Tuned): CV-only Optuna hyperparameter tuning for CatBoostRegressor.
-
-Strictly uses ``regression_v2_train.csv`` (37,574 unique 25-feature profiles, 0.00% twins).
-Held-out ``regression_v2_test.csv`` is NEVER accessed (blocked by ``load_v2_train_xy``).
-
-Protocol:
-1. Precompute fold-local ``build_v2_catboost_preprocessor()`` transforms and ``catboost.Pool``
-   objects strictly inside each training fold (zero validation leakage; faster CPU training).
-2. Run a reproducible Optuna TPE study (3-fold search with MedianPruner for CPU efficiency)
-   minimizing CV RMSE.
-3. Re-evaluate the winning parameters end-to-end with full unfitted 5-fold Pipelines on BOTH
-   ``seed=42`` (matching XGBoost/LightGBM) AND an independent second CV split (``seed=999``).
-4. Save only the lightweight JSON tuning report locally (no binary model files committed).
-"""
-
 from __future__ import annotations
 
 import argparse
