@@ -1,6 +1,8 @@
 """Load Phase 1 bookings and prepare features shared by clustering experiments."""
 
+import argparse
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -19,6 +21,7 @@ from hotel_booking.clustering.config import (
     COL_TIME,
     DATA_PATH,
     MIN_CAT_FREQ,
+    PREPROCESSED_PATH,
     SEED,
     USE_ADR,
     USE_LOG,
@@ -237,6 +240,20 @@ def as_dense_float(X: object) -> np.ndarray:
     return np.asarray(toarray() if callable(toarray) else X, dtype=float)
 
 
+def get_preprocessed_feature_names(preprocessor: ColumnTransformer) -> list[str]:
+    """Return clean output column names from a fitted clustering preprocessor."""
+    raw_names = preprocessor.get_feature_names_out()
+    return [str(name).split("__", 1)[-1] for name in raw_names]
+
+
+def preprocessed_to_dataframe(X: object, preprocessor: ColumnTransformer) -> pd.DataFrame:
+    """Wrap a preprocessed feature matrix in a DataFrame with named columns."""
+    return pd.DataFrame(
+        as_dense_float(X),
+        columns=get_preprocessed_feature_names(preprocessor),
+    )
+
+
 def _build_metadata(df: pd.DataFrame) -> pd.DataFrame:
     """Build row-aligned metadata (BookingDate, IsCanceled, ADR, LeadTime)."""
     meta = df[[COL_CANCEL, COL_ADR, "LeadTime"]].copy()
@@ -257,6 +274,7 @@ def load_real_data_splits(
     use_adr=USE_ADR,
     use_log=USE_LOG,
     cat_mode=CAT_MODE,
+    save_preprocessed_path: Path | str | None = None,
 ) -> RealDataSplits:
     """Load Phase 1 splits and fit imputation/clipping/scaling strictly on 70% train."""
     df, (df_train, df_val, df_predict), feature_groups = load_phase1_data(
@@ -268,6 +286,11 @@ def load_real_data_splits(
     X_val = as_dense_float(preprocessor.transform(df_val[features]))
     X_predict = as_dense_float(preprocessor.transform(df_predict[features]))
     X_all = as_dense_float(preprocessor.transform(df[features]))
+
+    if save_preprocessed_path is not None:
+        out_path = Path(save_preprocessed_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        preprocessed_to_dataframe(X_all, preprocessor).to_csv(out_path, index=False)
 
     return RealDataSplits(
         X_train=X_train,
@@ -308,3 +331,101 @@ def validate_inputs(X, meta):
     if meta[COL_TIME].isna().any():
         raise ValueError(f"{COL_TIME} has invalid or missing dates.")
     return X, meta
+
+
+def export_preprocessed_csv(
+    path: Path | str = DATA_PATH,
+    output_path: Path | str = PREPROCESSED_PATH,
+    *,
+    split: str = "all",
+    use_adr: bool = USE_ADR,
+    use_log: bool = USE_LOG,
+    cat_mode: str = CAT_MODE,
+) -> tuple[pd.DataFrame, Path]:
+    """Run train-fitted preprocessing and write the transformed features to CSV for EDA."""
+    splits = load_real_data_splits(
+        path,
+        use_adr=use_adr,
+        use_log=use_log,
+        cat_mode=cat_mode,
+    )
+    split_matrices = {
+        "all": splits.X_all,
+        "train": splits.X_train,
+        "val": splits.X_val,
+        "predict": splits.X_predict,
+    }
+    if split not in split_matrices:
+        raise ValueError(f"split must be one of {sorted(split_matrices)}, got {split!r}")
+
+    df_out = preprocessed_to_dataframe(split_matrices[split], splits.preprocessor)
+    out_path = Path(output_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    df_out.to_csv(out_path, index=False)
+    return df_out, out_path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run clustering preprocessing and export the transformed CSV for EDA."
+    )
+    parser.add_argument(
+        "input",
+        nargs="?",
+        default=str(DATA_PATH),
+        help=f"Input cleaned CSV path (default: {DATA_PATH})",
+    )
+    parser.add_argument(
+        "output",
+        nargs="?",
+        default=str(PREPROCESSED_PATH),
+        help=f"Output preprocessed CSV path (default: {PREPROCESSED_PATH})",
+    )
+    parser.add_argument(
+        "--split",
+        choices=("all", "train", "val", "predict"),
+        default="all",
+        help="Which split to export after train-fitted preprocessing (default: all).",
+    )
+    parser.add_argument(
+        "--use-adr",
+        action=argparse.BooleanOptionalAction,
+        default=USE_ADR,
+        help="Include p99-clipped ADR in preprocessed features.",
+    )
+    parser.add_argument(
+        "--use-log",
+        action=argparse.BooleanOptionalAction,
+        default=USE_LOG,
+        help="Apply p99 clipping + log1p transform to skewed numeric features.",
+    )
+    parser.add_argument(
+        "--cat-mode",
+        choices=("none", "reduced", "all"),
+        default=CAT_MODE,
+        help=f"Categorical feature encoding mode (default: {CAT_MODE}).",
+    )
+    args = parser.parse_args()
+
+    df_out, out_path = export_preprocessed_csv(
+        args.input,
+        args.output,
+        split=args.split,
+        use_adr=args.use_adr,
+        use_log=args.use_log,
+        cat_mode=args.cat_mode,
+    )
+    print("Input file:", Path(args.input).resolve())
+    print("Split exported:", args.split)
+    print("Preprocessed shape:", df_out.shape)
+    print("Preprocessed columns:", df_out.columns.tolist())
+    print("Missing values:", int(df_out.isna().sum().sum()))
+    print("Saved preprocessed CSV to:", out_path.resolve())
+    print(
+        f"Run EDA on it with: python -m hotel_booking.data.EDA {out_path} "
+        "--out outputs/eda_preprocessed"
+    )
+
+
+if __name__ == "__main__":
+    main()
