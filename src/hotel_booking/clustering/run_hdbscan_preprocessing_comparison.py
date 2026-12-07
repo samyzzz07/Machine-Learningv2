@@ -8,7 +8,7 @@ saves separate outputs under outputs/hdbscan_continuous/, and appends scores to 
 Usage:
     python src/hotel_booking/clustering/run_hdbscan_preprocessing_comparison.py
     python src/hotel_booking/clustering/run_hdbscan_preprocessing_comparison.py --trials 40 --cv 3
-"""
+okay """
 
 import argparse
 from pathlib import Path

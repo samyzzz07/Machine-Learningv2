@@ -1,0 +1,2 @@
+space,n_clusters,linkage,metric,sample_size,pc1_var_pct,pc2_var_pct,pca_total_var_pct,sample_silhouette,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_silhouette_in_4d_ref,tv_drift,fit_time_sec
+2D_PCA,5,ward,euclidean,2000,42.62,24.95,67.57,0.5226,0.5413,0.5792,15524.66,0.3253,0.0043,0.2048
