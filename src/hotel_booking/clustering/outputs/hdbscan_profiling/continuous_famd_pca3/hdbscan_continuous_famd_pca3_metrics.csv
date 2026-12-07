@@ -1,0 +1,2 @@
+variant,n_clusters,sample_noise_pct,sample_silhouette,val_silhouette,val_davies_bouldin,val_calinski_harabasz,tv_drift
+continuous_famd_pca3,3,15.3,0.3623,0.3283,1.1171,4421.05,0.002

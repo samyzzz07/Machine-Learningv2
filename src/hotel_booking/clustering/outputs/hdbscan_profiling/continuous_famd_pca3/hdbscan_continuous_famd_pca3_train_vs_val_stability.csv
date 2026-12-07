@@ -1,0 +1,4 @@
+Cluster,Persona,train_share_pct,val_share_pct,share_diff_pct,train_LeadTime,val_LeadTime,train_ADR_posthoc,val_ADR_posthoc,train_CancelPct_posthoc,val_CancelPct_posthoc
+0,Broad Leisure Long Weekend,53.87,54.01,0.13,87.43,85.31,112.04,112.0,32.73,32.29
+1,Engaged Advance Weekday,22.63,22.43,-0.2,64.04,62.32,117.97,116.51,20.43,20.59
+2,High-Risk Advance Weekday,23.5,23.56,0.07,69.37,69.48,103.0,105.65,33.42,34.52

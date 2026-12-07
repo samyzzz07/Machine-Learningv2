@@ -1,0 +1,2 @@
+space,n_clusters,min_cluster_size,min_samples,cluster_selection_method,sample_size,sample_noise_pct,pc1_var_pct,pc2_var_pct,pca_total_var_pct,sample_silhouette,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_silhouette_in_4d_ref,tv_drift,fit_time_sec
+2D_PCA,4,500,30,leaf,5000,11.02,42.62,24.95,67.57,0.5311,0.5466,0.6461,14423.06,0.3474,0.0032,0.3335

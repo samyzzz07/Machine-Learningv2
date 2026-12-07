@@ -1,0 +1,2 @@
+variant,n_clusters,sample_noise_pct,sample_silhouette,val_silhouette,val_davies_bouldin,val_calinski_harabasz,tv_drift
+trial_a_4d,6,7.09,0.3208,0.3549,1.0389,4402.7,0.0057
