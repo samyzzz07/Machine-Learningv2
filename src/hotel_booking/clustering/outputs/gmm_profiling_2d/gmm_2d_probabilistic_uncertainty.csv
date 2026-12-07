@@ -1,0 +1,6 @@
+Cluster,Persona,n_bookings,gmm_weight_pct,empirical_share_pct,mean_max_prob,p10_max_prob,borderline_lt80_pct,borderline_lt60_pct,mean_entropy,top_overlap_cluster,top_overlap_persona,avg_runnerup_prob_pct
+0,Engaged Advance Weekday,2536,23.78,23.9,0.9531,0.8207,9.27,2.29,0.1149,3,Engaged Advance Long Weekend,4.65
+1,High-Risk Advance Long Weekend,2229,20.87,21.01,0.9646,0.8893,6.55,1.84,0.0899,4,High-Risk Advance Weekday,3.5
+2,Last-Minute Short Stays,1079,10.48,10.17,0.9369,0.7657,11.4,5.19,0.1612,4,High-Risk Advance Weekday,5.72
+3,Engaged Advance Long Weekend,2817,27.01,26.55,0.9549,0.8354,8.41,3.23,0.1069,0,Engaged Advance Weekday,4.5
+4,High-Risk Advance Weekday,1949,17.86,18.37,0.9133,0.7098,14.98,4.41,0.2357,2,Last-Minute Short Stays,4.04

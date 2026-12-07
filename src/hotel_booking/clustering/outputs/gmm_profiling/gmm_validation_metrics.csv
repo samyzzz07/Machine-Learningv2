@@ -1,0 +1,2 @@
+model_file,n_components,covariance_type,feature_space,val_n_bookings,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_avg_log_likelihood,val_bic,val_aic,val_mean_max_prob,val_median_max_prob,val_borderline_lt80_pct,val_mean_entropy,tv_drift_train_val,tv_drift_train_holdout
+gmm_optuna_model.pkl,8,tied,raw,10610,0.419,0.8999,4843.03,-2.943,62905.5,62549.3,0.9159,0.9813,16.49,0.2017,0.0104,0.0062

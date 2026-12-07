@@ -1,0 +1,9 @@
+Cluster,medoid_val_index,medoid_posterior_prob,medoid_LeadTime,medoid_TotalNights,medoid_TotalGuests,medoid_HasWeekend,medoid_SpecialRequests,medoid_MarketSegment,medoid_Meal,medoid_RoomType,medoid_ADR_posthoc,medoid_IsCanceled_posthoc
+0,1665,0.9957,70,4,2,1,0,Online TA,SC,A,74.8,0
+1,602,0.8952,4,2,3,0,2,Online TA,BB,D,175.0,0
+2,54,0.6545,11,3,2,1,1,Online TA,BB,A,87.0,0
+3,327,0.9877,2,1,2,0,0,Corporate,BB,A,75.0,1
+4,696,0.9951,67,2,3,0,0,Offline TA/TO,BB,A,105.0,0
+5,6432,0.9765,67,2,3,0,1,Online TA,BB,D,142.2,1
+6,572,0.9563,78,4,2,1,1,Offline TA/TO,BB,A,60.0,0
+7,641,0.9211,4,2,2,1,0,Online TA,SC,A,155.0,1

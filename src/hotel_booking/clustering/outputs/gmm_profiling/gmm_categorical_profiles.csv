@@ -1,0 +1,241 @@
+Cluster,feature,category,share_pct
+0,MarketSegment,Aviation,0.29
+0,MarketSegment,Complementary,0.16
+0,MarketSegment,Corporate,1.91
+0,MarketSegment,Direct,8.55
+0,MarketSegment,Groups,8.23
+0,MarketSegment,Offline TA/TO,23.46
+0,MarketSegment,Online TA,57.39
+0,MarketSegment,Undefined,0.0
+1,MarketSegment,Aviation,0.14
+1,MarketSegment,Complementary,6.13
+1,MarketSegment,Corporate,8.69
+1,MarketSegment,Direct,12.96
+1,MarketSegment,Groups,0.57
+1,MarketSegment,Offline TA/TO,4.13
+1,MarketSegment,Online TA,67.24
+1,MarketSegment,Undefined,0.14
+2,MarketSegment,Aviation,0.3
+2,MarketSegment,Complementary,1.97
+2,MarketSegment,Corporate,4.25
+2,MarketSegment,Direct,10.32
+2,MarketSegment,Groups,1.06
+2,MarketSegment,Offline TA/TO,4.4
+2,MarketSegment,Online TA,77.54
+2,MarketSegment,Undefined,0.15
+3,MarketSegment,Aviation,2.97
+3,MarketSegment,Complementary,2.12
+3,MarketSegment,Corporate,19.07
+3,MarketSegment,Direct,26.41
+3,MarketSegment,Groups,2.97
+3,MarketSegment,Offline TA/TO,10.31
+3,MarketSegment,Online TA,36.16
+3,MarketSegment,Undefined,0.0
+4,MarketSegment,Aviation,0.12
+4,MarketSegment,Complementary,0.37
+4,MarketSegment,Corporate,4.82
+4,MarketSegment,Direct,8.71
+4,MarketSegment,Groups,10.38
+4,MarketSegment,Offline TA/TO,24.4
+4,MarketSegment,Online TA,51.2
+4,MarketSegment,Undefined,0.0
+5,MarketSegment,Aviation,0.0
+5,MarketSegment,Complementary,0.32
+5,MarketSegment,Corporate,1.28
+5,MarketSegment,Direct,5.75
+5,MarketSegment,Groups,1.79
+5,MarketSegment,Offline TA/TO,7.03
+5,MarketSegment,Online TA,83.82
+5,MarketSegment,Undefined,0.0
+6,MarketSegment,Aviation,0.0
+6,MarketSegment,Complementary,0.08
+6,MarketSegment,Corporate,0.33
+6,MarketSegment,Direct,6.22
+6,MarketSegment,Groups,1.89
+6,MarketSegment,Offline TA/TO,6.55
+6,MarketSegment,Online TA,84.93
+6,MarketSegment,Undefined,0.0
+7,MarketSegment,Aviation,2.53
+7,MarketSegment,Complementary,2.74
+7,MarketSegment,Corporate,13.05
+7,MarketSegment,Direct,23.79
+7,MarketSegment,Groups,5.26
+7,MarketSegment,Offline TA/TO,14.95
+7,MarketSegment,Online TA,37.68
+7,MarketSegment,Undefined,0.0
+0,Meal,BB,78.86
+0,Meal,FB,0.0
+0,Meal,HB,7.01
+0,Meal,SC,14.13
+1,Meal,BB,76.78
+1,Meal,FB,0.28
+1,Meal,HB,2.56
+1,Meal,SC,20.37
+2,Meal,BB,72.69
+2,Meal,FB,0.0
+2,Meal,HB,1.97
+2,Meal,SC,25.34
+3,Meal,BB,78.67
+3,Meal,FB,0.0
+3,Meal,HB,2.4
+3,Meal,SC,18.93
+4,Meal,BB,78.01
+4,Meal,FB,0.0
+4,Meal,HB,7.47
+4,Meal,SC,14.52
+5,Meal,BB,73.15
+5,Meal,FB,0.0
+5,Meal,HB,4.16
+5,Meal,SC,22.7
+6,Meal,BB,75.99
+6,Meal,FB,0.0
+6,Meal,HB,6.84
+6,Meal,SC,17.17
+7,Meal,BB,76.63
+7,Meal,FB,0.0
+7,Meal,HB,4.0
+7,Meal,SC,19.37
+0,ReservedRoomType,A,70.43
+0,ReservedRoomType,B,1.71
+0,ReservedRoomType,D,20.45
+0,ReservedRoomType,E,2.69
+0,ReservedRoomType,F,3.91
+0,ReservedRoomType,G,0.81
+1,ReservedRoomType,A,74.22
+1,ReservedRoomType,B,1.0
+1,ReservedRoomType,D,15.67
+1,ReservedRoomType,E,2.28
+1,ReservedRoomType,F,4.13
+1,ReservedRoomType,G,2.71
+2,ReservedRoomType,A,73.75
+2,ReservedRoomType,B,0.91
+2,ReservedRoomType,D,18.97
+2,ReservedRoomType,E,3.34
+2,ReservedRoomType,F,2.28
+2,ReservedRoomType,G,0.76
+3,ReservedRoomType,A,78.25
+3,ReservedRoomType,B,1.27
+3,ReservedRoomType,D,13.42
+3,ReservedRoomType,E,2.68
+3,ReservedRoomType,F,3.67
+3,ReservedRoomType,G,0.71
+4,ReservedRoomType,A,73.81
+4,ReservedRoomType,B,1.24
+4,ReservedRoomType,D,17.54
+4,ReservedRoomType,E,2.35
+4,ReservedRoomType,F,4.14
+4,ReservedRoomType,G,0.93
+5,ReservedRoomType,A,70.14
+5,ReservedRoomType,B,1.6
+5,ReservedRoomType,D,22.63
+5,ReservedRoomType,E,1.47
+5,ReservedRoomType,F,2.88
+5,ReservedRoomType,G,1.28
+6,ReservedRoomType,A,65.24
+6,ReservedRoomType,B,2.1
+6,ReservedRoomType,D,26.03
+6,ReservedRoomType,E,2.39
+6,ReservedRoomType,F,3.34
+6,ReservedRoomType,G,0.91
+7,ReservedRoomType,A,82.95
+7,ReservedRoomType,B,0.0
+7,ReservedRoomType,D,9.68
+7,ReservedRoomType,E,2.95
+7,ReservedRoomType,F,3.58
+7,ReservedRoomType,G,0.84
+0,CustomerType,Contract,1.18
+0,CustomerType,Group,0.29
+0,CustomerType,Transient,82.65
+0,CustomerType,Transient-Party,15.89
+1,CustomerType,Contract,6.55
+1,CustomerType,Group,1.14
+1,CustomerType,Transient,88.03
+1,CustomerType,Transient-Party,4.27
+2,CustomerType,Contract,6.37
+2,CustomerType,Group,0.91
+2,CustomerType,Transient,89.07
+2,CustomerType,Transient-Party,3.64
+3,CustomerType,Contract,0.85
+3,CustomerType,Group,0.99
+3,CustomerType,Transient,85.03
+3,CustomerType,Transient-Party,13.14
+4,CustomerType,Contract,0.86
+4,CustomerType,Group,0.25
+4,CustomerType,Transient,74.06
+4,CustomerType,Transient-Party,24.83
+5,CustomerType,Contract,3.58
+5,CustomerType,Group,0.45
+5,CustomerType,Transient,84.53
+5,CustomerType,Transient-Party,11.45
+6,CustomerType,Contract,3.67
+6,CustomerType,Group,0.16
+6,CustomerType,Transient,86.99
+6,CustomerType,Transient-Party,9.18
+7,CustomerType,Contract,2.32
+7,CustomerType,Group,0.0
+7,CustomerType,Transient,84.84
+7,CustomerType,Transient-Party,12.84
+0,DistributionChannel,Corporate,3.26
+0,DistributionChannel,Direct,8.76
+0,DistributionChannel,GDS,0.29
+0,DistributionChannel,TA/TO,87.7
+0,DistributionChannel,Undefined,0.0
+1,DistributionChannel,Corporate,9.12
+1,DistributionChannel,Direct,19.09
+1,DistributionChannel,GDS,0.28
+1,DistributionChannel,TA/TO,71.37
+1,DistributionChannel,Undefined,0.14
+2,DistributionChannel,Corporate,5.31
+2,DistributionChannel,Direct,11.38
+2,DistributionChannel,GDS,0.3
+2,DistributionChannel,TA/TO,82.85
+2,DistributionChannel,Undefined,0.15
+3,DistributionChannel,Corporate,21.89
+3,DistributionChannel,Direct,29.24
+3,DistributionChannel,GDS,1.41
+3,DistributionChannel,TA/TO,47.46
+3,DistributionChannel,Undefined,0.0
+4,DistributionChannel,Corporate,4.45
+4,DistributionChannel,Direct,9.08
+4,DistributionChannel,GDS,0.25
+4,DistributionChannel,TA/TO,86.23
+4,DistributionChannel,Undefined,0.0
+5,DistributionChannel,Corporate,1.41
+5,DistributionChannel,Direct,6.07
+5,DistributionChannel,GDS,0.19
+5,DistributionChannel,TA/TO,92.33
+5,DistributionChannel,Undefined,0.0
+6,DistributionChannel,Corporate,0.33
+6,DistributionChannel,Direct,6.38
+6,DistributionChannel,GDS,0.08
+6,DistributionChannel,TA/TO,93.2
+6,DistributionChannel,Undefined,0.0
+7,DistributionChannel,Corporate,15.58
+7,DistributionChannel,Direct,26.95
+7,DistributionChannel,GDS,1.26
+7,DistributionChannel,TA/TO,56.21
+7,DistributionChannel,Undefined,0.0
+0,DepositType,No Deposit,97.11
+0,DepositType,Non Refund,2.81
+0,DepositType,Refundable,0.08
+1,DepositType,No Deposit,100.0
+1,DepositType,Non Refund,0.0
+1,DepositType,Refundable,0.0
+2,DepositType,No Deposit,100.0
+2,DepositType,Non Refund,0.0
+2,DepositType,Refundable,0.0
+3,DepositType,No Deposit,99.44
+3,DepositType,Non Refund,0.42
+3,DepositType,Refundable,0.14
+4,DepositType,No Deposit,93.95
+4,DepositType,Non Refund,6.05
+4,DepositType,Refundable,0.0
+5,DepositType,No Deposit,99.87
+5,DepositType,Non Refund,0.13
+5,DepositType,Refundable,0.0
+6,DepositType,No Deposit,99.96
+6,DepositType,Non Refund,0.0
+6,DepositType,Refundable,0.04
+7,DepositType,No Deposit,99.37
+7,DepositType,Non Refund,0.63
+7,DepositType,Refundable,0.0

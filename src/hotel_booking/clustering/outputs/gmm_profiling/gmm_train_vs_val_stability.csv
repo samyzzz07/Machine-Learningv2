@@ -1,0 +1,9 @@
+Cluster,Persona,train_share_pct,val_share_pct,holdout_share_pct,val_minus_train_pct,holdout_minus_train_pct,train_mean_prob,val_mean_prob,train_LeadTime,val_LeadTime,train_ADR_posthoc,val_ADR_posthoc,train_CancelPct_posthoc,val_CancelPct_posthoc,holdout_CancelPct_posthoc
+0,High-Risk Advance Long Weekend,22.92,23.14,22.92,0.22,0.0,0.9569,0.9573,98.16,95.95,108.72,108.33,45.17,46.15,44.65
+1,Engaged Last-Minute Weekday,6.23,6.62,6.39,0.38,0.16,0.8699,0.8752,4.82,4.75,110.22,109.43,9.11,10.26,9.44
+2,Engaged Last-Minute Weekend,5.96,6.21,5.71,0.25,-0.25,0.8039,0.8038,9.4,9.81,117.37,117.51,11.75,13.51,11.88
+3,Unengaged Last-Minute Weekday,6.88,6.67,7.03,-0.2,0.15,0.9165,0.9166,2.8,2.81,98.02,104.23,13.51,15.96,12.06
+4,High-Risk Advance Weekday,15.07,15.26,14.74,0.19,-0.33,0.9525,0.9523,101.74,101.27,107.05,108.21,45.7,45.52,46.93
+5,Engaged Advance Weekday,15.34,14.74,15.49,-0.6,0.16,0.9234,0.9173,95.4,95.45,119.17,117.06,25.12,24.81,23.97
+6,Engaged Advance Long Weekend,23.1,22.88,23.26,-0.22,0.16,0.9025,0.8977,104.78,102.37,116.03,116.35,26.66,24.42,24.96
+7,Unengaged Last-Minute Weekend,4.5,4.48,4.45,-0.02,-0.05,0.8807,0.8817,3.68,3.64,100.33,101.84,14.61,16.42,17.37

@@ -1,0 +1,2 @@
+space,n_clusters,covariance_type,reg_covar,n_init,pc1_var_pct,pc2_var_pct,pca_total_var_pct,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_silhouette_in_4d_ref,val_avg_log_likelihood,val_bic,val_aic,val_mean_max_prob,val_borderline_lt80_pct,val_mean_entropy,tv_drift_train_val,tv_drift_train_holdout,fit_time_sec
+2D_PCA,5,spherical,0.02,5,42.62,24.95,67.57,0.5455,0.5768,15542.39,0.3363,-2.6544,56502.2,56364.1,0.9471,9.74,0.1344,0.005,0.0042,0.5613
