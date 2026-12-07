@@ -1,0 +1,2 @@
+space,n_clusters,batch_size,decay,max_epochs,n_steps,n_revived,pc1_var_pct,pc2_var_pct,pca_total_var_pct,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_silhouette_in_4d_ref,train_inertia,val_inertia,val_mean_squared_loss,train_finalization_loss,val_mean_dist_to_centroid,val_mean_margin,val_borderline_lt15_pct,fit_time_sec,val_predict_time_ms,tv_drift_train_val,tv_drift_train_holdout
+2D_PCA,5,256,0.571262,5,730,0,42.62,24.95,67.57,0.5457,0.5775,15643.27,0.3349,14386.92,4141.45,0.3903,0.374,0.5255,0.6465,6.11,0.2136,2.0,0.0056,0.0073

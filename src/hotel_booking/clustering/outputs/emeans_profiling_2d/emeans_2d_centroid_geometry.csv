@@ -1,0 +1,6 @@
+Cluster,Persona,n_bookings,mse_loss_mean,sq_loss_median,sq_loss_p90,dist_to_centroid_mean,mean_margin,borderline_lt15_pct,top_runnerup_cluster,top_runnerup_persona,top_runnerup_share_pct,closest_centroid_id,closest_centroid_dist
+0,Engaged Advance Long Weekend,2901,0.3905,0.1997,1.0197,0.5172,0.6942,4.21,4,High-Risk Advance Long Weekend,59.46,4,1.9797
+1,Last-Minute Short Stays,1102,0.3749,0.2448,0.5803,0.5146,0.6478,6.9,3,High-Risk Advance Weekday,99.0,3,1.6502
+2,Engaged Advance Weekday,2441,0.6248,0.4218,1.3808,0.6825,0.5832,9.09,0,Engaged Advance Long Weekend,50.63,3,2.0579
+3,High-Risk Advance Weekday,1958,0.2618,0.2114,0.5662,0.4698,0.5849,7.51,1,Last-Minute Short Stays,50.56,4,1.6095
+4,High-Risk Advance Long Weekend,2208,0.2526,0.133,0.6261,0.4179,0.7077,3.67,3,High-Risk Advance Weekday,79.62,3,1.6095

@@ -1,0 +1,211 @@
+Cluster,feature,category,share_pct
+0,MarketSegment,Aviation,0.0
+0,MarketSegment,Complementary,0.08
+0,MarketSegment,Corporate,0.39
+0,MarketSegment,Direct,6.39
+0,MarketSegment,Groups,1.92
+0,MarketSegment,Offline TA/TO,6.47
+0,MarketSegment,Online TA,84.74
+0,MarketSegment,Undefined,0.0
+1,MarketSegment,Aviation,0.0
+1,MarketSegment,Complementary,1.07
+1,MarketSegment,Corporate,5.18
+1,MarketSegment,Direct,6.79
+1,MarketSegment,Groups,13.39
+1,MarketSegment,Offline TA/TO,13.75
+1,MarketSegment,Online TA,59.82
+1,MarketSegment,Undefined,0.0
+2,MarketSegment,Aviation,0.0
+2,MarketSegment,Complementary,0.67
+2,MarketSegment,Corporate,2.13
+2,MarketSegment,Direct,6.05
+2,MarketSegment,Groups,1.62
+2,MarketSegment,Offline TA/TO,6.83
+2,MarketSegment,Online TA,82.7
+2,MarketSegment,Undefined,0.0
+3,MarketSegment,Aviation,1.83
+3,MarketSegment,Complementary,4.23
+3,MarketSegment,Corporate,15.02
+3,MarketSegment,Direct,21.99
+3,MarketSegment,Groups,1.91
+3,MarketSegment,Offline TA/TO,7.8
+3,MarketSegment,Online TA,47.14
+3,MarketSegment,Undefined,0.08
+4,MarketSegment,Aviation,0.39
+4,MarketSegment,Complementary,0.1
+4,MarketSegment,Corporate,1.4
+4,MarketSegment,Direct,8.88
+4,MarketSegment,Groups,6.42
+4,MarketSegment,Offline TA/TO,24.84
+4,MarketSegment,Online TA,57.98
+4,MarketSegment,Undefined,0.0
+5,MarketSegment,Aviation,0.12
+5,MarketSegment,Complementary,0.37
+5,MarketSegment,Corporate,4.68
+5,MarketSegment,Direct,8.49
+5,MarketSegment,Groups,10.55
+5,MarketSegment,Offline TA/TO,24.41
+5,MarketSegment,Online TA,51.37
+5,MarketSegment,Undefined,0.0
+6,MarketSegment,Aviation,1.56
+6,MarketSegment,Complementary,2.63
+6,MarketSegment,Corporate,9.22
+6,MarketSegment,Direct,18.8
+6,MarketSegment,Groups,2.75
+6,MarketSegment,Offline TA/TO,9.34
+6,MarketSegment,Online TA,55.57
+6,MarketSegment,Undefined,0.12
+0,Meal,BB,75.95
+0,Meal,FB,0.0
+0,Meal,HB,6.59
+0,Meal,SC,17.46
+1,Meal,BB,70.36
+1,Meal,FB,0.0
+1,Meal,HB,6.07
+1,Meal,SC,23.57
+2,Meal,BB,73.52
+2,Meal,FB,0.0
+2,Meal,HB,3.92
+2,Meal,SC,22.56
+3,Meal,BB,78.01
+3,Meal,FB,0.17
+3,Meal,HB,2.66
+3,Meal,SC,19.17
+4,Meal,BB,79.59
+4,Meal,FB,0.0
+4,Meal,HB,6.9
+4,Meal,SC,13.51
+5,Meal,BB,78.03
+5,Meal,FB,0.0
+5,Meal,HB,7.43
+5,Meal,SC,14.54
+6,Meal,BB,77.13
+6,Meal,FB,0.0
+6,Meal,HB,2.99
+6,Meal,SC,19.88
+0,ReservedRoomType,A,65.48
+0,ReservedRoomType,B,2.0
+0,ReservedRoomType,D,26.05
+0,ReservedRoomType,E,2.35
+0,ReservedRoomType,F,3.3
+0,ReservedRoomType,G,0.82
+1,ReservedRoomType,A,79.46
+1,ReservedRoomType,B,0.54
+1,ReservedRoomType,D,13.75
+1,ReservedRoomType,E,1.96
+1,ReservedRoomType,F,3.21
+1,ReservedRoomType,G,1.07
+2,ReservedRoomType,A,70.38
+2,ReservedRoomType,B,1.57
+2,ReservedRoomType,D,22.12
+2,ReservedRoomType,E,1.46
+2,ReservedRoomType,F,3.14
+2,ReservedRoomType,G,1.34
+3,ReservedRoomType,A,76.68
+3,ReservedRoomType,B,1.16
+3,ReservedRoomType,D,13.86
+3,ReservedRoomType,E,2.74
+3,ReservedRoomType,F,3.9
+3,ReservedRoomType,G,1.66
+4,ReservedRoomType,A,68.84
+4,ReservedRoomType,B,1.93
+4,ReservedRoomType,D,21.61
+4,ReservedRoomType,E,2.89
+4,ReservedRoomType,F,3.96
+4,ReservedRoomType,G,0.77
+5,ReservedRoomType,A,74.03
+5,ReservedRoomType,B,1.19
+5,ReservedRoomType,D,17.54
+5,ReservedRoomType,E,2.31
+5,ReservedRoomType,F,4.0
+5,ReservedRoomType,G,0.94
+6,ReservedRoomType,A,78.08
+6,ReservedRoomType,B,0.6
+6,ReservedRoomType,D,13.89
+6,ReservedRoomType,E,3.47
+6,ReservedRoomType,F,2.99
+6,ReservedRoomType,G,0.96
+0,CustomerType,Contract,3.84
+0,CustomerType,Group,0.24
+0,CustomerType,Transient,87.01
+0,CustomerType,Transient-Party,8.91
+1,CustomerType,Contract,1.79
+1,CustomerType,Group,0.0
+1,CustomerType,Transient,80.0
+1,CustomerType,Transient-Party,18.21
+2,CustomerType,Contract,4.31
+2,CustomerType,Group,0.56
+2,CustomerType,Transient,84.32
+2,CustomerType,Transient-Party,10.81
+3,CustomerType,Contract,2.57
+3,CustomerType,Group,1.0
+3,CustomerType,Transient,87.3
+3,CustomerType,Transient-Party,9.13
+4,CustomerType,Contract,1.01
+4,CustomerType,Group,0.34
+4,CustomerType,Transient,84.13
+4,CustomerType,Transient-Party,14.52
+5,CustomerType,Contract,0.87
+5,CustomerType,Group,0.25
+5,CustomerType,Transient,73.85
+5,CustomerType,Transient-Party,25.03
+6,CustomerType,Contract,5.03
+6,CustomerType,Group,0.48
+6,CustomerType,Transient,86.35
+6,CustomerType,Transient-Party,8.14
+0,DistributionChannel,Corporate,0.39
+0,DistributionChannel,Direct,6.51
+0,DistributionChannel,GDS,0.08
+0,DistributionChannel,TA/TO,93.02
+0,DistributionChannel,Undefined,0.0
+1,DistributionChannel,Corporate,6.79
+1,DistributionChannel,Direct,7.86
+1,DistributionChannel,GDS,0.71
+1,DistributionChannel,TA/TO,84.64
+1,DistributionChannel,Undefined,0.0
+2,DistributionChannel,Corporate,2.3
+2,DistributionChannel,Direct,6.61
+2,DistributionChannel,GDS,0.17
+2,DistributionChannel,TA/TO,90.93
+2,DistributionChannel,Undefined,0.0
+3,DistributionChannel,Corporate,16.68
+3,DistributionChannel,Direct,26.89
+3,DistributionChannel,GDS,1.0
+3,DistributionChannel,TA/TO,55.35
+3,DistributionChannel,Undefined,0.08
+4,DistributionChannel,Corporate,2.6
+4,DistributionChannel,Direct,9.02
+4,DistributionChannel,GDS,0.29
+4,DistributionChannel,TA/TO,88.08
+4,DistributionChannel,Undefined,0.0
+5,DistributionChannel,Corporate,4.43
+5,DistributionChannel,Direct,8.8
+5,DistributionChannel,GDS,0.25
+5,DistributionChannel,TA/TO,86.52
+5,DistributionChannel,Undefined,0.0
+6,DistributionChannel,Corporate,11.38
+6,DistributionChannel,Direct,21.08
+6,DistributionChannel,GDS,0.6
+6,DistributionChannel,TA/TO,66.83
+6,DistributionChannel,Undefined,0.12
+0,DepositType,No Deposit,99.96
+0,DepositType,Non Refund,0.0
+0,DepositType,Refundable,0.04
+1,DepositType,No Deposit,95.18
+1,DepositType,Non Refund,4.82
+1,DepositType,Refundable,0.0
+2,DepositType,No Deposit,99.89
+2,DepositType,Non Refund,0.11
+2,DepositType,Refundable,0.0
+3,DepositType,No Deposit,99.67
+3,DepositType,Non Refund,0.25
+3,DepositType,Refundable,0.08
+4,DepositType,No Deposit,97.78
+4,DepositType,Non Refund,2.12
+4,DepositType,Refundable,0.1
+5,DepositType,No Deposit,93.88
+5,DepositType,Non Refund,6.12
+5,DepositType,Refundable,0.0
+6,DepositType,No Deposit,99.88
+6,DepositType,Non Refund,0.12
+6,DepositType,Refundable,0.0
