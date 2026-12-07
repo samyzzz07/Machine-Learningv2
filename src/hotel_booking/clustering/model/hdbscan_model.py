@@ -1,6 +1,7 @@
 
 import numpy as np
 import pandas as pd
+from scipy.spatial.distance import cdist
 from sklearn.cluster import HDBSCAN
 from sklearn.metrics import (
     calinski_harabasz_score,
@@ -15,8 +16,20 @@ def default_min_cluster_sizes(n_samples, fractions=(0.04, 0.06, 0.08, 0.12), flo
     return tuple(s for s in sizes if s < n_samples) or (max(2, n_samples // 10),)
 
 
+def _assign_nearest_centroid(X_eval, X_train, train_labels):
+    """Assign unseen points to the nearest non-noise training cluster centroid."""
+    valid_mask = train_labels != -1
+    unique_ids = np.unique(train_labels[valid_mask])
+    if len(unique_ids) == 0:
+        return np.full(len(X_eval), -1, dtype=int)
+    centers = np.vstack([X_train[train_labels == c].mean(axis=0) for c in unique_ids])
+    dists = cdist(X_eval, centers, metric="euclidean")
+    return unique_ids[np.argmin(dists, axis=1)]
+
+
 def run_hdbscan_experiments(
     X,
+    X_val=None,
     min_cluster_sizes=None,
     min_samples_values=(15, 30, 60),
     cluster_selection_epsilon=0.0,
@@ -48,7 +61,7 @@ def run_hdbscan_experiments(
 
             labels = model.fit_predict(X)
 
-            # Exclude noise for standard clustering metrics
+            # Exclude noise for standard training-sample clustering metrics
             valid_mask = labels != -1
 
             X_valid = X[valid_mask]
@@ -57,27 +70,43 @@ def run_hdbscan_experiments(
             n_clusters = len(np.unique(labels_valid))
             noise_percentage = np.mean(labels == -1) * 100
 
+            sample_silhouette = np.nan
             silhouette = np.nan
             db_score = np.nan
             ch_score = np.nan
 
             if n_clusters >= 2 and len(X_valid) > n_clusters:
-                silhouette = silhouette_score(
-                    X_valid,
-                    labels_valid,
-                    sample_size=min(5000, len(X_valid)),
-                    random_state=42,
+                sample_silhouette = float(
+                    silhouette_score(
+                        X_valid,
+                        labels_valid,
+                        sample_size=min(3000, len(X_valid)),
+                        random_state=42,
+                    )
                 )
 
-                db_score = davies_bouldin_score(
-                    X_valid,
-                    labels_valid,
-                )
-
-                ch_score = calinski_harabasz_score(
-                    X_valid,
-                    labels_valid,
-                )
+            val_labels = None
+            if X_val is not None:
+                val_labels = _assign_nearest_centroid(X_val, X, labels)
+                val_valid = val_labels != -1
+                val_unique = np.unique(val_labels[val_valid])
+                if len(val_unique) >= 2 and int(val_valid.sum()) > len(val_unique):
+                    silhouette = float(
+                        silhouette_score(
+                            X_val[val_valid],
+                            val_labels[val_valid],
+                            sample_size=min(3000, int(val_valid.sum())),
+                            random_state=42,
+                        )
+                    )
+                    db_score = float(davies_bouldin_score(X_val[val_valid], val_labels[val_valid]))
+                    ch_score = float(
+                        calinski_harabasz_score(X_val[val_valid], val_labels[val_valid])
+                    )
+            elif n_clusters >= 2 and len(X_valid) > n_clusters:
+                silhouette = sample_silhouette
+                db_score = float(davies_bouldin_score(X_valid, labels_valid))
+                ch_score = float(calinski_harabasz_score(X_valid, labels_valid))
 
             results.append(
                 {
@@ -85,6 +114,7 @@ def run_hdbscan_experiments(
                     "min_samples": effective_min_samples,
                     "n_clusters": n_clusters,
                     "noise_percentage": noise_percentage,
+                    "sample_silhouette": sample_silhouette,
                     "silhouette": silhouette,
                     "davies_bouldin": db_score,
                     "calinski_harabasz": ch_score,
@@ -94,6 +124,7 @@ def run_hdbscan_experiments(
             models[(int(min_size), effective_min_samples)] = {
                 "model": model,
                 "labels": labels,
+                "val_labels": val_labels,
             }
 
     results_df = pd.DataFrame(results)

@@ -1,35 +1,24 @@
 
 import argparse
-import joblib
-import pandas as pd
-
-from pathlib import Path
 import sys
+from pathlib import Path
+
+import joblib
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from hotel_booking.clustering.config import (
-    DATA_PATH,
-    COL_CANCEL,
-    COL_ADR
-)
-
+from hotel_booking.clustering.config import COL_ADR, COL_CANCEL, DATA_PATH
+from hotel_booking.clustering.model.hdbscan_model import run_hdbscan_experiments
 from hotel_booking.clustering.preprocessing.data_loader import (
-    load_real_data,
-    validate_inputs
+    load_real_data_splits,
+    validate_inputs,
 )
-
-from hotel_booking.clustering.model.hdbscan_model import (
-    run_hdbscan_experiments
-)
-
 from hotel_booking.clustering.visualization_hdbscan import (
-    plot_metrics,
     plot_cluster_sizes,
-    plot_clusters
+    plot_clusters,
+    plot_metrics,
 )
-
 
 OUTPUT_DIR = (
     Path(__file__).resolve().parent
@@ -60,38 +49,33 @@ def main():
 
     print("Loading Phase 1 data...")
 
-    # Reuse the existing Phase 1 preprocessing
-    X, meta = load_real_data(args.data)
+    # Reuse the shared Phase 1 preprocessing fitted strictly on the 70% training split
+    splits = load_real_data_splits(args.data)
 
-    X, meta = validate_inputs(X, meta)
+    X_train, meta_train = validate_inputs(splits.X_train, splits.meta_train)
+    X_val, meta_val = validate_inputs(splits.X_val, splits.meta_val)
+    df_val = splits.df_val.reset_index(drop=True)
 
-    # Load original booking rows
-    df = pd.read_csv(args.data).reset_index(drop=True)
+    print("Training feature matrix (70%):", X_train.shape)
+    print("Validation feature matrix (20%):", X_val.shape)
 
-    if len(df) != len(X):
-        raise ValueError(
-            "Original data and prepared features have different row counts."
-        )
+    # Sample strictly from the 70% training split (never from validation or holdout)
+    if args.sample > 0 and len(X_train) > args.sample:
 
-    print("Full feature matrix:", X.shape)
-
-    # Sample the same rows from features, metadata and original data
-    if args.sample > 0 and len(X) > args.sample:
-
-        sampled_indices = meta.sample(
+        sampled_indices = meta_train.sample(
             n=args.sample,
             random_state=42
         ).index
 
-        X = X[sampled_indices]
-        meta = meta.iloc[sampled_indices].reset_index(drop=True)
-        df = df.iloc[sampled_indices].reset_index(drop=True)
+        X_train_fit = X_train[sampled_indices]
+    else:
+        X_train_fit = X_train
 
-    print("Experiment feature matrix:", X.shape)
+    print("Experiment training matrix:", X_train_fit.shape)
 
     print("\nRunning HDBSCAN experiments...")
 
-    results, models = run_hdbscan_experiments(X)
+    results, models = run_hdbscan_experiments(X_train_fit, X_val=X_val)
 
     # Save all experiment results
     results.to_csv(
@@ -129,28 +113,29 @@ def main():
     )
 
     best_model = models[best_key]["model"]
-    best_labels = models[best_key]["labels"]
+    best_labels = models[best_key]["val_labels"]
 
     # Save the model
     joblib.dump(
         {
             "model": best_model,
+            "preprocessor": splits.preprocessor,
             "min_cluster_size": best_key[0],
             "min_samples": best_key[1]
         },
         OUTPUT_DIR / "best_hdbscan_model.pkl"
     )
 
-    # Save bookings with their cluster labels
-    df["HDBSCAN_Cluster"] = best_labels
+    # Save validation bookings with their cluster labels
+    df_val["HDBSCAN_Cluster"] = best_labels
 
-    df.to_csv(
+    df_val.to_csv(
         OUTPUT_DIR / "hdbscan_clustered.csv",
         index=False
     )
 
-    # Create cluster profiles using metadata
-    profile_data = meta.copy()
+    # Create cluster profiles using validation metadata
+    profile_data = meta_val.copy()
     profile_data["HDBSCAN_Cluster"] = best_labels
 
     profile = profile_data.groupby(
@@ -171,14 +156,15 @@ def main():
     print("min_cluster_size:", best_key[0])
     print("min_samples:", best_key[1])
     print("Number of clusters:", best["n_clusters"])
-    print("Noise percentage:", round(best["noise_percentage"], 2), "%")
-    print("Silhouette:", round(best["silhouette"], 4))
+    print("Noise percentage (train sample):", round(best["noise_percentage"], 2), "%")
+    print("Sample Silhouette (train):", round(best["sample_silhouette"], 4))
+    print("Validation Silhouette (20%):", round(best["silhouette"], 4))
 
     print("\nCreating visualizations...")
 
     plot_metrics(results, OUTPUT_DIR)
     plot_cluster_sizes(best_labels, OUTPUT_DIR)
-    plot_clusters(X, best_labels, OUTPUT_DIR)
+    plot_clusters(X_val, best_labels, OUTPUT_DIR)
 
     print("\nHDBSCAN experiment completed!")
     print("Outputs saved in:", OUTPUT_DIR)
