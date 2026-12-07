@@ -151,3 +151,37 @@ def test_v2_split_has_zero_25f_overlap_and_plugs_into_preprocessing_v2() -> None
     ohe_prep = build_v2_ohe_preprocessor().fit(X_tr)
     assert nat_prep.transform(X_te).shape == (12, 25)
     assert ohe_prep.transform(X_te).shape[0] == 12
+
+
+def test_v2_3x_iqr_drops_extreme_adr_outliers_from_cleaned_input() -> None:
+    rows = []
+    for i in range(40):
+        rows.append(
+            {
+                "date": f"2016-07-{(i % 28) + 1:02d}",
+                "LeadTime": i,
+                "StaysInWeekendNights": 1,
+                "StaysInWeekNights": 2,
+                "Adults": 2,
+                "Children": 0.0,
+                "Babies": 0,
+                "PreviousCancellations": 0,
+                "PreviousBookingsNotCanceled": 0,
+                "Meal": "BB",
+                "MarketSegment": "Online TA",
+                "IsRepeatedGuest": 0,
+                "ReservedRoomType": "A",
+                "Agent": 9.0,
+                "CustomerType": "Transient",
+                "Country": "PRT",
+                "ADR": 90.0 + float(i % 20),
+            }
+        )
+    # Add one extreme ADR outlier (510.0) that exceeds Q3 + 3.0 * IQR.
+    rows.append({**rows[0], "LeadTime": 999, "ADR": 510.0})
+
+    collapsed, summary = build_v2_regression_dataset(pd.DataFrame(rows), iqr_multiplier=3.0)
+    assert summary["iqr_multiplier"] == 3.0
+    assert summary["n_iqr_outliers_removed"] == 1
+    assert summary["n_unique_profiles"] == 40
+    assert float(collapsed["ADR"].max()) < 200.0

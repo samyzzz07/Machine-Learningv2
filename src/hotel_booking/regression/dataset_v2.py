@@ -1,18 +1,22 @@
-"""V2 regression dataset builder: clean, filter ADR > 0, collapse feature twins, then split.
+"""V2 regression dataset builder: filter ADR > 0, apply 3.0x IQR, collapse twins, then split.
 
-Implements the 5-step leak-free dataset preparation pipeline from raw ``H2.csv``
-without touching the locked V1 artifacts (``H2_cleaned.csv``, ``train_test_split_v1.json``,
-or ``models/shared/preprocessing/regression.py``):
+Implements the leak-free dataset preparation pipeline starting from the team's cleaned
+``data/processed/H2_cleaned.csv`` (read-only; NEVER modified) without touching any locked
+V1 artifacts (``train_test_split_v1.json`` or ``models/shared/preprocessing/regression.py``):
 
-1. Clean raw H2 rows using the exact repository cleaning rules, WITHOUT deduplicating yet.
-2. Drop ``ADR <= 0`` rows (complimentary/placeholder stays) before grouping so zero-ADR
-   rows cannot drag down a group's average price. At inference time, a simple business rule
-   routes complimentary / 0-night stays directly to ``0.0`` before calling the regression model.
-3. Keep only the 15 retained booking-time input columns + ``ADR``, dropping all 8 forbidden
+1. Load ``H2_cleaned.csv`` (or clean raw ``H2.csv`` if a raw DataFrame is passed directly)
+   and standardize ``Agent`` missing values to ``0``.
+2. Drop ``ADR <= 0`` rows (complimentary/placeholder stays) before outlier filtering and
+   grouping. At inference time, a simple business rule routes complimentary / 0-night stays
+   directly to ``0.0`` before calling the regression model.
+3. Apply Tukey's extreme-outlier ``3.0 * IQR`` fence on paid ``ADR`` (on ``H2_cleaned.csv``:
+   ``Q1 = 85.03``, ``Q3 = 135.00``, ``IQR = 49.97``, keeping ``ADR <= 284.91``, dropping only
+   ``94`` extreme tail rows = ``0.18%``) so extreme single-row billing anomalies like
+   ``ADR = 510`` cannot skew squared-error folds or splits.
+4. Keep only the 15 retained booking-time input columns + ``ADR``, dropping all 8 forbidden
    post-booking columns AND the 3 LOFO-pruned unused columns (``Country``,
-   ``DistributionChannel``, ``DepositType``) so no hidden twins remain after feature selection.
-4. Group by all 15 booking-time columns and average ``ADR`` so identical feature twins
-   collapse to 1 unique row with their mean ``ADR``.
+   ``DistributionChannel``, ``DepositType``), then group by all 15 booking-time columns and
+   average ``ADR`` so identical feature twins collapse to 1 unique row with their mean ``ADR``.
 5. Split 80/20 (``random_state=42``) AFTER collapsing, guaranteeing 0.00% feature-twin
    overlap between train and test on the exact 25 model features and allowing standard
    KFold CV with zero profile leakage.
@@ -42,11 +46,14 @@ from models.shared.data.data_cleaning import load_h2  # noqa: E402
 from models.shared.preprocessing.regression import TARGET  # noqa: E402
 
 RAW_H2_PATH = REPO_ROOT / "data" / "raw" / "H2.csv"
+CLEANED_H2_PATH = REPO_ROOT / "data" / "processed" / "H2_cleaned.csv"
 V2_DATA_DIR = REPO_ROOT / "data" / "processed" / "regression_v2"
 V2_FULL_PATH = V2_DATA_DIR / "H2_regression_v2.csv"
 V2_TRAIN_PATH = V2_DATA_DIR / "regression_v2_train.csv"
 V2_TEST_PATH = V2_DATA_DIR / "regression_v2_test.csv"
 V2_METADATA_PATH = V2_DATA_DIR / "regression_v2_metadata.json"
+
+DEFAULT_IQR_MULTIPLIER = 3.0
 
 # Dropped unused raw booking-time columns (verified via 5-fold LOFO + GroupKFold).
 V2_DROPPED_RAW_COLUMNS = [
@@ -85,7 +92,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def clean_raw_without_dedup(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Step 1: Apply repository cleaning rules to raw H2 WITHOUT dropping duplicates."""
+    """Apply repository cleaning rules to raw H2 WITHOUT dropping duplicates."""
     df = raw_df.copy()
     n_raw = len(df)
 
@@ -142,19 +149,57 @@ def clean_raw_without_dedup(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[st
     return df.reset_index(drop=True), stats
 
 
-def build_v2_regression_dataset(
-    raw_df: pd.DataFrame,
-) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Run Steps 1-4: clean (no dedup), filter ADR > 0, drop forbidden/unused cols, collapse."""
-    cleaned, stats = clean_raw_without_dedup(raw_df)
+def _prepare_cleaned_input(input_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Accept either already-cleaned H2_cleaned (with ``date``) or raw H2.csv."""
+    if "date" in input_df.columns and "ArrivalDateYear" not in input_df.columns:
+        df = input_df.copy()
+        missing_children = int(df["Children"].isna().sum())
+        df["Children"] = pd.to_numeric(df["Children"], errors="raise").fillna(0)
+        df["Agent"] = pd.to_numeric(df["Agent"], errors="coerce").fillna(0).astype(int)
+        stats = {
+            "n_raw": len(df),
+            "missing_children_filled_zero": missing_children,
+            "n_impossible_or_outlier_rows_removed": 0,
+            "n_after_clean_no_dedup": len(df),
+        }
+        return df.reset_index(drop=True), stats
+    return clean_raw_without_dedup(input_df)
 
-    # Step 2: Drop ADR <= 0 (complimentary/placeholder stays) before averaging groups.
+
+def build_v2_regression_dataset(
+    input_df: pd.DataFrame,
+    *,
+    iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Run Steps 1-4: clean/standardize, filter ADR > 0, apply 3x IQR, drop cols, collapse."""
+    cleaned, stats = _prepare_cleaned_input(input_df)
+
+    # Step 2: Drop ADR <= 0 (complimentary/placeholder stays) before IQR and grouping.
     nonpositive_mask = pd.to_numeric(cleaned[TARGET], errors="raise") <= 0
     n_nonpositive_adr = int(nonpositive_mask.sum())
     paid = cleaned.loc[~nonpositive_mask].copy()
 
-    # Step 3: Keep only the 15 retained booking-time inputs + ADR.
-    selected = paid[BOOKING_TIME_COLUMNS + [TARGET]].copy()
+    # Step 3: Apply Tukey extreme-outlier IQR filter on paid ADR (default 3.0 * IQR).
+    paid_adr = pd.to_numeric(paid[TARGET], errors="raise").astype(float)
+    q1 = float(paid_adr.quantile(0.25))
+    q3 = float(paid_adr.quantile(0.75))
+    iqr = q3 - q1
+    if iqr_multiplier is not None:
+        if iqr_multiplier <= 0:
+            raise ValueError(f"iqr_multiplier must be positive or None, got {iqr_multiplier}.")
+        lower_bound = q1 - float(iqr_multiplier) * iqr
+        upper_bound = q3 + float(iqr_multiplier) * iqr
+        in_fence = (paid_adr >= lower_bound) & (paid_adr <= upper_bound)
+        n_iqr_removed = int((~in_fence).sum())
+        filtered = paid.loc[in_fence].copy()
+    else:
+        lower_bound = float(paid_adr.min())
+        upper_bound = float(paid_adr.max())
+        n_iqr_removed = 0
+        filtered = paid.copy()
+
+    # Step 4: Keep only the 15 retained booking-time inputs + ADR, then collapse twins.
+    selected = filtered[BOOKING_TIME_COLUMNS + [TARGET]].copy()
 
     # Ensure clean string formatting on text categoricals so identical keys always match.
     for col in selected.columns:
@@ -163,7 +208,6 @@ def build_v2_regression_dataset(
         ):
             selected[col] = selected[col].astype("string").str.strip()
 
-    # Step 4: Group by all 15 booking-time features and average ADR.
     grouped = (
         selected.groupby(BOOKING_TIME_COLUMNS, dropna=False, sort=True)[TARGET]
         .agg(ADR="mean", _group_size="size", _n_unique_adr="nunique")
@@ -180,7 +224,15 @@ def build_v2_regression_dataset(
         **stats,
         "n_nonpositive_adr_removed": n_nonpositive_adr,
         "n_after_positive_adr": len(paid),
-        "n_duplicate_rows_collapsed": len(paid) - n_collapsed_rows,
+        "iqr_multiplier": iqr_multiplier,
+        "adr_q1": round(q1, 4),
+        "adr_q3": round(q3, 4),
+        "adr_iqr": round(iqr, 4),
+        "iqr_lower_bound": round(lower_bound, 4),
+        "iqr_upper_bound": round(upper_bound, 4),
+        "n_iqr_outliers_removed": n_iqr_removed,
+        "n_after_iqr_filter": len(filtered),
+        "n_duplicate_rows_collapsed": len(filtered) - n_collapsed_rows,
         "n_unique_profiles": n_collapsed_rows,
         "n_multi_adr_groups_averaged": n_multi_adr_groups,
         "dropped_unused_raw_columns": list(V2_DROPPED_RAW_COLUMNS),
@@ -230,14 +282,21 @@ def split_v2_train_test(
 
 
 def build_and_save_v2_dataset(
-    raw_path: Path = RAW_H2_PATH,
+    source_path: Path = CLEANED_H2_PATH,
     output_dir: Path = V2_DATA_DIR,
     test_size: float = 0.2,
     random_state: int = 42,
+    iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
 ) -> dict[str, Any]:
-    """Build V2 regression dataset + 80/20 split from raw H2.csv and write CSVs + metadata."""
-    raw_df = load_h2(raw_path)
-    collapsed_df, summary = build_v2_regression_dataset(raw_df)
+    """Build V2 3.0x IQR regression dataset + 80/20 split and write CSVs + metadata."""
+    if source_path == RAW_H2_PATH:
+        source_df = load_h2(source_path)
+    else:
+        source_df = pd.read_csv(source_path)
+    collapsed_df, summary = build_v2_regression_dataset(
+        source_df,
+        iqr_multiplier=iqr_multiplier,
+    )
     train_df, test_df = split_v2_train_test(
         collapsed_df,
         test_size=test_size,
@@ -256,9 +315,9 @@ def build_and_save_v2_dataset(
 
     metadata: dict[str, Any] = {
         "created_at": datetime.now().isoformat(timespec="seconds"),
-        "dataset_version": "regression_v2_collapsed_paid_25f",
-        "source_raw_path": str(raw_path.relative_to(REPO_ROOT)),
-        "source_raw_sha256": _sha256_file(raw_path),
+        "dataset_version": "regression_v2_h2cleaned_3xiqr_paid_25f",
+        "source_path": str(source_path.relative_to(REPO_ROOT)),
+        "source_sha256": _sha256_file(source_path),
         "split": {
             "test_size": test_size,
             "random_state": random_state,

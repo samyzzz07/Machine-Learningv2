@@ -231,12 +231,14 @@ def is_zero_adr_business_rule(X: pd.DataFrame) -> np.ndarray:
 
     Rules:
     - ``MarketSegment == "Complementary"`` (complimentary stays are not paid market rates).
-    - ``StaysInWeekendNights + StaysInWeekNights == 0`` (0-night stays are 100% ADR == 0).
+    - ``StaysInWeekendNights + StaysInWeekNights == 0`` (0-night stays are 100% ADR == 0),
+      only triggered when both night counts are non-missing so missing values reach the imputer.
     """
     segment = X["MarketSegment"].astype("string").str.strip().fillna("")
-    weekend = pd.to_numeric(X["StaysInWeekendNights"], errors="coerce").fillna(0.0)
-    week = pd.to_numeric(X["StaysInWeekNights"], errors="coerce").fillna(0.0)
-    return ((segment == "Complementary") | ((weekend + week) <= 0.0)).to_numpy(dtype=bool)
+    weekend = pd.to_numeric(X["StaysInWeekendNights"], errors="coerce")
+    week = pd.to_numeric(X["StaysInWeekNights"], errors="coerce")
+    zero_nights = weekend.notna() & week.notna() & ((weekend + week) <= 0.0)
+    return ((segment == "Complementary") | zero_nights).to_numpy(dtype=bool)
 
 
 def predict_adr_with_zero_rule(X: pd.DataFrame, fitted_model: Any) -> np.ndarray:

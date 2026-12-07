@@ -169,3 +169,9 @@ def test_zero_adr_business_rule_routes_complementary_and_zero_night_stays() -> N
     preds = predict_adr_with_zero_rule(X, stub)
     assert stub.seen_rows == 2
     assert preds.tolist() == [0.0, 0.0, 115.5, 0.0]
+
+    # Missing night counts must NOT trigger the 0-night rule (should flow to the imputer).
+    X_nan_nights = X.iloc[[2]].copy()
+    X_nan_nights["StaysInWeekendNights"] = np.nan
+    X_nan_nights["StaysInWeekNights"] = np.nan
+    assert is_zero_adr_business_rule(X_nan_nights).tolist() == [False]
