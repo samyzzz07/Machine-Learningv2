@@ -37,6 +37,7 @@ from hotel_booking.clustering.model.kmeans_optuna import (
     tune_kmeans_with_optuna,
 )
 from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
+from hotel_booking.clustering.score_logger import log_model_score
 
 
 def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
@@ -257,6 +258,29 @@ def run_kmeans_optuna(
     trials_df.to_csv(trials_csv, index=False)
     comparison_df.to_csv(comparison_csv, index=False)
     profiles_df.to_csv(profiles_csv, index=False)
+
+    for row in comparison_df.to_dict(orient="records"):
+        log_model_score(
+            model="K-Means",
+            variant=row["variant"],
+            n_clusters=row["n_clusters"],
+            cv_silhouette=row["cv_silhouette_mean"],
+            val_silhouette=row["val_silhouette"],
+            val_davies_bouldin=row["val_davies_bouldin"],
+            val_calinski_harabasz=row["val_calinski_harabasz"],
+            min_cluster_pct=row["min_cluster_pct"],
+            fit_time_sec=row["fit_time_sec"],
+            tuning_time_sec=row["tuning_time_sec"],
+            extra_metrics={"val_inertia_per_sample": row["val_inertia_per_sample"]},
+            hyperparameters={
+                "init": row["init"],
+                "n_init": row["n_init"],
+                "max_iter": row["max_iter"],
+                "tol": row["tol"],
+                "algorithm": row["algorithm"],
+            },
+            source_script="run_kmeans_optuna.py",
+        )
 
     # 6. Plots
     _plot_optuna_history(trials_df, output_dir / "optuna_optimization_history.png")

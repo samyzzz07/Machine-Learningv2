@@ -37,6 +37,7 @@ from hotel_booking.clustering.model.gmm_optuna import (
     tune_gmm_with_optuna,
 )
 from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
+from hotel_booking.clustering.score_logger import log_model_score
 
 
 def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
@@ -259,6 +260,34 @@ def run_gmm_optuna(
     trials_df.to_csv(output_dir / "optuna_trials.csv", index=False)
     comparison_df.to_csv(output_dir / "baseline_vs_tuned_gmm.csv", index=False)
     profiles_df.to_csv(output_dir / "gmm_optuna_cluster_profiles.csv", index=False)
+
+    for row in comparison_df.to_dict(orient="records"):
+        log_model_score(
+            model="GMM",
+            variant=row["variant"],
+            n_clusters=row["n_components"],
+            cv_silhouette=row["cv_silhouette_mean"],
+            val_silhouette=row["val_silhouette"],
+            val_davies_bouldin=row["val_davies_bouldin"],
+            val_calinski_harabasz=row["val_calinski_harabasz"],
+            min_cluster_pct=row["min_cluster_pct"],
+            fit_time_sec=row["fit_time_sec"],
+            tuning_time_sec=row["tuning_time_sec"],
+            extra_metrics={
+                "val_bic": row["val_bic"],
+                "val_log_likelihood": row["val_log_likelihood"],
+                "mean_max_prob": row["mean_max_prob"],
+            },
+            hyperparameters={
+                "covariance_type": row["covariance_type"],
+                "reg_covar": row["reg_covar"],
+                "init_params": row["init_params"],
+                "n_init": row["n_init"],
+                "max_iter": row["max_iter"],
+                "tol": row["tol"],
+            },
+            source_script="run_gmm_optuna.py",
+        )
 
     # 6. Plots
     _plot_optuna_history(trials_df, output_dir / "optuna_optimization_history.png")

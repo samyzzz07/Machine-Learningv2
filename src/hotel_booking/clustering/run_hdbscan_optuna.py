@@ -37,6 +37,7 @@ from hotel_booking.clustering.model.hdbscan_optuna import (
     tune_hdbscan_with_optuna,
 )
 from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
+from hotel_booking.clustering.score_logger import log_model_score
 
 
 def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
@@ -266,6 +267,33 @@ def run_hdbscan_optuna(
     trials_df.to_csv(output_dir / "optuna_trials.csv", index=False)
     comparison_df.to_csv(output_dir / "baseline_vs_tuned_hdbscan.csv", index=False)
     profiles_df.to_csv(output_dir / "hdbscan_optuna_cluster_profiles.csv", index=False)
+
+    for row in comparison_df.to_dict(orient="records"):
+        log_model_score(
+            model="HDBSCAN",
+            variant=row["variant"],
+            n_clusters=row["n_clusters"],
+            cv_silhouette=row["cv_silhouette_mean"],
+            val_silhouette=row["val_silhouette"],
+            val_davies_bouldin=row["val_davies_bouldin"],
+            val_calinski_harabasz=row["val_calinski_harabasz"],
+            min_cluster_pct=row["min_cluster_pct"],
+            fit_time_sec=row["fit_time_sec"],
+            tuning_time_sec=row["tuning_time_sec"],
+            extra_metrics={
+                "sample_silhouette": row["sample_silhouette"],
+                "sample_noise_pct": row["sample_noise_pct"],
+            },
+            hyperparameters={
+                "min_cluster_size": row["min_cluster_size"],
+                "min_samples": row["min_samples"],
+                "cluster_selection_method": row["cluster_selection_method"],
+                "metric": row["metric"],
+                "alpha": row["alpha"],
+                "sample_size": row["sample_size"],
+            },
+            source_script="run_hdbscan_optuna.py",
+        )
 
     # 6. Plots
     hdb_step = tuned_pipe.named_steps["hdbscan"]

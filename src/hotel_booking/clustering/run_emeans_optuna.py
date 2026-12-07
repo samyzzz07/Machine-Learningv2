@@ -23,6 +23,7 @@ from hotel_booking.clustering.model.emeans_optuna import (
     tune_emeans_with_optuna,
 )
 from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
+from hotel_booking.clustering.score_logger import log_model_score
 from hotel_booking.clustering.run_emeans import (
     _clustered_rows,
     _plot_selected,
@@ -162,6 +163,30 @@ def main() -> None:
         raise RuntimeError("Reloaded tuned E-means predictions differ from the evaluated labels.")
 
     comparison.to_csv(OUTPUT_DIR / "baseline_vs_tuned_emeans.csv", index=False)
+    for row in comparison.to_dict(orient="records"):
+        props = json.loads(row["val_cluster_proportions"])
+        log_model_score(
+            model="E-Means",
+            variant=row["variant"],
+            n_clusters=row["n_clusters"],
+            cv_silhouette=row.get("cv_silhouette_mean"),
+            val_silhouette=row["val_silhouette"],
+            val_davies_bouldin=row["val_davies_bouldin"],
+            val_calinski_harabasz=row["val_calinski_harabasz"],
+            min_cluster_pct=(100.0 * min(props)) if props else None,
+            fit_time_sec=row.get("fit_time_sec"),
+            tuning_time_sec=row.get("tuning_time_sec"),
+            extra_metrics={
+                "val_mean_squared_loss": row["val_mean_squared_loss"],
+                "prediction_time_sec": row["prediction_time_sec"],
+            },
+            hyperparameters={
+                "batch_size": row["batch_size"],
+                "decay": row["decay"],
+                "max_epochs": row["max_epochs"],
+            },
+            source_script="run_emeans_optuna.py",
+        )
     tuned_model = tuned.named_steps["emeans"]
     _clustered_rows(train, val, tuned_model, labels).to_csv(
         OUTPUT_DIR / "emeans_optuna_clustered.csv", index=False
