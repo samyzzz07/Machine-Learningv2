@@ -6,8 +6,8 @@ with a minimum cluster-share safeguard) inside cross-validation on the training 
 while also tracking probabilistic criteria (validation BIC, AIC, and log-likelihood).
 """
 
-from pathlib import Path
 import time
+from pathlib import Path
 from typing import Any
 
 import joblib
@@ -145,14 +145,20 @@ def _prepare_cv_folds(
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Pre-fit fold preprocessors strictly inside each training fold (zero fold leakage)."""
     features = feature_groups.all_features
-    X_df = df_train[features].reset_index(drop=True)
+    df_reset = df_train.reset_index(drop=True)
     kf = KFold(n_splits=cv_splits, shuffle=True, random_state=seed)
 
     folds: list[tuple[np.ndarray, np.ndarray]] = []
-    for tr_idx, va_idx in kf.split(X_df):
+    for tr_idx, va_idx in kf.split(df_reset):
+        tr_part = df_reset.iloc[tr_idx]
+        va_part = df_reset.iloc[va_idx]
+        if "ADR_clipped" in features and "ADR" in df_reset.columns:
+            cap = float(tr_part["ADR"].quantile(0.99))
+            tr_part = tr_part.assign(ADR_clipped=tr_part["ADR"].clip(lower=0, upper=cap))
+            va_part = va_part.assign(ADR_clipped=va_part["ADR"].clip(lower=0, upper=cap))
         prep = build_preprocessor(feature_groups)
-        X_tr = as_dense_float(prep.fit_transform(X_df.iloc[tr_idx]))
-        X_va = as_dense_float(prep.transform(X_df.iloc[va_idx]))
+        X_tr = as_dense_float(prep.fit_transform(tr_part[features]))
+        X_va = as_dense_float(prep.transform(va_part[features]))
         folds.append((X_tr, X_va))
     return folds
 

@@ -34,10 +34,10 @@ from hotel_booking.clustering.model.validation import (
 )
 from hotel_booking.clustering.preprocessing.data_loader import (
     load_demo,
-    load_real_data,
+    load_real_data_splits,
     validate_inputs,
 )
-from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces
+from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces, transform_future
 from hotel_booking.clustering.run_kmeans import run_kmeans
 from hotel_booking.clustering.visualization import (
     plot_clusters_2d,
@@ -63,22 +63,40 @@ def main():
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     FIGURE_DIR.mkdir(parents=True, exist_ok=True)
-    X, meta = load_demo() if args.demo else load_real_data()
-    X, meta = validate_inputs(X, meta)
     rng = np.random.default_rng(SEED)
-    idx = np.sort(rng.choice(len(X), min(args.sample, len(X)), replace=False))
-    Xs = X[idx]
-    ms = meta.iloc[idx].reset_index(drop=True)
-    print("Full shape:", X.shape, " Sample:", Xs.shape)
+    if args.demo:
+        X, meta = validate_inputs(*load_demo())
+        idx = np.sort(rng.choice(len(X), min(args.sample, len(X)), replace=False))
+        Xs = X[idx]
+        ms = meta.iloc[idx].reset_index(drop=True)
+        X_val = None
+        print("Full shape:", X.shape, " Sample:", Xs.shape)
+    else:
+        splits = load_real_data_splits()
+        X, meta = validate_inputs(splits.X_all, splits.meta_all)
+        X_train, meta_train = validate_inputs(splits.X_train, splits.meta_train)
+        X_val, _ = validate_inputs(splits.X_val, splits.meta_val)
+        idx = np.sort(rng.choice(len(X_train), min(args.sample, len(X_train)), replace=False))
+        Xs = X_train[idx]
+        ms = meta_train.iloc[idx].reset_index(drop=True)
+        print(
+            "Train shape (70%):",
+            X_train.shape,
+            " Val shape (20%):",
+            X_val.shape,
+            " Train sample:",
+            Xs.shape,
+        )
 
-    # 1. PCA
+    # 1. PCA (fit strictly on training sample)
     spaces, pca_models, cumulative = fit_pca_spaces(Xs)
+    val_spaces = None if X_val is None else transform_future(X_val, pca_models)
     for name, Z in spaces.items():
         print(name, Z.shape)
     plot_pca_variance(cumulative, FIGURE_DIR)
 
-    # 2. Agglomerative on raw, PCA90, PCA95
-    results, trees = run_grid(spaces, Xs)
+    # 2. Agglomerative on raw, PCA90, PCA95 (fit on train sample, evaluate on validation split)
+    results, trees = run_grid(spaces, Xs, val_spaces=val_spaces, X_val_common=X_val)
     results.to_csv(OUTPUT_DIR / "agglomerative_baseline_results.csv", index=False)
     best = shortlist(results)
     best.to_csv(OUTPUT_DIR / "agglomerative_candidate_shortlist.csv", index=False)

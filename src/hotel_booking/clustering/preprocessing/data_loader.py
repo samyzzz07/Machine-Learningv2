@@ -76,7 +76,34 @@ def load_demo(n=3000):
     return X, meta
 
 
-def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
+@dataclass
+class RealDataSplits:
+    """Train/validation/holdout matrices and aligned metadata preprocessed on train only."""
+
+    X_train: np.ndarray
+    meta_train: pd.DataFrame
+    df_train: pd.DataFrame
+    X_val: np.ndarray
+    meta_val: pd.DataFrame
+    df_val: pd.DataFrame
+    X_predict: np.ndarray
+    meta_predict: pd.DataFrame
+    df_predict: pd.DataFrame
+    X_all: np.ndarray
+    meta_all: pd.DataFrame
+    df_all: pd.DataFrame
+    preprocessor: ColumnTransformer
+    feature_groups: FeatureGroups
+
+
+def _positive_flag(series: pd.Series) -> pd.Series:
+    """Create a 0/1 indicator while preserving NaNs for train-fitted imputation."""
+    if series.notna().all():
+        return (series > 0).astype(int)
+    return series.gt(0).astype(float).where(series.notna())
+
+
+def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None, children_fill=0.0):
     """Build derived Phase 1 booking features without mutating the input DataFrame."""
     df = df.copy()
     raw_required = [
@@ -94,11 +121,11 @@ def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
         raise ValueError(f"Missing columns: {missing_raw}")
 
     df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
-    df["TotalGuests"] = df["Adults"] + df["Children"].fillna(0) + df["Babies"]
-    df["HasWeekend"] = (df["StaysInWeekendNights"] > 0).astype(int)
-    df["HasSpecialReq"] = (df["TotalOfSpecialRequests"] > 0).astype(int)
-    df["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
-    df["HasPreviousBookings"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
+    df["TotalGuests"] = df["Adults"] + df["Children"].fillna(children_fill) + df["Babies"]
+    df["HasWeekend"] = _positive_flag(df["StaysInWeekendNights"])
+    df["HasSpecialReq"] = _positive_flag(df["TotalOfSpecialRequests"])
+    df["HasPreviousCancellation"] = _positive_flag(df["PreviousCancellations"])
+    df["HasPreviousBookings"] = _positive_flag(df["PreviousBookingsNotCanceled"])
 
     if use_adr:
         if "ADR" not in df.columns:
@@ -112,8 +139,34 @@ def engineer_features(df, *, use_adr=USE_ADR, adr_cap=None):
 
 
 def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mode=CAT_MODE):
-    """Read the Phase 1 CSV, build booking features, and make a 70/20/10 split."""
-    df = engineer_features(pd.read_csv(path), use_adr=use_adr)
+    """Read Phase 1 CSV, split 70/20/10 first, then engineer features with train stats only."""
+    raw_df = pd.read_csv(path)
+
+    # Split BEFORE any imputation, clipping, or feature engineering so val/test never leak.
+    raw_rest, raw_predict = train_test_split(raw_df, test_size=0.10, random_state=SEED)
+    raw_train, raw_val = train_test_split(raw_rest, test_size=0.20 / 0.90, random_state=SEED)
+
+    children_fill = (
+        float(raw_train["Children"].median())
+        if "Children" in raw_train.columns and raw_train["Children"].notna().any()
+        else 0.0
+    )
+    adr_cap = (
+        float(raw_train["ADR"].quantile(0.99))
+        if use_adr and "ADR" in raw_train.columns and raw_train["ADR"].notna().any()
+        else None
+    )
+
+    df_train = engineer_features(
+        raw_train, use_adr=use_adr, adr_cap=adr_cap, children_fill=children_fill
+    )
+    df_val = engineer_features(
+        raw_val, use_adr=use_adr, adr_cap=adr_cap, children_fill=children_fill
+    )
+    df_predict = engineer_features(
+        raw_predict, use_adr=use_adr, adr_cap=adr_cap, children_fill=children_fill
+    )
+    df = pd.concat([df_train, df_val, df_predict]).loc[raw_df.index]
 
     # Trial A clean behavioral feature set
     numeric_features = ["LeadTime", "TotalNights", "HasWeekend", "HasSpecialReq"]
@@ -137,17 +190,10 @@ def load_phase1_data(path=DATA_PATH, *, use_adr=USE_ADR, use_log=USE_LOG, cat_mo
 
     all_features = numeric_features + categorical_features
 
-    missing_columns = [col for col in all_features if col not in df.columns]
+    missing_columns = [col for col in all_features if col not in df_train.columns]
 
     if missing_columns:
         raise ValueError(f"Missing columns: {missing_columns}")
-
-    df_rest, df_predict = train_test_split(df, test_size=0.10, random_state=SEED)
-    df_train, df_val = train_test_split(df_rest, test_size=0.20 / 0.90, random_state=SEED)
-    if use_adr:
-        adr_cap = df_train["ADR"].quantile(0.99)
-        for part in (df, df_train, df_val, df_predict):
-            part["ADR_clipped"] = part["ADR"].clip(lower=0, upper=adr_cap)
 
     feature_groups = FeatureGroups(
         numeric_features, linear_features, log_features, categorical_features
@@ -191,13 +237,8 @@ def as_dense_float(X: object) -> np.ndarray:
     return np.asarray(toarray() if callable(toarray) else X, dtype=float)
 
 
-def load_real_data(path=DATA_PATH):
-    """Return encoded features and row-aligned metadata for agglomerative clustering."""
-    df, (df_train, _, _), feature_groups = load_phase1_data(path)
-    preprocessor = build_preprocessor(feature_groups)
-    preprocessor.fit(df_train)
-    X = as_dense_float(preprocessor.transform(df))
-
+def _build_metadata(df: pd.DataFrame) -> pd.DataFrame:
+    """Build row-aligned metadata (BookingDate, IsCanceled, ADR, LeadTime)."""
     meta = df[[COL_CANCEL, COL_ADR, "LeadTime"]].copy()
     if COL_TIME in df:
         meta[COL_TIME] = df[COL_TIME]
@@ -207,7 +248,49 @@ def load_real_data(path=DATA_PATH):
         meta[COL_TIME] = pd.to_datetime(df[arrival_column], errors="coerce") - pd.to_timedelta(
             df["LeadTime"], unit="D"
         )
-    return X, meta
+    return meta.reset_index(drop=True)
+
+
+def load_real_data_splits(
+    path=DATA_PATH,
+    *,
+    use_adr=USE_ADR,
+    use_log=USE_LOG,
+    cat_mode=CAT_MODE,
+) -> RealDataSplits:
+    """Load Phase 1 splits and fit imputation/clipping/scaling strictly on 70% train."""
+    df, (df_train, df_val, df_predict), feature_groups = load_phase1_data(
+        path, use_adr=use_adr, use_log=use_log, cat_mode=cat_mode
+    )
+    features = feature_groups.all_features
+    preprocessor = build_preprocessor(feature_groups)
+    X_train = as_dense_float(preprocessor.fit_transform(df_train[features]))
+    X_val = as_dense_float(preprocessor.transform(df_val[features]))
+    X_predict = as_dense_float(preprocessor.transform(df_predict[features]))
+    X_all = as_dense_float(preprocessor.transform(df[features]))
+
+    return RealDataSplits(
+        X_train=X_train,
+        meta_train=_build_metadata(df_train),
+        df_train=df_train.reset_index(drop=True),
+        X_val=X_val,
+        meta_val=_build_metadata(df_val),
+        df_val=df_val.reset_index(drop=True),
+        X_predict=X_predict,
+        meta_predict=_build_metadata(df_predict),
+        df_predict=df_predict.reset_index(drop=True),
+        X_all=X_all,
+        meta_all=_build_metadata(df),
+        df_all=df.reset_index(drop=True),
+        preprocessor=preprocessor,
+        feature_groups=feature_groups,
+    )
+
+
+def load_real_data(path=DATA_PATH):
+    """Return train-fitted encoded features and row-aligned metadata for full dataset."""
+    splits = load_real_data_splits(path)
+    return splits.X_all, splits.meta_all
 
 
 def validate_inputs(X, meta):

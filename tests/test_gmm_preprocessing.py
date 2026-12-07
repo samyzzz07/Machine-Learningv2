@@ -11,6 +11,7 @@ from hotel_booking.clustering.preprocessing.data_loader import (
     build_preprocessor,
     load_demo,
     load_phase1_data,
+    load_real_data_splits,
     validate_inputs,
 )
 
@@ -147,3 +148,66 @@ def test_trial_a_features_and_train_fitted_quantile_clipper(tmp_path) -> None:
     capped["TotalNights"] = clipper.upper_bounds_[1]
 
     assert np.allclose(preprocessor.transform(extreme), preprocessor.transform(capped))
+
+
+def test_imputation_and_preprocessing_fit_strictly_on_70pct_training_split(tmp_path) -> None:
+    """Mutating val/holdout values must not alter train-fitted imputation, clipping, or scaling."""
+    raw_df = _synthetic_phase1_df(100)
+    # Introduce missing values in clustering features to exercise SimpleImputer
+    raw_df.loc[raw_df.index[::10], "LeadTime"] = np.nan
+    raw_df.loc[raw_df.index[1::10], "TotalOfSpecialRequests"] = np.nan
+    raw_df.loc[raw_df.index[2::10], "MarketSegment"] = None
+
+    clean_csv = tmp_path / "clean.csv"
+    raw_df.to_csv(clean_csv, index=False)
+
+    splits_clean = load_real_data_splits(clean_csv, use_adr=True, use_log=True, cat_mode="reduced")
+    assert len(splits_clean.X_train) == 70
+    assert len(splits_clean.X_val) == 20
+    assert len(splits_clean.X_predict) == 10
+
+    # Identify validation + holdout original indices and corrupt them with extreme values
+    _, (df_train, df_val, df_predict), _ = load_phase1_data(
+        clean_csv, use_adr=True, use_log=True, cat_mode="reduced"
+    )
+    non_train_idx = df_val.index.union(df_predict.index)
+    corrupted = raw_df.copy()
+    corrupted.loc[non_train_idx, "LeadTime"] = 999_999.0
+    corrupted.loc[non_train_idx, "StaysInWeekNights"] = 9_999
+    corrupted.loc[non_train_idx, "ADR"] = 50_000.0
+    corrupted.loc[non_train_idx, "Children"] = 99.0
+    corrupted.loc[non_train_idx, "MarketSegment"] = "CorruptedSegment"
+
+    corrupted_csv = tmp_path / "corrupted.csv"
+    corrupted.to_csv(corrupted_csv, index=False)
+
+    splits_corrupted = load_real_data_splits(
+        corrupted_csv, use_adr=True, use_log=True, cat_mode="reduced"
+    )
+
+    # Train-fitted imputers, clippers, scalers, and X_train must be invariant to val/test values
+    assert np.allclose(splits_clean.X_train, splits_corrupted.X_train)
+    assert np.allclose(
+        splits_clean.preprocessor.named_transformers_["num_log"].named_steps["imputer"].statistics_,
+        splits_corrupted.preprocessor.named_transformers_["num_log"]
+        .named_steps["imputer"]
+        .statistics_,
+    )
+    assert np.allclose(
+        splits_clean.preprocessor.named_transformers_["num_linear"]
+        .named_steps["imputer"]
+        .statistics_,
+        splits_corrupted.preprocessor.named_transformers_["num_linear"]
+        .named_steps["imputer"]
+        .statistics_,
+    )
+    assert np.allclose(
+        splits_clean.preprocessor.named_transformers_["num_log"].named_steps["clip"].upper_bounds_,
+        splits_corrupted.preprocessor.named_transformers_["num_log"]
+        .named_steps["clip"]
+        .upper_bounds_,
+    )
+    assert np.allclose(
+        splits_clean.preprocessor.named_transformers_["num_log"].named_steps["scaler"].mean_,
+        splits_corrupted.preprocessor.named_transformers_["num_log"].named_steps["scaler"].mean_,
+    )
