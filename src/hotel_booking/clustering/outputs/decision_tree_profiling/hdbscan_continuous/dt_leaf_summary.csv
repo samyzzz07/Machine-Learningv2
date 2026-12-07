@@ -1,0 +1,9 @@
+leaf_id,predicted_cluster,predicted_label,train_n,train_purity_pct,val_n,val_share_pct,val_purity_pct,ADR_mean_posthoc,ADR_median_posthoc,EstRevenue_mean_posthoc,CancelRate_pct_posthoc,rule
+10,0,C0,18591,99.02,5342,50.35,98.9,112.57,106.0,461.28,32.61,WeekendRatio > 0.08 AND RequestsPerNight <= 0.90 AND NOT (MarketSegment=Groups)
+13,0,C0,1087,57.68,307,2.89,56.68,119.01,116.1,215.83,17.26,WeekendRatio > 0.08 AND RequestsPerNight > 0.90 AND RequestsPerNight <= 1.42
+11,0,C0,963,81.93,275,2.59,80.36,88.46,80.0,268.19,30.91,WeekendRatio > 0.08 AND RequestsPerNight <= 0.90 AND MarketSegment=Groups
+4,0,C0,216,51.39,60,0.57,55.0,101.1,97.9,505.5,18.33,WeekendRatio <= 0.08 AND RequestsPerNight <= 0.23 AND TotalNights > 4.50
+6,1,C1,7244,98.43,2028,19.11,98.52,115.9,112.5,254.86,21.5,WeekendRatio <= 0.08 AND RequestsPerNight > 0.23 AND NOT (CustomerType=Transient-Party)
+7,1,C1,678,71.98,207,1.95,76.81,104.62,100.7,237.39,11.11,WeekendRatio <= 0.08 AND RequestsPerNight > 0.23 AND CustomerType=Transient-Party
+14,1,C1,332,89.46,93,0.88,86.02,129.38,129.5,173.29,13.98,WeekendRatio > 0.08 AND RequestsPerNight > 0.90 AND RequestsPerNight > 1.42
+3,2,C2,8024,99.55,2298,21.66,99.74,107.1,99.0,215.63,36.55,WeekendRatio <= 0.08 AND RequestsPerNight <= 0.23 AND TotalNights <= 4.50

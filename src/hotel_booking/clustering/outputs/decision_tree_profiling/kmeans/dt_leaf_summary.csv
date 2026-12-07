@@ -1,0 +1,9 @@
+leaf_id,predicted_cluster,predicted_label,train_n,train_purity_pct,val_n,val_share_pct,val_purity_pct,ADR_mean_posthoc,ADR_median_posthoc,EstRevenue_mean_posthoc,CancelRate_pct_posthoc,rule
+4,0,C0,5736,95.19,1645,15.5,95.08,108.2,100.0,244.08,45.71,HasWeekend == 0 AND HasSpecialReq == 0 AND LeadTime > 8.50
+10,1,C1,1831,82.25,523,4.93,81.26,103.0,95.0,317.13,19.12,HasWeekend == 1 AND HasSpecialReq == 0 AND LeadTime <= 10.50
+13,1,C1,1234,78.04,366,3.45,75.41,112.35,107.75,349.28,7.92,HasWeekend == 1 AND HasSpecialReq == 1 AND LeadTime <= 7.50
+11,2,C2,8351,94.56,2407,22.69,95.18,108.21,99.0,437.91,46.16,HasWeekend == 1 AND HasSpecialReq == 0 AND LeadTime > 10.50
+14,3,C3,9557,94.85,2721,25.65,94.16,117.17,112.65,467.68,24.0,HasWeekend == 1 AND HasSpecialReq == 1 AND LeadTime > 7.50
+3,4,C4,2415,96.11,682,6.43,94.43,104.11,95.0,158.84,14.37,HasWeekend == 0 AND HasSpecialReq == 0 AND LeadTime <= 8.50
+6,4,C4,1331,92.94,415,3.91,93.01,106.56,106.0,176.43,7.23,HasWeekend == 0 AND HasSpecialReq == 1 AND LeadTime <= 4.50
+7,5,C5,6680,95.57,1851,17.45,94.92,116.52,112.2,274.87,23.23,HasWeekend == 0 AND HasSpecialReq == 1 AND LeadTime > 4.50

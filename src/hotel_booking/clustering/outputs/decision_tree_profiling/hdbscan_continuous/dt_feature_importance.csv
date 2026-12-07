@@ -1,0 +1,27 @@
+feature,gini_importance,val_perm_importance_acc,val_perm_std_acc,val_perm_importance_macro_f1
+WeekendRatio,0.58905,0.39028,0.00871,0.42059
+RequestsPerNight,0.39823,0.22688,0.00546,0.32811
+TotalNights,0.00586,0.03568,0.00149,0.04103
+CustomerType=Transient-Party,0.00424,0.0,0.0,0.0
+MarketSegment=Groups,0.00263,0.0,0.0,0.0
+LeadTime,0.0,0.0,0.0,0.0
+MarketSegment=Aviation,0.0,0.0,0.0,0.0
+MarketSegment=Complementary,0.0,0.0,0.0,0.0
+MarketSegment=Corporate,0.0,0.0,0.0,0.0
+MarketSegment=Direct,0.0,0.0,0.0,0.0
+MarketSegment=Offline TA/TO,0.0,0.0,0.0,0.0
+MarketSegment=Online TA,0.0,0.0,0.0,0.0
+Meal=BB,0.0,0.0,0.0,0.0
+Meal=FB,0.0,0.0,0.0,0.0
+Meal=HB,0.0,0.0,0.0,0.0
+Meal=SC,0.0,0.0,0.0,0.0
+ReservedRoomType=A,0.0,0.0,0.0,0.0
+ReservedRoomType=B,0.0,0.0,0.0,0.0
+ReservedRoomType=C,0.0,0.0,0.0,0.0
+ReservedRoomType=D,0.0,0.0,0.0,0.0
+ReservedRoomType=E,0.0,0.0,0.0,0.0
+ReservedRoomType=F,0.0,0.0,0.0,0.0
+ReservedRoomType=G,0.0,0.0,0.0,0.0
+CustomerType=Contract,0.0,0.0,0.0,0.0
+CustomerType=Group,0.0,0.0,0.0,0.0
+CustomerType=Transient,0.0,0.0,0.0,0.0

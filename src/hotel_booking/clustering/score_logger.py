@@ -22,7 +22,7 @@ if not __package__:
 
 from hotel_booking.clustering.config import ROOT
 
-RAGHADS_CSV_PATH = ROOT / "logs" / "samy.csv"
+RAGHADS_CSV_PATH = ROOT / "logs" / "raghads.csv"
 CLUSTERING_OUTPUTS_DIR = Path(__file__).resolve().parent / "outputs"
 
 LOG_COLUMNS = [

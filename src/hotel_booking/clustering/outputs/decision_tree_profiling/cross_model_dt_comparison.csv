@@ -1,0 +1,7 @@
+model,display_name,feature_space,feature_mode,n_raw_features,n_encoded_features,n_clusters,n_train,n_val,report_depth,actual_depth,n_leaves,depth3_val_accuracy,depth4_val_accuracy,train_accuracy,val_accuracy,fidelity_gap,val_macro_f1,val_balanced_accuracy,val_ari,val_ami,val_leaf_purity_pct,top_feature_1,top_feature_2
+hdbscan_continuous,HDBSCAN (Continuous FAMD),Continuous_FAMD,model,8,26,3,37135,10610,3,3,8,0.9651,0.9696,0.9651,0.9651,-0.0001,0.9603,0.9511,0.9001,0.8443,96.51,WeekendRatio,RequestsPerNight
+gmm,GMM (Optuna 4D),4D_Trial_A,model,4,4,8,37135,10610,3,3,8,0.955,0.9582,0.9587,0.955,0.0036,0.9371,0.9317,0.92,0.9111,95.5,HasSpecialReq,HasWeekend
+hdbscan_trial_a,HDBSCAN (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9337,0.9645,0.9399,0.9337,0.0061,0.9138,0.9172,0.8909,0.8855,93.37,HasSpecialReq,HasWeekend
+kmeans,K-Means (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9336,0.9491,0.938,0.9336,0.0045,0.9142,0.9097,0.8752,0.8589,93.36,HasWeekend,HasSpecialReq
+agglomerative,Agglomerative (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9221,0.961,0.9277,0.9221,0.0057,0.8996,0.8969,0.8567,0.8497,92.21,HasWeekend,HasSpecialReq
+emeans,E-Means (Optuna 4D),4D_Trial_A,model,4,4,7,37135,10610,3,3,8,0.914,0.955,0.9179,0.914,0.0038,0.86,0.8589,0.8682,0.8528,91.4,HasWeekend,HasSpecialReq

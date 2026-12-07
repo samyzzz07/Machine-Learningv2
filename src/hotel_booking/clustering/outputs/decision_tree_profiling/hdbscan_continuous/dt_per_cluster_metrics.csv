@@ -1,0 +1,4 @@
+cluster,label,val_support,val_share_pct,precision,recall,f1,top_predicted_as
+0,C0,5730,54.01,0.9544,0.9967,0.9751,C0
+1,C1,2380,22.43,0.9609,0.9399,0.9503,C1
+2,C2,2500,23.56,0.9974,0.9168,0.9554,C2

@@ -1,0 +1,22 @@
+|--- WeekendRatio <= 0.08
+|   |--- RequestsPerNight <= 0.23
+|   |   |--- TotalNights <= 4.50
+|   |   |   |--- class: 2
+|   |   |--- TotalNights >  4.50
+|   |   |   |--- class: 0
+|   |--- RequestsPerNight >  0.23
+|   |   |--- CustomerType=Transient-Party <= 0.50
+|   |   |   |--- class: 1
+|   |   |--- CustomerType=Transient-Party >  0.50
+|   |   |   |--- class: 1
+|--- WeekendRatio >  0.08
+|   |--- RequestsPerNight <= 0.90
+|   |   |--- MarketSegment=Groups <= 0.50
+|   |   |   |--- class: 0
+|   |   |--- MarketSegment=Groups >  0.50
+|   |   |   |--- class: 0
+|   |--- RequestsPerNight >  0.90
+|   |   |--- RequestsPerNight <= 1.42
+|   |   |   |--- class: 0
+|   |   |--- RequestsPerNight >  1.42
+|   |   |   |--- class: 1
