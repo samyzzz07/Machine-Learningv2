@@ -1,0 +1,5 @@
+column,lower fence,upper fence,n outliers,% outliers,max
+HasWeekend,-4.16,3.9,0,0.0,0.8778438538193231
+HasSpecialReq,-4.01,3.99,0,0.0,0.987449160778852
+LeadTime,-2.61,2.81,0,0.0,1.4704772571073588
+TotalNights,-2.33,2.48,825,1.56,2.5354475225595032

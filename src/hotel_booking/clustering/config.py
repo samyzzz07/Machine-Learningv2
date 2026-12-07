@@ -17,6 +17,7 @@ FIGURE_DIR = OUTPUT_DIR / "figures"
 # Phase 1 inputs and K-means experiment settings
 ROOT = Path(__file__).resolve().parents[3]
 DATA_PATH = ROOT / "data" / "processed" / "H2_cleaned.csv"
+PREPROCESSED_PATH = ROOT / "data" / "processed" / "H2_preprocessed.csv"
 OUTPUT_PATH = ROOT / "data" / "processed" / "H2_clustered.csv"
 PREDICTION_PATH = ROOT / "data" / "processed" / "H2_prediction_10pct.csv"
 MODEL_PATH = ROOT / "kmeans_model.pkl"
