@@ -1,0 +1,7 @@
+Cluster,Persona,train_share_pct,val_share_pct,share_diff_pct,train_LeadTime,val_LeadTime,train_ADR_posthoc,val_ADR_posthoc,train_CancelPct_posthoc,val_CancelPct_posthoc
+0,High-Risk Advance Weekday,14.96,15.1,0.14,102.29,102.05,107.16,108.14,45.79,45.76
+1,Last-Minute Weekend Getaways,9.2,9.2,0.0,8.51,8.22,107.38,108.24,14.88,16.39
+2,High-Risk Advance Long Weekend,22.14,22.52,0.38,100.34,97.62,108.59,108.29,45.26,46.21
+3,Engaged Advance Long Weekend,25.14,25.0,-0.15,97.18,94.67,116.58,116.86,25.78,23.72
+4,Last-Minute Short Weekday,11.12,11.36,0.24,2.98,3.06,100.2,104.7,11.26,12.86
+5,Engaged Advance Weekday,17.44,16.83,-0.61,85.0,84.76,119.56,117.3,23.73,23.63

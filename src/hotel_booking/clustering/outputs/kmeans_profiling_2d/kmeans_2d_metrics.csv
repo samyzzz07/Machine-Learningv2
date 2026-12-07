@@ -1,0 +1,2 @@
+space,n_clusters,init,n_init,pc1_var_pct,pc2_var_pct,pca_total_var_pct,val_silhouette,val_davies_bouldin,val_calinski_harabasz,val_inertia_per_sample,val_silhouette_in_4d_ref,tv_drift,fit_time_sec
+2D_PCA,5,k-means++,30,42.62,24.95,67.57,0.5457,0.5775,15643.27,0.3903,0.3349,0.0057,0.3294
