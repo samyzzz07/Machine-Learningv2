@@ -1,0 +1,4 @@
+Cluster,n_bookings,share_pct,LeadTime_mean,TotalNights_mean,HasWeekend_pct,HasSpecialReq_pct,TotalGuests_mean,SpecialRequests_mean,ADR_mean_posthoc,CancelRate_pct_posthoc
+0,5730,54.01,85.31,4.01,99.32,50.42,2.08,0.69,112.0,32.29
+1,2380,22.43,62.32,2.08,9.24,100.0,2.07,1.44,116.51,20.59
+2,2500,23.56,69.48,2.09,4.24,3.36,1.85,0.03,105.65,34.52
