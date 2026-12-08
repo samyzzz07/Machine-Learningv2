@@ -22,13 +22,13 @@ HGB_BASELINE_PARAMS = {
 # ==================== FINAL TUNED PARAMETERS ====================
 
 HGB_TUNED_PARAMS = {
-    "learning_rate": 0.03293254149385389,
-    "max_iter": 400,
-    "max_leaf_nodes": 111,
-    "max_depth": 12,
-    "min_samples_leaf": 10,
+    "learning_rate": 0.040560508044367595,
+    "max_iter": 350,
+    "max_leaf_nodes": 15,
+    "max_depth": None,
+    "min_samples_leaf": 80,
     "l2_regularization": 1.0,
-    "max_bins": 255
+    "max_bins": 128
 }
 
 # ==================== OPTUNA SEARCH SPACE ====================

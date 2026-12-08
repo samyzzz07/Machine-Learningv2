@@ -23,14 +23,14 @@ RF_BASELINE_PARAMS = {
 # ==================== FINAL TUNED PARAMETERS ====================
 
 RF_TUNED_PARAMS = {
-    "n_estimators": 500,
-    "max_depth": 30,
-    "min_samples_split": 14,
-    "min_samples_leaf": 1,
+    "n_estimators": 400,
+    "max_depth": 12,
+    "min_samples_split": 38,
+    "min_samples_leaf": 12,
     "max_features": 0.25,
-    "criterion": "entropy",
+    "criterion": "gini",
     "bootstrap": True,
-    "max_samples": 0.85
+    "max_samples": 0.6
 }
 
 # ==================== OPTUNA SEARCH SPACE ====================
