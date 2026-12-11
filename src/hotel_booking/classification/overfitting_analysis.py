@@ -27,7 +27,24 @@ from .models import (
     build_hgb,
     build_rf,
     HGB_FEATURES,
-    RF_FEATURES
+    RF_FEATURES,
+    LR_FEATURES
+)
+
+from .models import (
+    SVM_FEATURES,
+    build_svm
+)
+
+from .svm_tuned import build_final_svm
+
+from .hgb_tuned import build_final_hgb
+from .rf_tuned import build_final_rf
+
+from .lr_tuned import (
+    LR_BASELINE_PARAMS,
+    build_tuned_lr,
+    build_final_lr
 )
 
 from .hgb_tuned import build_final_hgb
@@ -373,9 +390,9 @@ def plot_generalization_gap(df):
     )
 
     ax.axhline(
-        2,
+        1.5,
         linestyle="--",
-        label="Maximum desired gap: 2 pp"
+        label="Maximum desired gap: 1.5 pp"
     )
 
     ax.set_ylabel(
@@ -421,7 +438,7 @@ def main():
     print("=" * 80)
 
     print(
-        "HGB AND RANDOM FOREST - OVERFITTING ANALYSIS"
+        "HGB, RF, LR and SVM - OVERFITTING ANALYSIS"
     )
 
     print("=" * 80)
@@ -434,6 +451,8 @@ def main():
         splits
 
     ) = prepare_data()
+
+    # ==================== MODEL CONFIGURATIONS ====================
 
     # ==================== MODEL CONFIGURATIONS ====================
 
@@ -475,6 +494,46 @@ def main():
             build_final_rf(),
 
             RF_FEATURES
+        ),
+
+        (
+            "LR Baseline",
+
+            build_tuned_lr(
+                selected_features=LR_FEATURES,
+                params=LR_BASELINE_PARAMS.copy()
+            ),
+
+            LR_FEATURES
+        ),
+
+        (
+            "LR Tuned",
+
+            build_final_lr(),
+
+            LR_FEATURES
+        ),
+
+        (
+            "SVM Baseline",
+
+            build_svm(
+                selected_features=SVM_FEATURES,
+                C=1.0,
+                gamma="scale",
+                class_weight="balanced"
+            ),
+
+            SVM_FEATURES
+        ),
+
+        (
+            "SVM Tuned",
+
+            build_final_svm(),
+
+            SVM_FEATURES
         )
     ]
 

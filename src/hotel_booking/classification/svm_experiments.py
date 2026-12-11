@@ -13,7 +13,7 @@ from .feature_importance import evaluate_feature_importance
 
 # ==================== CONFIGURATION ====================
 
-RUN_FEATURE_IMPORTANCE = False
+RUN_FEATURE_IMPORTANCE = True  
 
   
 # ==================== SVM EXPERIMENTS ====================

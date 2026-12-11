@@ -16,6 +16,15 @@ LR_BASELINE_PARAMS = {
     "l1_ratio": None
 }
 
+# ==================== FINAL TUNED PARAMETERS ====================
+
+LR_TUNED_PARAMS = {
+    "C": 0.4011159336239931,
+    "solver": "liblinear",
+    "penalty": "l2",
+    "l1_ratio": None
+}
+
 
 # ==================== OPTUNA SEARCH SPACE ====================
 
@@ -109,3 +118,12 @@ def build_tuned_lr(
     ])
 
     return pipeline
+
+# ==================== FINAL LR MODEL ====================
+
+def build_final_lr():
+
+    return build_tuned_lr(
+        selected_features=LR_FEATURES,
+        params=LR_TUNED_PARAMS.copy()
+    )

@@ -2,7 +2,21 @@ import argparse
 import hashlib
 import inspect
 import json
+import warnings
+import time
 
+from sklearn.exceptions import ConvergenceWarning
+
+from .models import SVM_FEATURES
+
+from .svm_tuned import (
+    SVM_BASELINE_PARAMS,
+    SVM_TUNED_PARAMS,
+    SVM_FIXED_PARAMS,
+    build_tuned_svm
+)
+
+from .overfitting_analysis import SCORING
 from pathlib import Path
 
 import matplotlib
@@ -1581,6 +1595,774 @@ def save_results(
 
     return comparison
 
+# ==================== SVM SEARCH SPACE ====================
+
+def suggest_svm_multiobjective_parameters(trial):
+
+    params = {
+        "kernel": "rbf",
+
+        "C": trial.suggest_float(
+            "C",
+            0.001,
+            10.0,
+            log=True
+        )
+    }
+
+    gamma_mode = trial.suggest_categorical(
+        "gamma_mode",
+        ["scale", "numeric"]
+    )
+
+    if gamma_mode == "scale":
+
+        params["gamma"] = "scale"
+
+    else:
+
+        params["gamma"] = trial.suggest_float(
+            "gamma",
+            0.00001,
+            1.0,
+            log=True
+        )
+
+    return params
+
+
+# ==================== SVM MODEL CONFIGURATION ====================
+
+SVM_CONFIG = {
+    "name": "Support Vector Machine",
+
+    "features": SVM_FEATURES,
+
+    "baseline": SVM_BASELINE_PARAMS.copy(),
+
+    "reference": SVM_TUNED_PARAMS.copy(),
+
+    "builder": build_tuned_svm,
+
+    "suggest": suggest_svm_multiobjective_parameters
+}
+
+
+# ==================== SVM EVALUATION ====================
+
+def evaluate_svm_multiobjective(
+    model,
+    X_train,
+    y_train,
+    splits
+):
+
+    fold_metrics = []
+
+    for fold, split in enumerate(
+        splits,
+        start=1
+    ):
+
+        print(
+            f"\nFold {fold}/{len(splits)} - "
+            "Training and evaluating SVM...",
+            flush=True
+        )
+
+        fold_start = time.perf_counter()
+
+        # Reuse our original overfitting evaluator,
+        # but evaluate one fold at a time for live progress.
+
+        with warnings.catch_warnings():
+
+            warnings.simplefilter(
+                "error",
+                ConvergenceWarning
+            )
+
+            metrics, _ = evaluate_model(
+                model,
+                X_train,
+                y_train,
+                [split]
+            )
+
+        fold_metrics.append(metrics)
+
+        fold_duration = (
+            time.perf_counter() - fold_start
+        )
+
+        print(
+            f"Training ROC-AUC: "
+            f"{metrics['train_roc_auc']:.4%}"
+        )
+
+        print(
+            f"Validation ROC-AUC: "
+            f"{metrics['val_roc_auc']:.4%}"
+        )
+
+        print(
+            f"ROC-AUC gap: "
+            f"{abs(metrics['gap_roc_auc']) * 100:.4f} pp"
+        )
+
+        print(
+            f"Training time: "
+            f"{metrics['training_time']:.2f} seconds"
+        )
+
+        print(
+            f"Total fold duration: "
+            f"{fold_duration:.2f} seconds",
+            flush=True
+        )
+
+    # ==================== AGGREGATE ALL FOLDS ====================
+
+    results = {}
+
+    for metric in SCORING:
+
+        train_scores = np.asarray([
+            fold[f"train_{metric}"]
+            for fold in fold_metrics
+        ])
+
+        val_scores = np.asarray([
+            fold[f"val_{metric}"]
+            for fold in fold_metrics
+        ])
+
+        results[f"train_{metric}"] = float(
+            train_scores.mean()
+        )
+
+        results[f"val_{metric}"] = float(
+            val_scores.mean()
+        )
+
+        results[f"gap_{metric}"] = float(
+            (train_scores - val_scores).mean()
+        )
+
+        results[f"train_{metric}_std"] = float(
+            train_scores.std()
+        )
+
+        results[f"val_{metric}_std"] = float(
+            val_scores.std()
+        )
+
+    results["training_time"] = float(
+        np.mean([
+            fold["training_time"]
+            for fold in fold_metrics
+        ])
+    )
+
+    # Absolute difference between mean training
+    # and mean validation ROC-AUC.
+
+    results["overfitting_gap"] = float(
+        abs(
+            results["train_roc_auc"]
+            - results["val_roc_auc"]
+        )
+    )
+
+    if not all(
+        np.isfinite(value)
+        for value in results.values()
+    ):
+
+        raise ValueError(
+            "Non-finite evaluation metrics detected."
+        )
+
+    return results
+
+
+# ==================== SVM OBJECTIVE ====================
+
+def create_svm_multiobjective_objective(
+    config,
+    X_train,
+    y_train,
+    splits
+):
+
+    def objective(trial):
+
+        params = config["suggest"](trial)
+
+        trial.set_user_attr(
+            "model_params",
+            params
+        )
+
+        print("\n" + "=" * 80)
+
+        print(
+            f"SVM MULTI-OBJECTIVE TRIAL {trial.number}"
+        )
+
+        print("=" * 80)
+
+        for name, value in params.items():
+
+            print(f"{name}: {value}")
+
+        # ==================== DUPLICATE DETECTION ====================
+
+        previous_trial = next(
+
+            (
+                old_trial
+
+                for old_trial in get_completed_trials(
+                    trial.study
+                )
+
+                if old_trial.user_attrs.get(
+                    "model_params"
+                ) == params
+            ),
+
+            None
+        )
+
+        if previous_trial is not None:
+
+            metrics = previous_trial.user_attrs[
+                "metrics"
+            ].copy()
+
+            trial.set_user_attr(
+                "reused_from",
+                previous_trial.number
+            )
+
+            print(
+                f"Reusing trial {previous_trial.number}",
+                flush=True
+            )
+
+        else:
+
+            model = build_checked_model(
+                config,
+                params
+            )
+
+            try:
+
+                metrics = evaluate_svm_multiobjective(
+                    model,
+                    X_train,
+                    y_train,
+                    splits
+                )
+
+            except ConvergenceWarning:
+
+                trial.set_user_attr(
+                    "converged",
+                    False
+                )
+
+                print(
+                    "\nSVM did not converge within "
+                    "the iteration limit.",
+                    flush=True
+                )
+
+                raise optuna.TrialPruned(
+                    "SVM convergence limit reached."
+                )
+
+            trial.set_user_attr(
+                "reused_from",
+                None
+            )
+
+        trial.set_user_attr(
+            "converged",
+            True
+        )
+
+        trial.set_user_attr(
+            "metrics",
+            metrics
+        )
+
+        validation_auc = metrics["val_roc_auc"]
+
+        gap = metrics["overfitting_gap"]
+
+        # Objective 1: maximize validation ROC-AUC
+        # Objective 2: minimize absolute ROC-AUC gap
+
+        return validation_auc, gap
+
+    return objective
+
+
+# ==================== SVM CONSTRAINT ====================
+
+def svm_gap_constraint(trial):
+
+    metrics = trial.user_attrs.get("metrics")
+
+    if metrics is None:
+
+        return (1.0,)
+
+    return gap_constraint(trial)
+
+
+# ==================== SVM INITIAL TRIALS ====================
+
+def encode_svm_trial(params):
+
+    if params["kernel"] != "rbf":
+
+        return None
+
+    C = float(params["C"])
+
+    if not 0.001 <= C <= 10.0:
+
+        return None
+
+    gamma = params.get("gamma", "scale")
+
+    encoded = {
+        "C": C
+    }
+
+    if gamma == "scale":
+
+        encoded["gamma_mode"] = "scale"
+
+    else:
+
+        gamma = float(gamma)
+
+        if not 0.00001 <= gamma <= 1.0:
+
+            return None
+
+        encoded["gamma_mode"] = "numeric"
+
+        encoded["gamma"] = gamma
+
+    return encoded
+
+
+def enqueue_svm_initial_trials(study):
+
+    configurations = [
+
+        # Original selected-feature baseline
+        SVM_CONFIG["baseline"],
+
+        # Previous single-objective tuned SVM
+        SVM_CONFIG["reference"],
+
+        # More strongly regularized configurations
+        {
+            "kernel": "rbf",
+            "C": 0.1,
+            "gamma": "scale"
+        },
+
+        {
+            "kernel": "rbf",
+            "C": 0.5,
+            "gamma": "scale"
+        },
+
+        {
+            "kernel": "rbf",
+            "C": 1.0,
+            "gamma": 0.001
+        },
+
+        {
+            "kernel": "rbf",
+            "C": 0.5,
+            "gamma": 0.01
+        },
+
+        {
+            "kernel": "rbf",
+            "C": 0.1,
+            "gamma": 0.01
+        },
+
+        {
+            "kernel": "rbf",
+            "C": 0.01,
+            "gamma": "scale"
+        }
+    ]
+
+    for params in configurations:
+
+        encoded = encode_svm_trial(params)
+
+        if encoded is None:
+
+            print(
+                "Skipping reference outside search space:",
+                params
+            )
+
+            continue
+
+        study.enqueue_trial(
+            encoded,
+            skip_if_exists=True
+        )
+
+
+# ==================== SVM MULTI-OBJECTIVE MAIN ====================
+
+def run_svm_multiobjective(total_trials=100):
+
+    execution_start = time.perf_counter()
+
+    config = SVM_CONFIG
+
+    output_dir = ROOT / (
+        "outputs/results/"
+        "svm_max_gap_0p015_13_features_v1"
+    )
+
+    output_dir.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    print("=" * 90)
+
+    print(
+        "SVM - MULTI-OBJECTIVE OPTUNA TUNING"
+    )
+
+    print("=" * 90)
+
+    # ==================== DATA PREPARATION ====================
+
+    (
+        df,
+        group_features,
+        X_train,
+        y_train,
+        splits
+
+    ) = prepare_data()
+
+    if len(config["features"]) != 13:
+
+        raise ValueError(
+            "Expected exactly 13 SVM features."
+        )
+
+    if not set(
+        config["features"]
+    ).issubset(X_train.columns):
+
+        raise ValueError(
+            "Selected SVM features missing from dataset."
+        )
+
+    build_checked_model(
+        config,
+        config["baseline"]
+    )
+
+    build_checked_model(
+        config,
+        config["reference"]
+    )
+
+    # ==================== CREATE STUDY ====================
+
+    sampler = NSGAIISampler(
+        seed=RANDOM_STATE,
+        population_size=POPULATION_SIZE,
+        constraints_func=svm_gap_constraint
+    )
+
+    database_path = output_dir / "study.db"
+
+    study = optuna.create_study(
+
+        study_name="balanced_svm_max_gap_0p015_v1",
+
+        storage=(
+            f"sqlite:///{database_path.as_posix()}"
+        ),
+
+        directions=[
+            "maximize",
+            "minimize"
+        ],
+
+        sampler=sampler,
+
+        load_if_exists=True
+    )
+
+    # ==================== STUDY FINGERPRINT ====================
+
+    configuration = get_study_configuration(
+        df,
+        group_features,
+        splits,
+        config
+    )
+
+    configuration["svm_fixed_parameters"] = (
+        SVM_FIXED_PARAMS.copy()
+    )
+
+    svm_source = "\n".join([
+
+        inspect.getsource(
+            evaluate_svm_multiobjective
+        ),
+
+        inspect.getsource(
+            create_svm_multiobjective_objective
+        ),
+
+        inspect.getsource(
+            svm_gap_constraint
+        )
+    ])
+
+    configuration["svm_source_hash"] = (
+        hashlib.sha256(
+            svm_source.encode("utf-8")
+        ).hexdigest()
+    )
+
+    saved_configuration = study.user_attrs.get(
+        "configuration"
+    )
+
+    if saved_configuration is None:
+
+        if study.trials:
+
+            raise ValueError(
+                "Existing study has no configuration fingerprint."
+            )
+
+        study.set_user_attr(
+            "configuration",
+            configuration
+        )
+
+    elif saved_configuration != configuration:
+
+        raise ValueError(
+            "SVM study configuration has changed. "
+            "Use a new study version or output directory."
+        )
+
+    # ==================== INITIAL TRIALS ====================
+
+    if len(study.trials) == 0:
+
+        enqueue_svm_initial_trials(study)
+
+    # ==================== RESUME STUDY ====================
+
+    completed_trials = len(
+        get_completed_trials(study)
+    )
+
+    remaining_trials = max(
+        total_trials - completed_trials,
+        0
+    )
+
+    print("\n" + "=" * 90)
+
+    print("OPTIMIZATION CONFIGURATION")
+
+    print("=" * 90)
+
+    settings = {
+
+        "Model": "Balanced SVM",
+
+        "Kernel": "RBF",
+
+        "Selected features": len(SVM_FEATURES),
+
+        "Algorithm": "NSGA-II",
+
+        "Population size": POPULATION_SIZE,
+
+        "Target completed trials": total_trials,
+
+        "Completed trials": completed_trials,
+
+        "Remaining trial attempts this run": remaining_trials,
+
+        "Cross-validation folds": len(splits),
+
+        "Objective 1": "Maximize validation ROC-AUC",
+
+        "Objective 2": "Minimize absolute ROC-AUC gap",
+
+        "Maximum accepted gap": "1.5 pp"
+    }
+
+    for name, value in settings.items():
+
+        print(f"{name:<38}: {value}")
+
+    objective = create_svm_multiobjective_objective(
+        config,
+        X_train,
+        y_train,
+        splits
+    )
+
+    # ==================== LIVE CALLBACK ====================
+
+    original_callback = create_callback(
+        total_trials
+    )
+
+    def svm_callback(study, trial):
+
+        if trial.state == TrialState.COMPLETE:
+
+            original_callback(study, trial)
+
+        else:
+
+            print(
+                f"Trial {trial.number}: "
+                f"{trial.state.name}",
+                flush=True
+            )
+
+        completed = len(
+            get_completed_trials(study)
+        )
+
+        pruned = len(
+            study.get_trials(
+                states=(TrialState.PRUNED,)
+            )
+        )
+
+        print(
+            f"Completed: {completed}/{total_trials} | "
+            f"Pruned: {pruned}",
+            flush=True
+        )
+
+        # Save progress after every trial.
+
+        study.trials_dataframe().to_csv(
+            output_dir / "all_trials.csv",
+            index=False
+        )
+
+    # ==================== START OPTIMIZATION ====================
+
+    try:
+
+        if remaining_trials > 0:
+
+            study.optimize(
+
+                objective,
+
+                n_trials=remaining_trials,
+
+                n_jobs=1,
+
+                callbacks=[svm_callback],
+
+                gc_after_trial=True
+            )
+
+        else:
+
+            print(
+                "\nRequested trials already completed."
+            )
+
+    except KeyboardInterrupt:
+
+        print(
+            "\nTuning interrupted. "
+            "Completed trials are saved."
+        )
+
+    finally:
+
+        save_results(
+            study,
+            config,
+            output_dir,
+            total_trials
+        )
+
+    # ==================== EXECUTION SUMMARY ====================
+
+    execution_time = (
+        time.perf_counter() - execution_start
+    )
+
+    print("\n" + "=" * 90)
+
+    print("SVM EXECUTION SUMMARY")
+
+    print("=" * 90)
+
+    for state in [
+        TrialState.COMPLETE,
+        TrialState.PRUNED,
+        TrialState.FAIL
+    ]:
+
+        count = len(
+            study.get_trials(
+                states=(state,)
+            )
+        )
+
+        print(f"{state.name:<25}: {count}")
+
+    print(
+        f"Current session duration: "
+        f"{execution_time / 60:.2f} minutes"
+    )
+
+    print(
+        f"Current session duration: "
+        f"{execution_time / 3600:.2f} hours"
+    )
+
+    print("\nResults saved to:")
+
+    print(output_dir)
+
+    return study
 
 # ==================== MAIN PIPELINE ====================
 
@@ -1588,6 +2370,12 @@ def main(
     model_name,
     total_trials=TOTAL_TRIALS
 ):
+
+    if model_name == "svm":
+
+        return run_svm_multiobjective(
+            total_trials=total_trials
+        )
 
     config = CONFIGS[model_name]
 
@@ -1889,10 +2677,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
-
-        "model",
-
-        choices=["hgb", "rf"]
+    "model",
+    choices=["hgb", "rf", "svm"]
     )
 
     parser.add_argument(

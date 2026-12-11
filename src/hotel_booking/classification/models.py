@@ -71,6 +71,23 @@ LR_FEATURES = [
     "total_nights"
 ]   
 
+# ==================== SVM FEATURES ====================
+
+SVM_FEATURES = [
+    "Agent",
+    "Country",
+    "TotalOfSpecialRequests",
+    "CustomerType",
+    "LeadTime",
+    "arrival_days",
+    "PreviousCancellations",
+    "total_nights",
+    "StaysInWeekNights",
+    "MarketSegment",
+    "ADR",
+    "DepositType",
+    "PreviousBookingsNotCanceled"
+]
 
 # ==================== PREPROCESSOR ====================
 
@@ -182,7 +199,6 @@ def build_svm(
         C=C,
         gamma=gamma,
         class_weight=class_weight,
-        probability=False,
         cache_size=1024,
         shrinking=True,
         tol=0.001,
