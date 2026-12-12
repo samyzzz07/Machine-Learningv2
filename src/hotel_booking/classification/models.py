@@ -89,6 +89,21 @@ SVM_FEATURES = [
     "PreviousBookingsNotCanceled"
 ]
 
+NN_FEATURES = [
+    "Agent",
+    "Country",
+    "TotalOfSpecialRequests",
+    "CustomerType",
+    "LeadTime",
+    "arrival_days",
+    "is_prev_canceller",
+    "MarketSegment",
+    "DepositType",
+    "PreviousBookingsNotCanceled",
+    "total_nights",
+    "ADR"
+]
+
 # ==================== PREPROCESSOR ====================
 
 def build_selected_preprocessor(selected_features=None):
