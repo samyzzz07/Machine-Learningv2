@@ -1,0 +1,467 @@
+{
+  "experiment_id": "EXP-0012",
+  "timestamp": "2026-12-04T03:29:32",
+  "recorded_at": "2026-12-04T03:29:32",
+  "provenance": "recorded_automatically",
+  "stage": "model_comparison",
+  "status": "completed",
+  "hypothesis": "ExtraTreesRegressor with randomized split thresholds may train faster than RandomForestRegressor on the 24-feature sparse OHE representation while reducing variance or matching RF's strong MAE/RMSE trade-off under 5-fold GroupKFold CV.",
+  "changes": [
+    "Benchmarked untuned sklearn.ensemble.ExtraTreesRegressor(random_state=42, n_jobs=-1) using EXP-0009's exact sparse OHE preprocessing pipeline (24 logical features).",
+    "Compared results against historical EXP-0010 baselines (RandomForestRegressor, CatBoostRegressor, XGBRegressor) without re-fitting those models."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units; MSE in ADR\u00b2; ADR == 0 rows retained; no target log transform).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 rows; unmodified).",
+    "Split: Locked 80/20 split (train=42440, test=10610 untouched, seed=42).",
+    "Validation: Exact EXP-0006 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) grouped strictly by the 19 V1 features (digest=939b68677866cd41; groups not redefined).",
+    "Shared models/shared/preprocessing/regression.py unmodified; no hyperparameter tuning, no pipeline integration, no ensembling."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_plus_derived_totals_plus_calendar",
+    "logical_feature_count": 24,
+    "numeric_features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateWeekNumber",
+      "ArrivalDateDayOfMonth",
+      "TotalNights",
+      "TotalGuests"
+    ],
+    "categorical_features": [
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType",
+      "ArrivalDayOfWeek"
+    ],
+    "v1_module": "models/shared/preprocessing/regression.py",
+    "derived_module": "src/hotel_booking/regression/experiments/exp_0005_derived_features.py",
+    "calendar_module": "src/hotel_booking/regression/experiments/exp_0009_calendar_features.py",
+    "benchmark_module": "src/hotel_booking/regression/experiments/exp_0012_extra_trees_benchmark.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "GroupKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false,
+    "fold_verification": {
+      "splitter": "GroupKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 42,
+      "group_key": "exact_19_approved_v1_features_canonical_tuple",
+      "target_excluded_from_group_key": true,
+      "derived_features_excluded_from_group_key": true,
+      "n_train_rows": 42440,
+      "n_unique_groups": 40011,
+      "n_duplicate_feature_groups": 1897,
+      "n_rows_in_duplicate_groups": 4326,
+      "zero_group_overlap_verified": true,
+      "exact_single_validation_coverage_verified": true,
+      "identical_folds_shared_across_all_configs": true,
+      "fold_assignment_digest": "939b68677866cd41",
+      "folds": [
+        {
+          "fold": 1,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32008,
+          "n_val_groups": 8003,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "a3a79ad478b6ef77"
+        },
+        {
+          "fold": 2,
+          "n_train_rows": 33967,
+          "n_val_rows": 8473,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "571db7eca2151d06"
+        },
+        {
+          "fold": 3,
+          "n_train_rows": 33974,
+          "n_val_rows": 8466,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "359e2c4839f6b14d"
+        },
+        {
+          "fold": 4,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "7d265e7e35e7fce8"
+        },
+        {
+          "fold": 5,
+          "n_train_rows": 33931,
+          "n_val_rows": 8509,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "e43fbab6d58f5133"
+        }
+      ]
+    }
+  },
+  "historical_baseline_comparisons": {
+    "source_experiment": "EXP-0010",
+    "source_snapshot": "docs/regression_journal/experiments/EXP-0010.json",
+    "historical_baselines_re_fitted": false,
+    "same_fold_digest_verified": true,
+    "baselines": {
+      "RandomForestRegressor": {
+        "source": "EXP-0010 (historical recorded baseline; not re-fitted in EXP-0012)",
+        "model": "RandomForestRegressor (V1 + Derived + Calendar)",
+        "fold_assignment_digest": "939b68677866cd41",
+        "cv_rmse_mean": 16.932912680187588,
+        "cv_rmse_std": 0.9050086676056166,
+        "cv_mse_mean": 287.542572523299,
+        "cv_mse_std": 30.7880755357217,
+        "cv_mae_mean": 9.192058006119685,
+        "cv_mae_std": 0.1716073168382359,
+        "cv_r2_mean": 0.8375547407063504,
+        "cv_r2_std": 0.015658620761046616,
+        "fit_time_mean_s": 527.8353148599999,
+        "total_cv_time_s": 2646.4143355999986,
+        "fold_rmse": [
+          16.23017864783863,
+          16.876134570364414,
+          15.73951798248817,
+          17.54396830242591,
+          18.274763897820826
+        ],
+        "fold_mae": [
+          9.097952845955115,
+          9.285304434187893,
+          9.045424132218045,
+          9.045218553620323,
+          9.486390064617057
+        ]
+      },
+      "CatBoostRegressor": {
+        "source": "EXP-0010 (historical recorded baseline; not re-fitted in EXP-0012)",
+        "model": "CatBoostRegressor (V1 + Derived + Calendar)",
+        "fold_assignment_digest": "939b68677866cd41",
+        "cv_rmse_mean": 16.534570729641565,
+        "cv_rmse_std": 0.598800744460334,
+        "cv_mse_mean": 273.75059154508597,
+        "cv_mse_std": 19.763480874700804,
+        "cv_mae_mean": 10.214437415019642,
+        "cv_mae_std": 0.2018028039053642,
+        "cv_r2_mean": 0.8452241263634838,
+        "cv_r2_std": 0.010515908976675963,
+        "fit_time_mean_s": 181.9654274200002,
+        "total_cv_time_s": 913.4320102000056,
+        "fold_rmse": [
+          15.95614308372337,
+          16.829620251474193,
+          15.736077028431039,
+          16.803143482264744,
+          17.347869802314495
+        ],
+        "fold_mae": [
+          10.145335976053675,
+          10.423557638544512,
+          10.076086124552932,
+          9.952861350997576,
+          10.474345984949522
+        ]
+      },
+      "XGBRegressor": {
+        "source": "EXP-0010 (historical recorded baseline; not re-fitted in EXP-0012)",
+        "model": "XGBRegressor (V1 + Derived + Calendar)",
+        "fold_assignment_digest": "939b68677866cd41",
+        "cv_rmse_mean": 16.781358865064785,
+        "cv_rmse_std": 0.5827096135873088,
+        "cv_mse_mean": 281.95355585185564,
+        "cv_mse_std": 19.419248920773548,
+        "cv_mae_mean": 10.396234726439339,
+        "cv_mae_std": 0.21869515310737941,
+        "cv_r2_mean": 0.8405936764030448,
+        "cv_r2_std": 0.010172632888291604,
+        "fit_time_mean_s": 4.713488599999982,
+        "total_cv_time_s": 27.630361100003938,
+        "fold_rmse": [
+          16.217143881995373,
+          17.158754800948497,
+          15.948284069163053,
+          17.184345775054556,
+          17.39826579816246
+        ],
+        "fold_mae": [
+          10.314727572798239,
+          10.734606904185158,
+          10.21373001988987,
+          10.156661377472403,
+          10.56144775785102
+        ]
+      }
+    },
+    "deltas_et_minus_baseline": {
+      "RandomForestRegressor": {
+        "delta_rmse": 1.097820392865426,
+        "pct_delta_rmse": 6.483352354081023,
+        "delta_mse": 38.31678364162855,
+        "pct_delta_mse": 13.325603685528625,
+        "delta_mae": 0.3137707789558437,
+        "pct_delta_mae": 3.4134986827427363,
+        "delta_r2": -0.021674915834380415,
+        "same_fold_digest_verified": true,
+        "fold_rmse_deltas": [
+          0.950985779175678,
+          1.6174949287116682,
+          1.098328763786931,
+          1.5536583621795899,
+          0.26863413047325224
+        ],
+        "n_folds_et_better_rmse": 0,
+        "fold_mae_deltas": [
+          0.23343638693319235,
+          0.491272856983505,
+          0.28895207362883113,
+          0.4181628433568356,
+          0.13702973387684736
+        ],
+        "n_folds_et_better_mae": 0,
+        "n_folds_total": 5
+      },
+      "CatBoostRegressor": {
+        "delta_rmse": 1.4961623434114486,
+        "pct_delta_rmse": 9.048691785685579,
+        "delta_mse": 52.108764619841565,
+        "pct_delta_mse": 19.035124025023116,
+        "delta_mae": -0.7086086299441128,
+        "pct_delta_mae": -6.937324114416244,
+        "delta_r2": -0.02934430149151379,
+        "same_fold_digest_verified": true,
+        "fold_rmse_deltas": [
+          1.2250213432909387,
+          1.6640092476018893,
+          1.1017697178440624,
+          2.2944831823407554,
+          1.195528225979583
+        ],
+        "n_folds_et_better_rmse": 0,
+        "fold_mae_deltas": [
+          -0.8139467431653671,
+          -0.6469803473731144,
+          -0.7417099187060554,
+          -0.48947995402041755,
+          -0.8509261864556183
+        ],
+        "n_folds_et_better_mae": 5,
+        "n_folds_total": 5
+      },
+      "XGBRegressor": {
+        "delta_rmse": 1.2493742079882288,
+        "pct_delta_rmse": 7.4450121592307985,
+        "delta_mse": 43.90580031307189,
+        "pct_delta_mse": 15.57199737397209,
+        "delta_mae": -0.8904059413638095,
+        "pct_delta_mae": -8.564696400124175,
+        "delta_r2": -0.02471385153107486,
+        "same_fold_digest_verified": true,
+        "fold_rmse_deltas": [
+          0.9640205450189363,
+          1.3348746981275852,
+          0.889562677112048,
+          1.9132808895509434,
+          1.145132230131619
+        ],
+        "n_folds_et_better_rmse": 0,
+        "fold_mae_deltas": [
+          -0.9833383399099311,
+          -0.9580296130137604,
+          -0.8793538140429931,
+          -0.6932799804952445,
+          -0.9380279593571164
+        ],
+        "n_folds_et_better_mae": 5,
+        "n_folds_total": 5
+      }
+    }
+  },
+  "reproducibility": {
+    "git_commit": "09867d93d7ef548917a12fa9970167a9c26db793",
+    "git_commit_short": "09867d9",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.14.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "models": [
+    {
+      "model": "ExtraTreesRegressor (V1 + Derived + Calendar)",
+      "base_model": "ExtraTreesRegressor",
+      "feature_set": "V1 + Derived + Calendar",
+      "cv_rmse_mean": 18.030733073053014,
+      "cv_rmse_std": 0.8671914513184218,
+      "cv_mse_mean": 325.85935616492753,
+      "cv_mse_std": 31.076317164403456,
+      "cv_mae_mean": 9.50582878507553,
+      "cv_mae_std": 0.1724872894086487,
+      "cv_r2_mean": 0.81587982487197,
+      "cv_r2_std": 0.015611467771461785,
+      "fit_time_mean_s": 183.67702830000198,
+      "predict_time_mean_s": 0.35664770000148566,
+      "eval_time_mean_s": 184.03367600000348,
+      "total_cv_time_s": 920.3690610000049,
+      "estimator_class": "ExtraTreesRegressor",
+      "estimator_params": {
+        "bootstrap": false,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "explicit_params": {
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "categorical_handling": "EXP-0009 sparse OneHotEncoder (min_frequency=10 on Country/Agent; handle_unknown='ignore' on other 9 categoricals) matching RandomForestRegressor",
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "predict_time_definition": "per-fold Pipeline.predict wall-clock seconds including validation transform",
+      "fold_rmse": [
+        17.18116442701431,
+        18.493629499076082,
+        16.8378467462751,
+        19.0976266646055,
+        18.543398028294078
+      ],
+      "fold_mse": [
+        295.19241106810193,
+        342.0143320490971,
+        283.51308305104703,
+        364.71934422065095,
+        343.85761043574064
+      ],
+      "fold_mae": [
+        9.331389232888307,
+        9.776577291171398,
+        9.334376205846876,
+        9.463381396977159,
+        9.623419798493904
+      ],
+      "fold_r2": [
+        0.8341831765427695,
+        0.8017560868085767,
+        0.8354856898843681,
+        0.8010860054909831,
+        0.8068881656331529
+      ],
+      "fold_fit_time_s": [
+        189.9363013000111,
+        179.6898777000024,
+        182.3829764999973,
+        183.27715030001127,
+        183.09883569998783
+      ],
+      "fold_predict_time_s": [
+        0.3381359000049997,
+        0.41775269999925513,
+        0.3494907999993302,
+        0.30086149999988265,
+        0.37699760000396054
+      ],
+      "fold_eval_time_s": [
+        190.2744372000161,
+        180.10763040000165,
+        182.73246729999664,
+        183.57801180001115,
+        183.4758332999918
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review before retaining or discarding ExtraTrees",
+  "reasoning": "5-fold GroupKFold ExtraTreesRegressor benchmark completed on V1+Derived+Calendar (fold digest 939b68677866cd41): ExtraTreesRegressor: RMSE=18.0307\u00b10.8672, MSE=325.86, MAE=9.5058, R\u00b2=0.8159, total=920.37s; vs historical EXP-0010 RandomForestRegressor: \u0394RMSE=+1.0978 (+6.48%), \u0394MAE=+0.3138 (+3.41%); vs historical EXP-0010 CatBoostRegressor: \u0394RMSE=+1.4962 (+9.05%), \u0394MAE=-0.7086 (-6.94%); vs historical EXP-0010 XGBRegressor: \u0394RMSE=+1.2494 (+7.45%), \u0394MAE=-0.8904 (-8.56%). Marked 'completed' pending human review; held-out test set untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0012/exp_0012_cv_results.csv",
+    "results_json": "outputs/results/regression/exp_0012/exp_0012_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0012/exp_0012_comparison.md"
+  }
+}

@@ -1,0 +1,684 @@
+{
+  "experiment_id": "EXP-0008",
+  "timestamp": "2026-12-02T16:07:28",
+  "recorded_at": "2026-12-02T16:07:28",
+  "provenance": "recorded_automatically",
+  "stage": "preprocessing",
+  "status": "completed",
+  "hypothesis": "Training tree models on log1p(ADR) and inverse-transforming predictions via expm1 may reduce typical absolute error (MAE) by stabilizing right-skewed variance, while potentially trading off original-scale RMSE due to Jensen's inequality and the gap between log1p(0)=0 and paid ADR rates.",
+  "changes": [
+    "Compared original ADR target vs. training-only log1p(ADR) target with expm1 inverse transformation (unclipped) prior to original-scale metric evaluation.",
+    "Evaluated XGBRegressor and RandomForestRegressor with V1 + Derived features (TotalNights, TotalGuests) on the exact EXP-0006 5-fold GroupKFold splits."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (all evaluation metrics on original ADR units; MSE in ADR\u00b2).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 rows; ADR == 0 rows retained).",
+    "Split: Locked 80/20 split (train=42440, train ADR==0=758, test=10610 untouched, seed=42).",
+    "Validation: Identical EXP-0006 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) grouped by exact 19 V1 features.",
+    "Preprocessing fitted strictly inside each fold; no hyperparameter tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_plus_derived_totals_target_log1p_comparison",
+    "v1_module": "models/shared/preprocessing/regression.py",
+    "derived_module": "src/hotel_booking/regression/exp_0005_derived_features.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "derived_features": [
+      "TotalNights",
+      "TotalGuests"
+    ],
+    "target_transform": {
+      "forward": "numpy.log1p (applied strictly to training fold target)",
+      "inverse": "numpy.expm1 (applied to validation predictions before scoring)",
+      "validation_checks": "finite and >= 0 before log1p; finite after expm1",
+      "prediction_clipping": false,
+      "zero_adr_rows_retained": true
+    },
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_train_zero_adr": 758,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "GroupKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false,
+    "fold_verification": {
+      "splitter": "GroupKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 42,
+      "group_key": "exact_19_approved_v1_features_canonical_tuple",
+      "target_excluded_from_group_key": true,
+      "derived_features_excluded_from_group_key": true,
+      "n_train_rows": 42440,
+      "n_unique_groups": 40011,
+      "n_duplicate_feature_groups": 1897,
+      "n_rows_in_duplicate_groups": 4326,
+      "zero_group_overlap_verified": true,
+      "exact_single_validation_coverage_verified": true,
+      "identical_folds_shared_across_all_configs": true,
+      "fold_assignment_digest": "939b68677866cd41",
+      "folds": [
+        {
+          "fold": 1,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32008,
+          "n_val_groups": 8003,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "a3a79ad478b6ef77"
+        },
+        {
+          "fold": 2,
+          "n_train_rows": 33967,
+          "n_val_rows": 8473,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "571db7eca2151d06"
+        },
+        {
+          "fold": 3,
+          "n_train_rows": 33974,
+          "n_val_rows": 8466,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "359e2c4839f6b14d"
+        },
+        {
+          "fold": 4,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "7d265e7e35e7fce8"
+        },
+        {
+          "fold": 5,
+          "n_train_rows": 33931,
+          "n_val_rows": 8509,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "e43fbab6d58f5133"
+        }
+      ]
+    }
+  },
+  "target_transform_deltas_log1p_minus_original": {
+    "XGBRegressor": {
+      "delta_rmse": 1.4214567225730619,
+      "pct_delta_rmse": 7.925355128938366,
+      "delta_mse": 52.88123016285522,
+      "pct_delta_mse": 16.426154237381265,
+      "delta_mae": 0.7707292146071119,
+      "pct_delta_mae": 6.738383142877064,
+      "delta_r2": -0.02998088660191689,
+      "fold_rmse_deltas": [
+        1.7822695806774362,
+        1.6689179100715457,
+        1.3723025411174063,
+        1.0608039916512304,
+        1.2229895893476979
+      ],
+      "n_folds_improved_rmse": 0,
+      "fold_mae_deltas": [
+        0.786115839342413,
+        0.8846689103200589,
+        0.650937313071708,
+        0.7923940746611322,
+        0.7395299356402418
+      ],
+      "n_folds_improved_mae": 0,
+      "n_folds_total": 5
+    },
+    "RandomForestRegressor": {
+      "delta_rmse": 0.8656523896589121,
+      "pct_delta_rmse": 4.706740436034454,
+      "delta_mse": 32.4276428101316,
+      "pct_delta_mse": 9.568105105307346,
+      "delta_mae": 0.3852066349217935,
+      "pct_delta_mae": 3.6129549881659098,
+      "delta_r2": -0.018383966329514445,
+      "fold_rmse_deltas": [
+        1.1278371694486324,
+        1.1738037064162832,
+        0.7667574637117589,
+        0.7197075935290016,
+        0.5401560151888738
+      ],
+      "n_folds_improved_rmse": 0,
+      "fold_mae_deltas": [
+        0.40237315630798065,
+        0.4187897905906812,
+        0.3492445173082679,
+        0.3372636499940018,
+        0.4183620604080396
+      ],
+      "n_folds_improved_mae": 0,
+      "n_folds_total": 5
+    }
+  },
+  "exp_0006_reproduction_check": {
+    "XGBRegressor": {
+      "exp_0006_rmse_mean": 17.935558715631608,
+      "exp_0008_original_rmse_mean": 17.935558715631608,
+      "max_abs_fold_rmse_diff": 0.0,
+      "reproduces_exp_0006": true
+    },
+    "RandomForestRegressor": {
+      "exp_0006_rmse_mean": 18.391759677919392,
+      "exp_0008_original_rmse_mean": 18.391759677919392,
+      "max_abs_fold_rmse_diff": 0.0,
+      "reproduces_exp_0006": true
+    }
+  },
+  "reproducibility": {
+    "git_commit": "3ebd703d6bba41afc1b1a7e871fc4c0a01fd3460",
+    "git_commit_short": "3ebd703",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2",
+      "xgboost": "3.4.1"
+    }
+  },
+  "models": [
+    {
+      "model": "XGBRegressor (V1 + Derived, original_target)",
+      "base_model": "XGBRegressor",
+      "target_condition": "original_target",
+      "use_log1p_target": false,
+      "cv_rmse_mean": 17.935558715631608,
+      "cv_rmse_std": 0.498848155211489,
+      "cv_mse_mean": 321.9331159238268,
+      "cv_mse_std": 17.886809673331722,
+      "cv_mae_mean": 11.437895386251906,
+      "cv_mae_std": 0.10981952947318036,
+      "cv_r2_mean": 0.8180040486655846,
+      "cv_r2_std": 0.008479555560876319,
+      "fit_time_mean_s": 2.298657259999891,
+      "total_cv_time_s": 12.45443100000557,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "predictions_clipped": false,
+      "fold_rmse": [
+        17.317622370097947,
+        17.94496922994433,
+        17.436807813430985,
+        18.472915493904594,
+        18.505478670780175
+      ],
+      "fold_mse": [
+        299.90004455331683,
+        322.02192066364887,
+        304.04226672252787,
+        341.24860684494035,
+        342.45274083469997
+      ],
+      "fold_mae": [
+        11.39653251967991,
+        11.543893317087244,
+        11.432229600506732,
+        11.257439875359351,
+        11.559381618626297
+      ],
+      "fold_r2": [
+        0.8315387832546943,
+        0.8133444136586194,
+        0.8235732079184382,
+        0.8138866923737995,
+        0.8076771461223717
+      ],
+      "fold_fit_time_s": [
+        2.1792320999957155,
+        2.376726200003759,
+        2.5630268000095384,
+        2.1630874999973457,
+        2.2112136999930954
+      ],
+      "fold_pred_min_adr": [
+        -25.28853416442871,
+        -45.085514068603516,
+        -46.51026153564453,
+        -17.76523780822754,
+        -45.67174530029297
+      ],
+      "fold_pred_max_adr": [
+        309.5293884277344,
+        307.7701416015625,
+        314.0456237792969,
+        334.97509765625,
+        344.57696533203125
+      ],
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "XGBRegressor (V1 + Derived, log1p_target)",
+      "base_model": "XGBRegressor",
+      "target_condition": "log1p_target",
+      "use_log1p_target": true,
+      "cv_rmse_mean": 19.35701543820467,
+      "cv_rmse_std": 0.3468420559680061,
+      "cv_mse_mean": 374.814346086682,
+      "cv_mse_std": 13.365718848578066,
+      "cv_mae_mean": 12.208624600859018,
+      "cv_mae_std": 0.14010935783078876,
+      "cv_r2_mean": 0.7880231620636677,
+      "cv_r2_std": 0.007408536976610022,
+      "fit_time_mean_s": 2.8458693400025368,
+      "total_cv_time_s": 15.269394999995711,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "predictions_clipped": false,
+      "fold_rmse": [
+        19.099891950775383,
+        19.613887140015876,
+        18.80911035454839,
+        19.533719485555824,
+        19.728468260127872
+      ],
+      "fold_mse": [
+        364.80587253129426,
+        384.7045687412801,
+        353.78263232957954,
+        381.5661969403833,
+        389.21245989087294
+      ],
+      "fold_mae": [
+        12.182648359022323,
+        12.428562227407303,
+        12.08316691357844,
+        12.049833950020483,
+        12.298911554266539
+      ],
+      "fold_r2": [
+        0.795079586420238,
+        0.7770112770626753,
+        0.7947103355434444,
+        0.7918979138186103,
+        0.7814166974733706
+      ],
+      "fold_fit_time_s": [
+        2.2551915000076406,
+        4.562799899998936,
+        2.213053300001775,
+        2.9796780000033323,
+        2.2186240000010002
+      ],
+      "fold_pred_min_adr": [
+        -0.838195706786072,
+        -0.6266164655507871,
+        -0.2928175196952391,
+        -0.43584013374626734,
+        -0.6456799721995441
+      ],
+      "fold_pred_max_adr": [
+        350.5375763665178,
+        340.8317434714192,
+        324.955790664375,
+        377.0830599732795,
+        340.79295213026256
+      ],
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived, original_target)",
+      "base_model": "RandomForestRegressor",
+      "target_condition": "original_target",
+      "use_log1p_target": false,
+      "cv_rmse_mean": 18.391759677919392,
+      "cv_rmse_std": 0.8106321367924264,
+      "cv_mse_mean": 338.9139485115424,
+      "cv_mse_std": 29.90156163709915,
+      "cv_mae_mean": 10.66181660672559,
+      "cv_mae_std": 0.15212098286693854,
+      "cv_r2_mean": 0.808490005972889,
+      "cv_r2_std": 0.014859975584205416,
+      "fit_time_mean_s": 106.35457214000053,
+      "total_cv_time_s": 533.2430310000054,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "predictions_clipped": false,
+      "fold_rmse": [
+        17.69376856587736,
+        18.35273577779254,
+        17.35378448805136,
+        19.010721498609932,
+        19.547788059265788
+      ],
+      "fold_mse": [
+        313.06944606282974,
+        336.82291052946624,
+        301.15383605773206,
+        361.4075318977099,
+        382.11601800997414
+      ],
+      "fold_mae": [
+        10.547886824003381,
+        10.753597037479363,
+        10.4956496955956,
+        10.599518075819388,
+        10.912431400730226
+      ],
+      "fold_r2": [
+        0.8241412071542826,
+        0.8047652230366165,
+        0.8252492793470366,
+        0.8028922321928545,
+        0.7854020881336544
+      ],
+      "fold_fit_time_s": [
+        107.72154020000016,
+        115.19303860000218,
+        115.44448499999999,
+        96.75233089999529,
+        96.66146600000502
+      ],
+      "fold_pred_min_adr": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fold_pred_max_adr": [
+        289.91200000000003,
+        307.11720000000025,
+        295.3439999999999,
+        311.15549999999996,
+        312.50820000000016
+      ]
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived, log1p_target)",
+      "base_model": "RandomForestRegressor",
+      "target_condition": "log1p_target",
+      "use_log1p_target": true,
+      "cv_rmse_mean": 19.257412067578304,
+      "cv_rmse_std": 0.7026178058969644,
+      "cv_mse_mean": 371.341591321674,
+      "cv_mse_std": 26.82082837080006,
+      "cv_mae_mean": 11.047023241647384,
+      "cv_mae_std": 0.1781089728729085,
+      "cv_r2_mean": 0.7901060396433746,
+      "cv_r2_std": 0.013437366240053615,
+      "fit_time_mean_s": 113.28310760000022,
+      "total_cv_time_s": 567.8714901000058,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "predictions_clipped": false,
+      "fold_rmse": [
+        18.821605735325992,
+        19.526539484208822,
+        18.12054195176312,
+        19.730429092138934,
+        20.08794407445466
+      ],
+      "fold_mse": [
+        354.2528424560563,
+        381.2857442283661,
+        328.3540406256071,
+        389.2898321599224,
+        403.52549713841813
+      ],
+      "fold_mae": [
+        10.950259980311362,
+        11.172386828070044,
+        10.844894212903867,
+        10.93678172581339,
+        11.330793461138265
+      ],
+      "fold_r2": [
+        0.8010074824613083,
+        0.7789929517658791,
+        0.8094658000051598,
+        0.7876855265186387,
+        0.7733784374658872
+      ],
+      "fold_fit_time_s": [
+        101.58929559998796,
+        100.23938980000094,
+        102.34364360000473,
+        167.2723340000084,
+        94.97087499999907
+      ],
+      "fold_pred_min_adr": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fold_pred_max_adr": [
+        288.09190622209184,
+        302.6848529832724,
+        295.20735348437677,
+        308.92605990319805,
+        309.2848294857535
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review before accepting or rejecting",
+  "reasoning": "5-fold GroupKFold target log1p/expm1 sensitivity completed on original ADR scale (ADR == 0 rows retained, predictions unclipped): XGBRegressor (log1p - original): \u0394RMSE=+1.4215 (+7.93%, 0/5 folds improved), \u0394MAE=+0.7707 (+6.74%), \u0394MSE=+52.88, \u0394R\u00b2=-0.0300; RandomForestRegressor (log1p - original): \u0394RMSE=+0.8657 (+4.71%, 0/5 folds improved), \u0394MAE=+0.3852 (+3.61%), \u0394MSE=+32.43, \u0394R\u00b2=-0.0184. Marked 'completed' pending review; held-out test set untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0008/exp_0008_cv_results.csv",
+    "results_json": "outputs/results/regression/exp_0008/exp_0008_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0008/exp_0008_comparison.md"
+  }
+}
