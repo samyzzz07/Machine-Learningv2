@@ -42,3 +42,7 @@ outputs/figures/*
 !outputs/figures/.gitkeep
 outputs/results/*
 !outputs/results/.gitkeep
+
+*.csv
+*.png
+*.pk1
