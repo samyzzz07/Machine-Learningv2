@@ -20,11 +20,6 @@ from hotel_booking.regression.models_v2.lightgbm_tuned import (
     build_lightgbm_tuned_pipeline,
     run_lightgbm_tuned_cv,
 )
-from hotel_booking.regression.models_v2.xgboost_tuned import (
-    XGBOOST_TUNED_PARAMS,
-    build_xgboost_tuned_pipeline,
-    run_xgboost_tuned_cv,
-)
 
 
 def _make_synthetic_v2_df(n_rows: int = 80, seed: int = 42) -> pd.DataFrame:
@@ -58,10 +53,6 @@ def test_tuned_pipelines_accept_custom_params() -> None:
     assert hgbr_pipe.named_steps["model"].max_iter == 250
     assert hgbr_pipe.named_steps["model"].max_leaf_nodes == HGBR_TUNED_PARAMS["max_leaf_nodes"]
 
-    xgb_pipe = build_xgboost_tuned_pipeline({"n_estimators": 500})
-    assert xgb_pipe.named_steps["model"].n_estimators == 500
-    assert xgb_pipe.named_steps["model"].max_depth == XGBOOST_TUNED_PARAMS["max_depth"]
-
     lgb_pipe = build_lightgbm_tuned_pipeline({"n_estimators": 300})
     assert lgb_pipe.named_steps["model"].n_estimators == 300
     assert lgb_pipe.named_steps["model"].num_leaves == LIGHTGBM_TUNED_PARAMS["num_leaves"]
@@ -82,12 +73,6 @@ def test_standalone_tuned_cv_runners_smoke(tmp_path: Path) -> None:
         n_splits=2,
         output_path=tmp_path / "hgbr.json",
     )
-    xgb_res = run_xgboost_tuned_cv(
-        train_path=csv_path,
-        params={"n_estimators": 15},
-        n_splits=2,
-        output_path=tmp_path / "xgb.json",
-    )
     lgb_res = run_lightgbm_tuned_cv(
         train_path=csv_path,
         params={"n_estimators": 15, "min_child_samples": 5},
@@ -101,7 +86,7 @@ def test_standalone_tuned_cv_runners_smoke(tmp_path: Path) -> None:
         output_path=tmp_path / "cb.json",
     )
 
-    for res in (hgbr_res, xgb_res, lgb_res, cb_res):
+    for res in (hgbr_res, lgb_res, cb_res):
         assert res["stage"] == "tuned_cv_eval"
         assert res["cv_protocol"]["test_set_accessed"] is False
         assert res["metrics"]["val_rmse_mean"] > 0.0

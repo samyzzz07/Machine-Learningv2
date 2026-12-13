@@ -1,8 +1,8 @@
 # Hotel ADR Regression V2 — Preprocessing Decisions & Evidence Guide
 
-This document explains **every single preprocessing and dataset-preparation decision** in our finalized V2 regression pipeline (`src/hotel_booking/regression/dataset_v2.py` and `src/hotel_booking/regression/preprocessing_v2.py`), along with the **5-fold training cross-validation (CV) RMSE/MAE evidence** that justifies each choice.
+This document explains **every preprocessing and dataset-preparation decision** in our finalized V2 pre-arrival booking-profile ADR regression pipeline (`src/hotel_booking/regression/dataset_v2.py` and `src/hotel_booking/regression/preprocessing_v2.py`), along with the **5-fold training cross-validation (CV) RMSE/MAE evidence** that justifies each choice.
 
-All feature-selection and preprocessing decisions below were made strictly on **training CV** (never tuned on the held-out test split).
+All feature-selection, outlier-thresholding, and preprocessing decisions below are confined strictly to the **training split** (zero target or preprocessing leakage from the held-out test split). *(Dataset note: in the source Antonio et al. 2019 hotel PMS export `H2.csv`, reservation fields reflect pre-arrival state rather than immutable booking-creation snapshots, and `ADR` is computed from final lodging transactions; accordingly, this pipeline models **pre-arrival booking-profile ADR**.)*
 
 ---
 
@@ -13,22 +13,25 @@ data/processed/H2_cleaned.csv (53,050 cleaned H2 rows x 27 cols, read-only & unt
   │   (built from raw H2.csv 79,330 rows via shared data_cleaning.py: Company dropped [95.35% NA],
   │    Children NA->0, Agent NA->0, impossible rows removed: ADR=5400, Babies in {9,10}, Adults=0)
   │
-  ├─► Step 1 [dataset_v2.py]: Standardize Agent missing -> 0 (int) & validate inputs (53,050 rows)
-  ├─► Step 2 [dataset_v2.py]: Remove ADR <= 0 stays before IQR & grouping (53,050 -> 52,103)
-  ├─► Step 3 [dataset_v2.py]: Apply Tukey 3.0x IQR extreme-outlier fence on paid ADR (ADR <= 284.91;
-  │                           drops only 94 extreme tail rows = 0.18% -> 52,009)
-  ├─► Step 4 [dataset_v2.py]: Drop 8 post-booking cols + 3 unused cols (Country, DistributionChannel,
-  │                           DepositType), then collapse identical booking-time twins by averaging
-  │                           ADR (52,009 -> 46,877 unique profiles; 994 multi-ADR groups averaged)
-  ├─► Step 5 [dataset_v2.py]: Split 80/20 AFTER collapsing -> 37,501 train / 9,376 test (0.00% overlap)
+  ├─► Step 1 [dataset_v2.py]: Fixed 80/20 split -> 42,440 train rows | 10,610 held-out test rows
+  ├─► Step 2 [dataset_v2.py]: Held-Out Test (10,610 rows) kept completely raw and unmodified
+  │                           (stateless formatting only: 15 pre-arrival cols + raw ADR;
+  │                            retains 189 real ADR==0 stays and 14 extreme ADR>286.45 stays up to 375.50)
+  ├─► Step 3 [dataset_v2.py]: Train Split ONLY (42,440 -> 36,803 rows; ZERO test labels read):
+  │                           • Drop 2,430 train rows matching a test feature profile (0.00% twin overlap)
+  │                           • Drop 707 train ADR <= 0 rows (40,010 -> 39,303 paid train rows)
+  │                           • Apply train-only Tukey 3.0x IQR fence (ADR <= 286.45; drops 72 -> 39,231)
+  │                           • Collapse intra-train identical profiles by averaging ADR (-> 36,803)
+  ├─► Step 4 [cv_utils.py / final_ensemble.py]: SHA-256 split-hash verification against
+  │                           regression_v2_metadata.json on every train/test load
   │
-  └─► Step 6 [preprocessing_v2.py] (fitted strictly inside each CV training fold):
+  └─► Step 5 [preprocessing_v2.py] (fitted strictly inside each CV training fold):
         • Stateless validation (rejects ADR, forbidden, or unapproved columns) + text cleanup
         • Arrival calendar + continuous timeline + cyclic features (from `date`)
         • Fold-local median imputation (`keep_empty_features=True`)
         • Post-imputation derived totals (`TotalNights`, `TotalGuests`) + `BookingDate` (`date - LeadTime`)
         • Drop raw `Children` after computing `TotalGuests` -> exact 25 model features (16 num + 9 cat)
-        • Model-specific encoding: Native Categoricals (XGB/LGBM), str (CatBoost), or Sparse OHE (RF/Ridge)
+        • Model-specific encoding: Native Categoricals (XGB/LGBM/HGBR), str (CatBoost), or Sparse OHE (RF/Ridge)
         • Hybrid inference wrapper (`predict_adr_with_zero_rule`):
             if Complementary or 0-night stay -> 0.0, else AI model prediction (>= 0)
 ```
@@ -37,47 +40,40 @@ data/processed/H2_cleaned.csv (53,050 cleaned H2 rows x 27 cols, read-only & unt
 
 ## 2. Decision-by-Decision Log (Why We Made Each Choice)
 
-### Decision 1 — Build V2 From Shared `H2_cleaned.csv` Without Modifying Locked V1 Artifacts
+### Decision 1 — Build From Cleaned `H2_cleaned.csv` Without Modifying Shared Source Data
 - **What we did:** Read the team's shared `data/processed/H2_cleaned.csv` (`53,050` rows, strictly read-only — never modified), which applies the repository cleaning rules (`Children` missing `4` rows → `0`, validated `date`, dropped `Company` [`95.35%` missing, `75,641 / 79,330`] and split date columns, removed impossible rows: `ADR == 5400`, `Babies in {9, 10}`, `Adults == 0`), and standardized `Agent` missing values → `0` (`int`). All constant/domain fills learn zero dataset statistics (zero leakage).
 
 ### Decision 2 — Drop All 8 Forbidden Post-Booking Columns
 - **Dropped:** `IsCanceled`, `AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`, `RequiredCarParkingSpaces`, `TotalOfSpecialRequests`, `ReservationStatus`, `ReservationStatusDate`.
 - **Why:** None of these values exist at the moment a booking is made. Including them causes **future/target leakage** (for example, `AssignedRoomType` and `BookingChanges` happen at check-in or later). `validate_v2_inputs()` enforces this automatically and raises an error if any forbidden column ever enters `X`.
 
-### Decision 3 — Remove `ADR == 0` During Training + Apply Business Rule at Inference (Hybrid Architecture)
+### Decision 3 — Remove `ADR == 0` Strictly From Training + Apply Business Rule at Inference (Hybrid Architecture)
 - **What we did:**
-  1. Dropped the `947` `ADR <= 0` rows in `dataset_v2.py` **before** IQR filtering, twin grouping, and training (`53,050 → 52,103` paid bookings).
-  2. Added `predict_adr_with_zero_rule(X, fitted_model)` in `preprocessing_v2.py`: if `MarketSegment == "Complementary"` (`93.69%` `ADR == 0` in cleaned H2) or `TotalNights == 0` (`100.0%` `ADR == 0`; combined rule precision `95.74%`, recall `69.58%`) → immediately return `0.0`; otherwise call the AI regression model. (Missing night counts are explicitly guarded with `notna()` so they reach the fold-local median imputer instead of triggering the 0-night rule.)
-- **Why (5-fold CV proof on identical `38,214` validation bookings including `627` `ADR == 0` rows):**
+  1. Dropped `ADR <= 0` rows **strictly inside the training split only** (`707` rows: `40,010 → 39,303` paid train rows), while keeping all **`189` real `ADR == 0` stays intact inside the held-out test set** (`10,610` rows).
+  2. Added `predict_adr_with_zero_rule(X, fitted_model)` in `preprocessing_v2.py`: if `MarketSegment == "Complementary"` (`93.69%` `ADR == 0` in cleaned H2) or `TotalNights == 0` (`100.0%` `ADR == 0`) → immediately return `0.0`; otherwise call the regression model. (Missing night counts are guarded with `notna()` so they reach the fold-local median imputer instead of triggering the 0-night rule.)
+- **Why (5-fold CV proof + live held-out test confirmation):**
+  - On our `10,610`-row held-out test set (`189` real unseen `ADR == 0` rows), the Hybrid Zero-ADR Rule slashed **Zero-ADR subset RMSE from `92.32 → 42.64`** (`72.0%` exact `0.0` predictions) and cut overall test RMSE by **`−3.65`** (`18.32 → 14.66`).
 
-| Strategy (`XGBRegressor Native Cat`) | All Bookings RMSE | All Bookings MAE | Paid (`ADR > 0`) RMSE | Zero (`ADR == 0`) RMSE |
+| Strategy (`XGBRegressor Native Cat`, 5-Fold CV Proof on `38,214` Rows incl. `627` `ADR == 0`) | All Bookings RMSE | All Bookings MAE | Paid (`ADR > 0`) RMSE | Zero (`ADR == 0`) RMSE |
 |---|---:|---:|---:|---:|
 | Train on ALL rows (incl. `ADR == 0`), no rule | `15.4233` | `9.0177` | `14.6502` | `39.5175` |
 | Train on Paid (`ADR > 0`) only, NO `if`-rule | `18.5621` | `9.8231` | `14.4448` | `91.7686` |
 | **Hybrid: Paid-only train + business rule** | **`15.1009` (`−0.322`)** | **`8.6989` (`−0.319`)** | **`14.4708` (`−0.179`)** | **`36.4577` (`−3.06`)** |
 
-- Removing `ADR == 0` during training prevents `0`-price complimentary stays from dragging down group means and tree splits for paid bookings, while the deterministic `if` rule handles zero-price stays cleanly at prediction time — winning on **every** metric simultaneously.
+- Removing `ADR == 0` during training prevents `0`-price complimentary stays from dragging down group means and tree splits for paid bookings, while the deterministic rule handles zero-price stays cleanly on the full held-out test set — winning on **every** metric simultaneously.
 
-### Decision 4 — Remove Extreme `ADR` Outliers via Tukey's `3.0 × IQR` Fence
-- **What we did:** On the `52,103` paid rows of `H2_cleaned.csv` (`Q1 = 85.03`, `Q3 = 135.00`, `IQR = 49.97`), applied Tukey's extreme-outlier fence **`[Q1 − 3.0·IQR, Q3 + 3.0·IQR] = [−64.88, 284.91]`**, removing only **`94` extreme tail rows (`0.18%`)** (`52,103 → 52,009`; kept max `ADR = 284.20`).
+### Decision 4 — Remove Extreme `ADR` Outliers Strictly on Training via Tukey's `3.0 × IQR` Fence
+- **What we did:** Computed Tukey's extreme-outlier fence **strictly on the `39,303` paid training rows only** (`Q1 = 85.85`, `Q3 = 136.00`, `IQR = 50.15`, fence **`[−64.60, 286.45]`**), removing only **`72` extreme tail rows (`0.18%`) from training** (`39,303 → 39,231`; max train `ADR = 286.20`) while keeping all **`14` extreme `ADR > 286.45` stays (up to `375.50`) untouched inside the held-out test set** (`0%` test trimming).
 - **Why `3.0 × IQR` over no-IQR and over `1.5 × IQR`:**
-  - **Without IQR:** A tiny handful of extreme rows (including an anomalous `ADR = 510.00` stay for 1 adult in a standard Room A on a Tuesday in May — `4–5×` normal price, generating a single `−392` error inside CV Fold 1!) inflated CV fold variance (`±0.66`) and caused an outlier-driven inversion where Test RMSE scored lower than CV RMSE (`13.31` vs `13.61`).
-  - **Controlled comparison on `H2_cleaned.csv` (tuned `XGBRegressor`, same 25-feature pipeline):**
+  - **Without IQR:** A tiny handful of extreme billing anomalies (including `ADR = 510.00` for 1 adult in a standard Room A on a Tuesday in May — `4–5×` normal price) distorted tree splits and inflated CV fold variance (`±0.66`).
+  - **Why `3.0 × IQR` over `1.5 × IQR`:** `3.0 × IQR` removes only `0.18%` of extreme anomalies (retaining `99.82%` of real stays, including legitimate `210–286` peak-summer family suites) instead of aggressively cutting `2.65%` of valid luxury bookings as `1.5 × IQR` would.
 
-| Fence on Paid `H2_cleaned.csv` | Kept `ADR` Range | Rows Dropped | Unique Profiles (`Train / Test`) | 5-Fold CV RMSE | Held-Out Test RMSE | `Test − CV` | Test R² |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| No IQR | `0.50 – 510.00` | `0` (`0%`) | `46,968` (`37,574 / 9,394`) | `13.6073 ± 0.6567` | `13.3088` | `−0.2985` | `0.8901` |
-| **`3.0 × IQR` (Chosen)** | **`0.50 – 284.20`** | **`94` (`0.18%`)** | **`46,877` (`37,501 / 9,376`)** | **`13.0984 ± 0.5072`** | **`13.1528`** | **`+0.0544`** | **`0.8869`** |
-| `1.5 × IQR` | `10.08 – 209.95` | `1,379` (`2.65%`) | `45,642` (`36,513 / 9,129`) | `11.7269 ± 0.5438` | `11.7042` | `−0.0227` | `0.8828` |
-
-  - **`3.0 × IQR`** removes only `0.18%` of rows (retaining `99.82%` of real stays, including legitimate `210–284` peak-summer family suites), eliminates extreme billing anomalies (`ADR = 510`), keeps high `R²` (`0.8869` single / `0.8903` ensemble), and yields clean, textbook `Test RMSE > CV Val RMSE` across all tuned models and the ensemble.
-
-### Decision 5 — Collapse Feature Twins by Averaging `ADR` *Before* Splitting 80/20
-- **What we did:** Dropped both the 8 post-booking columns AND the 3 unused booking-time columns (`Country`, `DistributionChannel`, `DepositType`) **before** `groupby(15 booking-time cols)["ADR"].mean()` (`52,009 → 46,877` unique profiles; `5,132` twins collapsed; `994` multi-price groups averaged) and then split 80/20 (`37,501` train / `9,376` held-out test).
-- **Why:**
-  - **Prevents memorization leakage:** Guarantees **`0` (`0.00%`)** feature-twin overlap between train and test even in the final 25-feature space, allowing standard 5-fold `KFold` CV with zero profile leakage.
-  - **Fairer than `drop_duplicates(keep="first")`:** For the `994` booking-time profiles with multiple real prices, averaging preserves every price observation and directly estimates $E[\text{ADR} \mid X]$ (the Bayes-optimal target under MSE/RMSE).
-  - **Why not drop rows inside `preprocessing_v2.py`?** Scikit-learn transformers must preserve exact row alignment with `y` and test predictions (`len(X_out) == len(X)`), so row-level deduplication always belongs in dataset preparation before splitting.
+### Decision 5 — Lock a Fixed Held-Out Test Split + Deduplicate Strictly on Training
+- **What we did:**
+  1. Reserved a fixed 20% held-out test split (`10,610` bookings) kept completely raw and unmodified (zero target filtering, zero outlier removal, zero label averaging).
+  2. Dropped the `2,430` training rows whose 15-column feature profile matched a test profile (feature-only check; zero test `ADR` access), guaranteeing **`0.00%` exact train/test twin overlap** without removing a single row from the holdout test split.
+  3. Collapsed intra-train identical profiles by averaging `ADR` **strictly on training only** (`39,231 → 36,803` unique training profiles; `568` multi-price train groups averaged), guaranteeing clean 5-fold `KFold` CV inside train with zero profile memorization.
+  4. Hardened `load_v2_train_xy` (`cv_utils.py`) and `evaluate_final_test_once` (`final_ensemble.py`) with **SHA-256 verification** against `regression_v2_metadata.json` so test or combined files can never be accidentally loaded during training even if renamed.
 
 ### Decision 6 — Add Calendar, Continuous Timeline, Derived Totals, and Booking-Date Features
 - **What we added:**
@@ -100,8 +96,6 @@ data/processed/H2_cleaned.csv (53,050 cleaned H2 rows x 27 cols, read-only & unt
   - **`Country`** had 161 mostly rare categories that caused native-categorical trees to overfit — hotels price by room, season, and agent, not guest nationality. Dropping `Country` alone improved `XGBoost` by **`−0.177` RMSE** and `LightGBM` by **`−0.058` RMSE**.
   - The other 8 features were mathematically redundant (`ArrivalDateYear`/`BookingYear` duplicated `DaysSinceStart`; `Children = TotalGuests − Adults − Babies`; `ArrivalWeekSin`/`ArrivalDayOfYear` duplicated cyclic day-of-year — full annual periodicity is still preserved by the complete `(ArrivalDayOfYearSin, ArrivalDayOfYearCos)` pair while `ArrivalWeekCos` remained slightly positive in LOFO) or carried near-zero signal.
   - **Cross-seed & 0%-twin verification:** Pruning 34 → 25 improved `XGBRegressor` on `seed=42` (`14.51 → 14.25`, `−0.256`), on an independent `seed=999` (`14.63 → 14.38`, `−0.246`), and under strict `0%`-overlap `GroupKFold` (`14.77 → 14.54`, `−0.233`). Pruning further below 25 (`20`, `16`, `12`) degraded RMSE, confirming **25 features** is the sweet spot.
-
-![Feature Importance and LOFO Pruning Evidence](figures/03_feature_importance_lofo.png)
 
 ---
 

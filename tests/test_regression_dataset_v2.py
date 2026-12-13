@@ -7,6 +7,7 @@ from hotel_booking.regression.dataset_v2 import (
     BOOKING_TIME_COLUMNS,
     V2_DROPPED_RAW_COLUMNS,
     build_v2_regression_dataset,
+    build_v2_zero_leakage_splits,
     count_overlapping_profiles,
     split_v2_train_test,
 )
@@ -185,3 +186,54 @@ def test_v2_3x_iqr_drops_extreme_adr_outliers_from_cleaned_input() -> None:
     assert summary["n_iqr_outliers_removed"] == 1
     assert summary["n_unique_profiles"] == 40
     assert float(collapsed["ADR"].max()) < 200.0
+
+
+def test_v2_zero_leakage_splits_keep_test_untrimmed_and_filter_train_only() -> None:
+    rows = []
+    for i in range(50):
+        rows.append(
+            {
+                "date": f"2016-07-{(i % 28) + 1:02d}",
+                "LeadTime": i,
+                "StaysInWeekendNights": 1,
+                "StaysInWeekNights": 2,
+                "Adults": 2,
+                "Children": 0.0,
+                "Babies": 0,
+                "PreviousCancellations": 0,
+                "PreviousBookingsNotCanceled": 0,
+                "Meal": "BB",
+                "MarketSegment": "Online TA",
+                "IsRepeatedGuest": 0,
+                "ReservedRoomType": "A",
+                "Agent": 9.0,
+                "CustomerType": "Transient",
+                "Country": "PRT",
+                "ADR": 95.0 + float(i % 15),
+            }
+        )
+    # Train extreme outlier & train ADR==0 (must be removed from train only)
+    rows[0]["ADR"] = 510.0
+    rows[1]["ADR"] = 0.0
+    # Test extreme outlier, test ADR==0, and a train twin matching test index 40
+    rows[40]["ADR"] = 110.0
+    rows[2] = {**rows[40], "ADR": 130.0}  # train twin of test row 40 -> dropped from train!
+    rows[41]["ADR"] = 0.0  # must remain in untrimmed test!
+    rows[42]["ADR"] = 480.0  # must remain in untrimmed test!
+
+    cleaned_df = pd.DataFrame(rows)
+    train_df, test_df, summary = build_v2_zero_leakage_splits(
+        cleaned_df,
+        train_indices=list(range(40)),
+        test_indices=list(range(40, 50)),
+        iqr_multiplier=3.0,
+    )
+
+    assert len(test_df) == 10  # untrimmed & unaveraged!
+    assert (test_df["ADR"] == 0.0).sum() == 1
+    assert float(test_df["ADR"].max()) == 480.0
+    assert (train_df["ADR"] > 0).all()
+    assert float(train_df["ADR"].max()) < 200.0
+    assert count_overlapping_profiles(train_df, test_df) == 0
+    assert summary["n_train_rows_removed_matching_test_profiles"] == 1
+    assert summary["test_untrimmed_and_unaveraged"] is True

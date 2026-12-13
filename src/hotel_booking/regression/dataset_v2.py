@@ -47,6 +47,7 @@ from models.shared.preprocessing.regression import TARGET  # noqa: E402
 
 RAW_H2_PATH = REPO_ROOT / "data" / "raw" / "H2.csv"
 CLEANED_H2_PATH = REPO_ROOT / "data" / "processed" / "H2_cleaned.csv"
+V1_SPLIT_PATH = REPO_ROOT / "outputs" / "results" / "regression" / "train_test_split_v1.json"
 V2_DATA_DIR = REPO_ROOT / "data" / "processed" / "regression_v2"
 V2_FULL_PATH = V2_DATA_DIR / "H2_regression_v2.csv"
 V2_TRAIN_PATH = V2_DATA_DIR / "regression_v2_train.csv"
@@ -281,56 +282,147 @@ def split_v2_train_test(
     return train_df, test_df
 
 
+def _format_booking_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """Apply strictly stateless domain formatting (Agent/Children fills + string trim)."""
+    prepared, _ = _prepare_cleaned_input(df)
+    selected = prepared[BOOKING_TIME_COLUMNS + [TARGET]].copy()
+    for col in selected.columns:
+        if pd.api.types.is_object_dtype(selected[col]) or pd.api.types.is_string_dtype(
+            selected[col]
+        ):
+            selected[col] = selected[col].astype("string").str.strip()
+    return selected.reset_index(drop=True)
+
+
+def build_v2_zero_leakage_splits(
+    cleaned_df: pd.DataFrame,
+    train_indices: list[int],
+    test_indices: list[int],
+    *,
+    iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
+    """Build strictly leak-free V2 train/test splits anchored on locked holdout indices.
+
+    - Holdout ``test_df`` uses ``cleaned_df.iloc[test_indices]`` UNTRIMMED and UNAVERAGED
+      (keeps real ``ADR == 0`` stays and extreme high-ADR tail rows; zero target filtering).
+    - ``train_df`` uses ONLY ``cleaned_df.iloc[train_indices]``:
+        1. Drops train rows whose 15-column feature profile matches a test profile
+           (feature-only check; never reads test ``ADR``) -> 0.00% train/test twin overlap.
+        2. Drops ``ADR <= 0`` strictly on train only.
+        3. Computes Tukey's ``3.0 x IQR`` fence strictly on train paid rows only.
+        4. Collapses identical booking-time profiles by averaging ``ADR`` strictly on train.
+    """
+    if not set(train_indices).isdisjoint(set(test_indices)):
+        raise ValueError("train_indices and test_indices must be strictly disjoint.")
+
+    # Step 1: Build untrimmed, unaveraged holdout test frame (stateless formatting only).
+    test_df = _format_booking_frame(cleaned_df.iloc[test_indices])
+
+    # Step 2: Build training frame strictly from train_indices (never touches test ADR).
+    train_raw = _format_booking_frame(cleaned_df.iloc[train_indices])
+    test_feature_keys = set(test_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None))
+    keep_train_mask = [
+        row not in test_feature_keys
+        for row in train_raw[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None)
+    ]
+    n_train_twins_dropped_against_test = int(len(train_raw) - sum(keep_train_mask))
+    train_disjoint = train_raw.loc[keep_train_mask].reset_index(drop=True)
+
+    # Step 3: Apply ADR > 0, train-only 3.0x IQR, and train-only twin collapsing.
+    train_df, train_summary = build_v2_regression_dataset(
+        train_disjoint,
+        iqr_multiplier=iqr_multiplier,
+    )
+
+    overlap = count_overlapping_profiles(train_df, test_df)
+    if overlap != 0:
+        raise RuntimeError(f"Expected 0 overlapping profiles across train/test, got {overlap}.")
+
+    test_adr = pd.to_numeric(test_df[TARGET], errors="raise").astype(float)
+    upper_fence = float(train_summary["iqr_upper_bound"])
+    summary: dict[str, Any] = {
+        "protocol": "v1_anchored_zero_preprocessing_leakage",
+        "train_only_target_filtering": True,
+        "test_untrimmed_and_unaveraged": True,
+        "v1_train_rows_input": len(train_indices),
+        "v1_test_rows_input": len(test_indices),
+        "n_train_rows_removed_matching_test_profiles": n_train_twins_dropped_against_test,
+        "train_summary": train_summary,
+        "test_summary": {
+            "n_rows": len(test_df),
+            "n_nonpositive_adr": int((test_adr <= 0).sum()),
+            "n_paid_adr": int((test_adr > 0).sum()),
+            "n_above_train_iqr_upper_bound": int((test_adr > upper_fence).sum()),
+            "adr_min": round(float(test_adr.min()), 4),
+            "adr_median": round(float(test_adr.median()), 4),
+            "adr_mean": round(float(test_adr.mean()), 4),
+            "adr_max": round(float(test_adr.max()), 4),
+        },
+        "train_test_profile_overlap": overlap,
+    }
+    return train_df, test_df, summary
+
+
 def build_and_save_v2_dataset(
     source_path: Path = CLEANED_H2_PATH,
     output_dir: Path = V2_DATA_DIR,
-    test_size: float = 0.2,
-    random_state: int = 42,
+    v1_split_path: Path = V1_SPLIT_PATH,
     iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
 ) -> dict[str, Any]:
-    """Build V2 3.0x IQR regression dataset + 80/20 split and write CSVs + metadata."""
+    """Build zero-leakage V2 train/test splits anchored on V1 holdout and write metadata."""
     if source_path == RAW_H2_PATH:
         source_df = load_h2(source_path)
     else:
         source_df = pd.read_csv(source_path)
-    collapsed_df, summary = build_v2_regression_dataset(
+
+    source_sha = _sha256_file(source_path)
+    v1_split = json.loads(v1_split_path.read_text(encoding="utf-8"))
+    if v1_split.get("dataset_sha256") and v1_split["dataset_sha256"] != source_sha:
+        raise ValueError(
+            "Source dataset SHA-256 does not match train_test_split_v1.json dataset_sha256."
+        )
+
+    train_df, test_df, summary = build_v2_zero_leakage_splits(
         source_df,
+        train_indices=v1_split["train_indices"],
+        test_indices=v1_split["test_indices"],
         iqr_multiplier=iqr_multiplier,
-    )
-    train_df, test_df = split_v2_train_test(
-        collapsed_df,
-        test_size=test_size,
-        random_state=random_state,
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    full_path = output_dir / V2_FULL_PATH.name
     train_path = output_dir / V2_TRAIN_PATH.name
     test_path = output_dir / V2_TEST_PATH.name
     metadata_path = output_dir / V2_METADATA_PATH.name
 
-    collapsed_df.to_csv(full_path, index=False)
     train_df.to_csv(train_path, index=False)
     test_df.to_csv(test_path, index=False)
 
+    def _rel(path: Path) -> str:
+        resolved = path.resolve()
+        try:
+            return str(resolved.relative_to(REPO_ROOT.resolve()))
+        except ValueError:
+            return str(resolved)
+
     metadata: dict[str, Any] = {
         "created_at": datetime.now().isoformat(timespec="seconds"),
-        "dataset_version": "regression_v2_h2cleaned_3xiqr_paid_25f",
-        "source_path": str(source_path.relative_to(REPO_ROOT)),
-        "source_sha256": _sha256_file(source_path),
+        "dataset_version": "regression_v2_v1anchored_trainonly_3xiqr_untrimmed_test",
+        "source_path": _rel(source_path),
+        "source_sha256": source_sha,
+        "v1_split_path": _rel(v1_split_path),
+        "v1_split_sha256": _sha256_file(v1_split_path),
         "split": {
-            "test_size": test_size,
-            "random_state": random_state,
+            "protocol": "v1_anchored_zero_preprocessing_leakage",
             "n_train": len(train_df),
             "n_test": len(test_df),
             "train_test_profile_overlap": 0,
+            "v1_train_row_overlap_in_test": 0,
+            "test_untrimmed": True,
         },
         "summary": summary,
         "files": {
-            "full_csv": str(full_path.relative_to(REPO_ROOT)),
-            "train_csv": str(train_path.relative_to(REPO_ROOT)),
-            "test_csv": str(test_path.relative_to(REPO_ROOT)),
-            "full_sha256": _sha256_file(full_path),
+            "train_csv": _rel(train_path),
+            "test_csv": _rel(test_path),
             "train_sha256": _sha256_file(train_path),
             "test_sha256": _sha256_file(test_path),
         },

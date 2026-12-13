@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from hotel_booking.regression.dataset_v2 import _sha256_file
+from hotel_booking.regression.models_v2.cv_utils import load_v2_train_xy
 from hotel_booking.regression.models_v2.final_ensemble import (
     LOCKED_MODEL_WEIGHTS,
     TUNED_CATBOOST_PARAMS,
@@ -108,3 +111,34 @@ def test_evaluate_final_test_once_synthetic_smoke(tmp_path: Path) -> None:
     assert report["ensemble_test"]["rmse"] > 0.0
     assert "rel_gap_test_pct" in report["ensemble_test"]
     assert report["ensemble_test_with_zero_rule"]["rmse"] > 0.0
+    assert report["integrity"]["train_sha256"] != report["integrity"]["test_sha256"]
+
+    # SHA-256 guard must reject evaluating a file against itself or loading test hash as train
+    with pytest.raises(ValueError, match="identical SHA-256"):
+        evaluate_final_test_once(
+            train_path=train_csv,
+            test_path=train_csv,
+            hgbr_params=fast_hgbr,
+            cb_params=fast_cb,
+            lgb_params=fast_lgb,
+            output_path=None,
+            predictions_output_path=None,
+        )
+
+    # Renamed test CSV disguised with a "train" filename must be rejected by SHA-256 guard
+    fake_meta = tmp_path / "meta.json"
+    disguised_test = tmp_path / "sneaky_train.csv"
+    test_df.to_csv(disguised_test, index=False)
+    fake_meta.write_text(
+        json.dumps(
+            {
+                "files": {
+                    "train_sha256": _sha256_file(train_csv),
+                    "test_sha256": _sha256_file(disguised_test),
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="held-out test split hash"):
+        load_v2_train_xy(disguised_test, metadata_path=fake_meta)
