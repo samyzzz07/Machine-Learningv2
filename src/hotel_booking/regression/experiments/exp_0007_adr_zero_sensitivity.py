@@ -225,9 +225,7 @@ def evaluate_adr_zero_sensitivity(
             if verbose:
                 print(f"Running 5-fold GroupKFold: {label} ...", flush=True)
 
-            fold_subset_results: dict[str, list[dict[str, Any]]] = {
-                s: [] for s in SUBSET_NAMES
-            }
+            fold_subset_results: dict[str, list[dict[str, Any]]] = {s: [] for s in SUBSET_NAMES}
             fold_fit_times: list[float] = []
             fold_counts: list[dict[str, int]] = []
             effective_xgb_params: dict[str, Any] | None = None
@@ -283,9 +281,7 @@ def evaluate_adr_zero_sensitivity(
                 )
             total_s = time.perf_counter() - t_all0
 
-            agg_subsets = {
-                s: _aggregate_subset_folds(fold_subset_results[s]) for s in SUBSET_NAMES
-            }
+            agg_subsets = {s: _aggregate_subset_folds(fold_subset_results[s]) for s in SUBSET_NAMES}
             all_agg = agg_subsets["all_val"]
 
             summary_row = {
@@ -351,9 +347,7 @@ def evaluate_adr_zero_sensitivity(
                 pos_sub = agg_subsets["positive_adr_val"]
                 zero_sub = agg_subsets["zero_adr_val"]
                 z_rmse = (
-                    f"{zero_sub['rmse_mean']:.2f}"
-                    if zero_sub["rmse_mean"] is not None
-                    else "N/A"
+                    f"{zero_sub['rmse_mean']:.2f}" if zero_sub["rmse_mean"] is not None else "N/A"
                 )
                 print(
                     f"  Done {label}: all RMSE={all_agg['rmse_mean']:.4f}, "

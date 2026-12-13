@@ -153,9 +153,7 @@ def evaluate_final_test_once(
     fit_seconds = round(time.perf_counter() - t_fit, 2)
 
     train_parts = ensemble.predict_components(X_train)
-    train_ens_pred = (
-        train_parts["hgbr"] + train_parts["catboost"] + train_parts["lightgbm"]
-    ) / 3.0
+    train_ens_pred = (train_parts["hgbr"] + train_parts["catboost"] + train_parts["lightgbm"]) / 3.0
 
     test_parts = ensemble.predict_components(X_test)
     test_ens_raw = np.clip(

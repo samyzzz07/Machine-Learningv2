@@ -194,8 +194,9 @@ def add_booking_date_features(dates: pd.Series, lead_time: pd.Series) -> pd.Data
     booking_dates = dates - lead_days
     return pd.DataFrame(
         {
-            "BookingDaysSinceStart": (booking_dates - TIMELINE_ANCHOR)
-            .dt.days.to_numpy(dtype=float),
+            "BookingDaysSinceStart": (booking_dates - TIMELINE_ANCHOR).dt.days.to_numpy(
+                dtype=float
+            ),
             "BookingMonth": booking_dates.dt.month_name().astype("string").to_numpy(),
         },
         index=dates.index,

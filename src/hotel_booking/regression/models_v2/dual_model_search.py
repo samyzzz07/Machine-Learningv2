@@ -549,9 +549,7 @@ def run_dual_model_search_cv(
 
     per_model_counts = {
         k: {
-            "total_trials": sum(
-                1 for t in study.trials if t.user_attrs.get("model_key") == k
-            ),
+            "total_trials": sum(1 for t in study.trials if t.user_attrs.get("model_key") == k),
             "feasible_trials": sum(
                 1
                 for t in study.trials

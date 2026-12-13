@@ -48,15 +48,12 @@ def run_once(
 ) -> tuple[dict[str, Any], Any | None]:
     """One experiment cell; returns (run_record, best_estimator_for_reuse)."""
     t0 = time.perf_counter()
-    label = (
-        f"{variant}_{model_key}_{'tuned' if tuned else 'baseline'}"
-        + ("" if not drop_adr_zero else "_no_adr0")
+    label = f"{variant}_{model_key}_{'tuned' if tuned else 'baseline'}" + (
+        "" if not drop_adr_zero else "_no_adr0"
     )
 
     df = load_raw(data_path)
-    cleaned, clean_log = clean_for_regression(
-        df, variant=variant, drop_adr_zero=drop_adr_zero
-    )
+    cleaned, clean_log = clean_for_regression(df, variant=variant, drop_adr_zero=drop_adr_zero)
     X = cleaned.drop(columns=["ADR"])
     y = cleaned["ADR"].to_numpy(dtype=float)
 
@@ -191,12 +188,13 @@ def run_suite(
     for variant in variants:
         for model_key in selected:
             spec = specs[model_key]
-            for is_tuned in (
-                [True, False] if tuned and baseline else ([True] if tuned else [False])
-            ):
+            for is_tuned in [True, False] if tuned and baseline else ([True] if tuned else [False]):
                 done += 1
-                print(f"[{done:02d}/{total:02d}] {variant} {model_key} "
-                      f"{'tuned' if is_tuned else 'baseline'} ...", flush=True)
+                print(
+                    f"[{done:02d}/{total:02d}] {variant} {model_key} "
+                    f"{'tuned' if is_tuned else 'baseline'} ...",
+                    flush=True,
+                )
                 try:
                     record, _est = run_once(
                         data_path=data_path,
@@ -231,8 +229,11 @@ def run_suite(
                     json.dumps(record, indent=2, default=str), encoding="utf-8"
                 )
                 _append_runs_csv(runs_csv, record)
-            print(f"    rmse={record.get('rmse', 'n/a')} "
-                  f"best_params={record.get('best_params', '-')}", flush=True)
+            print(
+                f"    rmse={record.get('rmse', 'n/a')} "
+                f"best_params={record.get('best_params', '-')}",
+                flush=True,
+            )
 
     runs_df = pd.DataFrame(rows)
 
@@ -243,27 +244,53 @@ def run_suite(
             lambda report: isinstance(report, dict) and report.get("passed", False)
         )
         if not bool(passed.all()):
-            raise LeakageError(
-                "At least one run failed the leakage checker; see its run JSON."
-            )
+            raise LeakageError("At least one run failed the leakage checker; see its run JSON.")
     return runs_df
 
 
 _CSV_FIELDS = [
-    "label", "timestamp", "target", "metric_in", "prediction_point",
-    "variant", "variant_note", "model", "tuned", "scoring",
-    "drop_adr_zero", "random_seed", "test_size",
-    "rows_total_after_cleaning", "rows_training", "rows_test",
-    "rows_removed_by_invalid_rules", "invalid_row_rule_counts",
-    "adr_zero_rows", "adr_zero_rule", "arrival_window",
-    "n_preprocessor_features", "feature_names",
-    "best_params", "search_space_as_params", "best_cv_rmse",
-    "search_n_iter", "search_cv_folds", "search_subsample_used",
-    "search_seconds", "refit_seconds",
-    "fit_seconds", "total_seconds",
-    "rmse", "mae", "r2",
-    "test_adr_mean", "test_adr_median", "test_adr_max",
-    "leak_check", "leak_check_passed", "error",
+    "label",
+    "timestamp",
+    "target",
+    "metric_in",
+    "prediction_point",
+    "variant",
+    "variant_note",
+    "model",
+    "tuned",
+    "scoring",
+    "drop_adr_zero",
+    "random_seed",
+    "test_size",
+    "rows_total_after_cleaning",
+    "rows_training",
+    "rows_test",
+    "rows_removed_by_invalid_rules",
+    "invalid_row_rule_counts",
+    "adr_zero_rows",
+    "adr_zero_rule",
+    "arrival_window",
+    "n_preprocessor_features",
+    "feature_names",
+    "best_params",
+    "search_space_as_params",
+    "best_cv_rmse",
+    "search_n_iter",
+    "search_cv_folds",
+    "search_subsample_used",
+    "search_seconds",
+    "refit_seconds",
+    "fit_seconds",
+    "total_seconds",
+    "rmse",
+    "mae",
+    "r2",
+    "test_adr_mean",
+    "test_adr_median",
+    "test_adr_max",
+    "leak_check",
+    "leak_check_passed",
+    "error",
 ]
 
 
@@ -281,8 +308,13 @@ def _append_runs_csv(runs_csv: Path, record: dict[str, Any]) -> None:
 
 def _flatten_record(record: dict[str, Any]) -> dict[str, Any]:
     flat = dict(record)
-    for key in ("feature_names", "best_params", "search_space_as_params",
-                "leak_check", "invalid_row_rule_counts"):
+    for key in (
+        "feature_names",
+        "best_params",
+        "search_space_as_params",
+        "leak_check",
+        "invalid_row_rule_counts",
+    ):
         if key in flat:
             flat[key] = json.dumps(flat[key], default=str)
     flat["leak_check_passed"] = bool(record.get("leak_check", {}).get("passed", False))
@@ -305,13 +337,16 @@ def build_conclusions(runs_dir: Path | None = None) -> str:
     lines: list[str] = []
     lines.append("# ADR regression — experiment conclusions")
     lines.append("")
-    lines.append(f"Prediction point: **{PREDICTION_POINT}**. All metrics are reported in "
-                 "original ADR units on the held-out test set (predictions clipped at ≥ 0).")
+    lines.append(
+        f"Prediction point: **{PREDICTION_POINT}**. All metrics are reported in "
+        "original ADR units on the held-out test set (predictions clipped at ≥ 0)."
+    )
     lines.append("")
     lines.append("## Run matrix")
     lines.append("")
-    lines.append(f"- Runs logged: {len(runs_df)} ({len(ok)} successful, "
-                 f"{len(runs_df) - len(ok)} failed).")
+    lines.append(
+        f"- Runs logged: {len(runs_df)} ({len(ok)} successful, {len(runs_df) - len(ok)} failed)."
+    )
     lines.append(f"- Variants: {', '.join(runs_df['variant'].unique())}")
     lines.append(f"- Models: {', '.join(str(m) for m in ok['model'].unique())}")
     lines.append("")
@@ -379,14 +414,14 @@ def build_conclusions(runs_dir: Path | None = None) -> str:
         before, after = row.get("before"), row.get("after")
         if pd.isna(before) or pd.isna(after):
             continue
-        lines.append(
-            f"| {row.name} | {before:.2f} | {after:.2f} | {before - after:+.2f} |"
-        )
+        lines.append(f"| {row.name} | {before:.2f} | {after:.2f} | {before - after:+.2f} |")
     lines.append("")
-    lines.append("A positive delta means the truncated (leak-free) feature set "
-                 "**lost** information; a negative delta means removing the "
-                 "post-booking data did not hurt (or actually improved) the "
-                 "heterogeneous prediction on the held-out test set.")
+    lines.append(
+        "A positive delta means the truncated (leak-free) feature set "
+        "**lost** information; a negative delta means removing the "
+        "post-booking data did not hurt (or actually improved) the "
+        "heterogeneous prediction on the held-out test set."
+    )
     lines.append("")
 
     # --- ADR == 0 sensitivity -------------------------------------------------
@@ -398,10 +433,14 @@ def build_conclusions(runs_dir: Path | None = None) -> str:
         lines.append("|---|---|---|")
         for _, row in sens.sort_values("rmse").iterrows():
             lines.append(f"| {row['variant']} | {row['model']} | {row['rmse']:.2f} |")
-        base = ok[
-            (ok["drop_adr_zero"] == False)  # noqa: E712
-            & (ok["model"] == sens["model"].iloc[0])
-        ].sort_values("rmse").iloc[0]
+        base = (
+            ok[
+                (ok["drop_adr_zero"] == False)  # noqa: E712
+                & (ok["model"] == sens["model"].iloc[0])
+            ]
+            .sort_values("rmse")
+            .iloc[0]
+        )
         lines.append("")
         lines.append(
             f"Comparable ADR==0-kept run: `{base['label']}` RMSE "
@@ -415,11 +454,15 @@ def build_conclusions(runs_dir: Path | None = None) -> str:
 
     lines.append("## Preprocessing decisions (measured evidence)")
     lines.append("")
-    lines.append("- Prediction point: booking creation; every column listed in "
-                 "`DROP_WITH_REASON` is excluded from the strict feature set.")
-    lines.append("- Learned transforms (imputer, rare-category fold, one-hot, scaler) "
-                 "are fit on training folds only, inside both CV folds and the "
-                 "final refit.")
+    lines.append(
+        "- Prediction point: booking creation; every column listed in "
+        "`DROP_WITH_REASON` is excluded from the strict feature set."
+    )
+    lines.append(
+        "- Learned transforms (imputer, rare-category fold, one-hot, scaler) "
+        "are fit on training folds only, inside both CV folds and the "
+        "final refit."
+    )
     lines.append("- ADR==0 rows are kept in the primary view (complimentary stays).")
     lines.append("- Invalid rows removed (per-rule counts logged per run).")
     lines.append("")
@@ -427,12 +470,14 @@ def build_conclusions(runs_dir: Path | None = None) -> str:
     lines.append("")
     lines.append("```")
     lines.append(".venv/bin/python -m hotel_booking.regression.run  # full matrix")
-    lines.append('.venv/bin/python main.py regression --variant after --models RandomForest')
+    lines.append(".venv/bin/python main.py regression --variant after --models RandomForest")
     lines.append(".venv/bin/python -m hotel_booking.reporting.report  # HTML report")
     lines.append("```")
     lines.append("")
-    lines.append("All runs logged in `outputs/results/regression/runs.csv` and one "
-                 "JSON per run in the same directory.")
+    lines.append(
+        "All runs logged in `outputs/results/regression/runs.csv` and one "
+        "JSON per run in the same directory."
+    )
     return "\n".join(lines) + "\n"
 
 

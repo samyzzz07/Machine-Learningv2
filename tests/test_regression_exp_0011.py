@@ -102,9 +102,7 @@ def test_cyclic_week_math_boundary_behavior_and_validation() -> None:
     assert dist_53_to_1 < dist_52_to_1
 
     # Calendar year-end boundary dates (2015-12-31 -> wk 53, 2016-01-01 -> wk 1, etc.).
-    boundary_df = pd.DataFrame(
-        {"date": ["2015-12-31", "2016-01-01", "2016-12-31", "2017-01-01"]}
-    )
+    boundary_df = pd.DataFrame({"date": ["2015-12-31", "2016-01-01", "2016-12-31", "2017-01-01"]})
     cal = derive_calendar_with_cyclic_week(boundary_df)
     assert list(cal["ArrivalDateWeekNumber"]) == [53, 1, 53, 1]
     assert np.isclose(cal.loc[0, "ArrivalWeekSin"], -np.sin(step_angle), atol=1e-12)

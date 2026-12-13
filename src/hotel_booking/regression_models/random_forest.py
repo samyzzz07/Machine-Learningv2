@@ -22,6 +22,7 @@ from sklearn.ensemble import RandomForestRegressor
 # checker that may not be present in all repository states).
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class ModelSpec:
     """Model specification for the regression experiment suite.
@@ -29,6 +30,7 @@ class ModelSpec:
     Mirrors the ModelSpec from models.shared.tuning.search so this module
     can be used standalone.
     """
+
     key: str
     make_estimator: Callable[[], Any]
     param_distributions: dict[str, Any] | None
@@ -51,6 +53,7 @@ def make_random_forest_regressor(seed: int = 42) -> Callable[[], Any]:
     Callable
         A callable that returns a configured RandomForestRegressor instance.
     """
+
     def _make() -> RandomForestRegressor:
         return RandomForestRegressor(
             n_estimators=200,
@@ -60,6 +63,7 @@ def make_random_forest_regressor(seed: int = 42) -> Callable[[], Any]:
             random_state=seed,
             n_jobs=-1,
         )
+
     return _make
 
 

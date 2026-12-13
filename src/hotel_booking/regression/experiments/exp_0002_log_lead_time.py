@@ -70,9 +70,7 @@ def _safe_log1p(values: Any) -> np.ndarray:
         raise ValueError(f"LeadTime contains {n_bad} non-finite values before log1p.")
     if (arr < 0).any():
         min_val = float(np.min(arr))
-        raise ValueError(
-            f"LeadTime contains negative values (min={min_val}); cannot apply log1p."
-        )
+        raise ValueError(f"LeadTime contains negative values (min={min_val}); cannot apply log1p.")
     return np.log1p(arr)
 
 
@@ -271,8 +269,7 @@ def format_exp_0002_markdown(
                 f"{row.cv_mae_mean:.4f} ± {row.cv_mae_std:.4f} | N/A |"
             )
             lines.append(
-                f"| {row.model} | CV R² | N/A | "
-                f"{row.cv_r2_mean:.4f} ± {row.cv_r2_std:.4f} | N/A |"
+                f"| {row.model} | CV R² | N/A | {row.cv_r2_mean:.4f} ± {row.cv_r2_std:.4f} | N/A |"
             )
     lines.append("")
     return "\n".join(lines)

@@ -88,9 +88,7 @@ def transform_target_log1p(y: Any) -> np.ndarray:
         raise ValueError(f"Target contains {n_bad} non-finite values before log1p.")
     if (arr < 0.0).any():
         min_val = float(np.min(arr))
-        raise ValueError(
-            f"Target contains negative values (min={min_val}); cannot apply log1p."
-        )
+        raise ValueError(f"Target contains negative values (min={min_val}); cannot apply log1p.")
     return np.log1p(arr)
 
 

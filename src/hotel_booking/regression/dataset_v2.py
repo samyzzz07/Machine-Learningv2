@@ -101,8 +101,8 @@ def clean_raw_without_dedup(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[st
     df["Children"] = pd.to_numeric(df["Children"], errors="raise").fillna(0)
 
     month_to_number = {calendar.month_name[m].lower(): m for m in range(1, 13)}
-    month_numbers = df["ArrivalDateMonth"].astype("string").str.strip().str.lower().map(
-        month_to_number
+    month_numbers = (
+        df["ArrivalDateMonth"].astype("string").str.strip().str.lower().map(month_to_number)
     )
     arrival_dates = pd.to_datetime(
         pd.DataFrame(

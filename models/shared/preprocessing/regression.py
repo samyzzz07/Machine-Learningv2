@@ -53,6 +53,7 @@ FORBIDDEN = [
 DERIVED = ["ArrivalDateYear", "ArrivalDateMonth"]
 FOLD_COLUMNS = ["Country", "Agent"]
 
+
 def add_arrival_features(df: pd.DataFrame) -> pd.DataFrame:
     """Derive ArrivalDateYear and ArrivalDateMonth from the date column."""
     if "date" not in df.columns:
@@ -73,6 +74,7 @@ def add_arrival_features(df: pd.DataFrame) -> pd.DataFrame:
     df["ArrivalDateMonth"] = dates.dt.month_name()
     return df
 
+
 def get_xy(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     """Return the approved features X and the target y (ADR)."""
     if df.columns.has_duplicates:
@@ -91,12 +93,14 @@ def get_xy(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
         raise ValueError(f"{TARGET} has {int(y.isna().sum())} missing values.")
     return X, y.rename(TARGET)
 
+
 def _whole_number_text(series: pd.Series) -> pd.Series:
     """Turn 9, 9.0 and '9' into the text '9'; missing stays missing."""
     nums = pd.to_numeric(series, errors="raise")
     if ((nums.dropna() % 1) != 0).any():
         raise ValueError(f"{series.name or 'column'} has non-whole numbers.")
     return nums.round().astype("Int64").astype("string")
+
 
 def validate_features(X: pd.DataFrame) -> None:
     """Raise a clear error unless X has exactly the approved features."""
@@ -138,6 +142,7 @@ def prepare_features(X: pd.DataFrame) -> pd.DataFrame:
         X[col] = text.fillna("Unknown")
 
     return X
+
 
 def build_preprocessor(scale_numeric: bool = False, min_frequency: int | None = 10) -> Pipeline:
     """Unfitted preprocessor. Nothing is learned until .fit() is called on training rows."""

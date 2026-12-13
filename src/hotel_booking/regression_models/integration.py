@@ -114,15 +114,19 @@ def create_random_forest_pipeline(
     ]
 
     # Build preprocessor
-    numeric_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler()),
-    ])
+    numeric_transformer = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
 
-    categorical_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-    ])
+    categorical_transformer = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]
+    )
 
     preprocessor = ColumnTransformer(
         transformers=[
@@ -132,17 +136,22 @@ def create_random_forest_pipeline(
     )
 
     # Create pipeline
-    pipeline = Pipeline(steps=[
-        ("prep", preprocessor),
-        ("model", RandomForestRegressor(
-            n_estimators=200,
-            max_depth=None,
-            max_features="sqrt",
-            min_samples_leaf=2,
-            random_state=seed,
-            n_jobs=-1,
-        )),
-    ])
+    pipeline = Pipeline(
+        steps=[
+            ("prep", preprocessor),
+            (
+                "model",
+                RandomForestRegressor(
+                    n_estimators=200,
+                    max_depth=None,
+                    max_features="sqrt",
+                    min_samples_leaf=2,
+                    random_state=seed,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
 
     return pipeline
 
@@ -218,35 +227,44 @@ def run_random_forest_experiment(
     ]
 
     # Build preprocessor
-    numeric_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler()),
-    ])
+    numeric_transformer = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
 
-    categorical_transformer = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-    ])
+    categorical_transformer = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]
+    )
 
     preprocessor = ColumnTransformer(
-       transformers=[
+        transformers=[
             ("num", numeric_transformer, NUMERIC_FEATURES),
             ("cat", categorical_transformer, CATEGORICAL_FEATURES),
         ]
     )
 
     # Base pipeline
-    base_pipeline = Pipeline(steps=[
-        ("prep", preprocessor),
-        ("model", RandomForestRegressor(
-            n_estimators=200,
-            max_depth=None,
-            max_features="sqrt",
-            min_samples_leaf=2,
-            random_state=seed,
-            n_jobs=-1,
-        )),
-    ])
+    base_pipeline = Pipeline(
+        steps=[
+            ("prep", preprocessor),
+            (
+                "model",
+                RandomForestRegressor(
+                    n_estimators=200,
+                    max_depth=None,
+                    max_features="sqrt",
+                    min_samples_leaf=2,
+                    random_state=seed,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
 
     if tune:
         # Hyperparameter search space

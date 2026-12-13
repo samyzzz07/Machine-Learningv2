@@ -75,12 +75,7 @@ def _can_stratify_adr_zero(y: pd.Series, test_size: float) -> bool:
     counts = np.bincount(is_zero, minlength=2)
     n_test = int(round(len(y) * test_size))
     n_train = len(y) - n_test
-    return bool(
-        counts[0] >= 2
-        and counts[1] >= 2
-        and n_test >= 2
-        and n_train >= 2
-    )
+    return bool(counts[0] >= 2 and counts[1] >= 2 and n_test >= 2 and n_train >= 2)
 
 
 def _validate_split_indices(

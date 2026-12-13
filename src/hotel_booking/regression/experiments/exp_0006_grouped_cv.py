@@ -578,14 +578,10 @@ def run_exp_0006(
                 "ordinary_kfold_source": ref["source_experiment"],
                 "ordinary_kfold_rmse_mean": float(ref["cv_rmse_mean"]),
                 "grouped_kfold_rmse_mean": float(rec["cv_rmse_mean"]),
-                "delta_rmse_grouped_minus_kfold": float(
-                    rec["cv_rmse_mean"] - ref["cv_rmse_mean"]
-                ),
+                "delta_rmse_grouped_minus_kfold": float(rec["cv_rmse_mean"] - ref["cv_rmse_mean"]),
                 "ordinary_kfold_mae_mean": float(ref["cv_mae_mean"]),
                 "grouped_kfold_mae_mean": float(rec["cv_mae_mean"]),
-                "delta_mae_grouped_minus_kfold": float(
-                    rec["cv_mae_mean"] - ref["cv_mae_mean"]
-                ),
+                "delta_mae_grouped_minus_kfold": float(rec["cv_mae_mean"] - ref["cv_mae_mean"]),
                 "ordinary_kfold_r2_mean": float(ref["cv_r2_mean"]),
                 "grouped_kfold_r2_mean": float(rec["cv_r2_mean"]),
                 "delta_r2_grouped_minus_kfold": float(rec["cv_r2_mean"] - ref["cv_r2_mean"]),

@@ -245,9 +245,7 @@ def load_historical_exp_0010_comparisons(
 
     data10 = json.loads(exp10_path.read_text(encoding="utf-8"))
     ref_digest = (
-        data10.get("cv_protocol", {})
-        .get("fold_verification", {})
-        .get("fold_assignment_digest")
+        data10.get("cv_protocol", {}).get("fold_verification", {}).get("fold_assignment_digest")
     )
     same_folds = ref_digest == et_record.get("fold_assignment_digest")
     by_base10 = {m["base_model"]: m for m in data10.get("models", [])}
@@ -277,17 +275,11 @@ def load_historical_exp_0010_comparisons(
         }
         entry: dict[str, Any] = {
             "delta_rmse": float(et_record["cv_rmse_mean"] - ref["cv_rmse_mean"]),
-            "pct_delta_rmse": float(
-                _pct_delta(et_record["cv_rmse_mean"], ref["cv_rmse_mean"])
-            ),
+            "pct_delta_rmse": float(_pct_delta(et_record["cv_rmse_mean"], ref["cv_rmse_mean"])),
             "delta_mse": float(et_record["cv_mse_mean"] - ref["cv_mse_mean"]),
-            "pct_delta_mse": float(
-                _pct_delta(et_record["cv_mse_mean"], ref["cv_mse_mean"])
-            ),
+            "pct_delta_mse": float(_pct_delta(et_record["cv_mse_mean"], ref["cv_mse_mean"])),
             "delta_mae": float(et_record["cv_mae_mean"] - ref["cv_mae_mean"]),
-            "pct_delta_mae": float(
-                _pct_delta(et_record["cv_mae_mean"], ref["cv_mae_mean"])
-            ),
+            "pct_delta_mae": float(_pct_delta(et_record["cv_mae_mean"], ref["cv_mae_mean"])),
             "delta_r2": float(et_record["cv_r2_mean"] - ref["cv_r2_mean"]),
             "same_fold_digest_verified": bool(same_folds),
         }

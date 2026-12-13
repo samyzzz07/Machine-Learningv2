@@ -57,6 +57,7 @@ def set_seed(seed: int) -> None:
     np.random.seed(seed)
     try:
         import torch
+
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
     except ImportError:
@@ -86,8 +87,9 @@ class ClusterAdder(BaseEstimator, TransformerMixin):
         Strategy for SimpleImputer applied before KMeans fit/predict.
     """
 
-    def __init__(self, n_clusters: int = 5, random_state: int = 123,
-                 imputer_strategy: str = "median"):
+    def __init__(
+        self, n_clusters: int = 5, random_state: int = 123, imputer_strategy: str = "median"
+    ):
         self.n_clusters = n_clusters
         self.random_state = random_state
         self.imputer_strategy = imputer_strategy
@@ -101,14 +103,11 @@ class ClusterAdder(BaseEstimator, TransformerMixin):
         self.imputer_ = SimpleImputer(strategy=self.imputer_strategy)
         X_imp = self.imputer_.fit_transform(X)
 
-        self.kmeans_ = (
-            KMeans(
-                n_clusters=self.n_clusters,
-                random_state=self.random_state,
-                n_init=10,
-            )
-            .fit(X_imp)
-        )
+        self.kmeans_ = KMeans(
+            n_clusters=self.n_clusters,
+            random_state=self.random_state,
+            n_init=10,
+        ).fit(X_imp)
         return self
 
     def transform(self, X):
@@ -249,14 +248,19 @@ def regressors(seed: int) -> dict[str, ModelSpec]:
         "MLP_small": ModelSpec(
             "MLP_small",
             lambda: MLPRegressor(
-                hidden_layer_sizes=(128, 64), max_iter=300, early_stopping=True, random_state=seed, shuffle=True, solver='adam'
+                hidden_layer_sizes=(128, 64),
+                max_iter=300,
+                early_stopping=True,
+                random_state=seed,
+                shuffle=True,
+                solver="adam",
             ),
             {
                 **PREPROCESS_PARAMS,
                 "model__hidden_layer_sizes": [(64, 32), (128, 64), (196, 96)],
                 "model__alpha": loguniform(1e-5, 1e-2),
-                "model__learning_rate": ['constant', 'invscaling', 'adaptive'],
-                "model__activation": ['tanh', 'relu'],
+                "model__learning_rate": ["constant", "invscaling", "adaptive"],
+                "model__activation": ["tanh", "relu"],
             },
             n_iter=8,
             cv=3,
@@ -265,14 +269,19 @@ def regressors(seed: int) -> dict[str, ModelSpec]:
         "MLP_deep": ModelSpec(
             "MLP_deep",
             lambda: MLPRegressor(
-                hidden_layer_sizes=(256, 128, 64), max_iter=300, early_stopping=True, random_state=seed, shuffle=True, solver='adam'
+                hidden_layer_sizes=(256, 128, 64),
+                max_iter=300,
+                early_stopping=True,
+                random_state=seed,
+                shuffle=True,
+                solver="adam",
             ),
             {
                 **PREPROCESS_PARAMS,
                 "model__hidden_layer_sizes": [(196, 96, 48), (256, 128, 64)],
                 "model__alpha": loguniform(1e-5, 1e-2),
-                "model__learning_rate": ['constant', 'invscaling', 'adaptive'],
-                "model__activation": ['tanh', 'relu'],
+                "model__learning_rate": ["constant", "invscaling", "adaptive"],
+                "model__activation": ["tanh", "relu"],
             },
             n_iter=10,
             cv=3,
@@ -326,9 +335,7 @@ def tune_model(
     X_use, y_use = X_train, y_train
     subsampled = 0
     if spec.subsample is not None and len(X_train) > spec.subsample:
-        idx = np.sort(
-            rng.choice(len(X_train), size=spec.subsample, replace=False)
-        )
+        idx = np.sort(rng.choice(len(X_train), size=spec.subsample, replace=False))
         X_use, y_use = X_train.iloc[idx], y_train[idx]
         subsampled = int(spec.subsample)
 
@@ -376,8 +383,10 @@ def tune_model(
 # Ensemble blending — combines top model predictions via weighted average.
 # ---------------------------------------------------------------------------
 
-def find_optimal_weights(predictions: np.ndarray, targets: np.ndarray,
-                         n_points: int = 101) -> tuple[float, float]:
+
+def find_optimal_weights(
+    predictions: np.ndarray, targets: np.ndarray, n_points: int = 101
+) -> tuple[float, float]:
     """Find optimal weights for blending two model predictions.
 
     Parameters
@@ -413,8 +422,9 @@ def find_optimal_weights(predictions: np.ndarray, targets: np.ndarray,
     return best_w, best_rmse
 
 
-def blend_predictions(predictions: np.ndarray, targets: np.ndarray,
-                      method: str = "optimal_weight") -> tuple[np.ndarray, dict]:
+def blend_predictions(
+    predictions: np.ndarray, targets: np.ndarray, method: str = "optimal_weight"
+) -> tuple[np.ndarray, dict]:
     """Blend model predictions to minimize RMSE.
 
     Parameters
@@ -465,8 +475,10 @@ def blend_predictions(predictions: np.ndarray, targets: np.ndarray,
 # Hyperband early-stopping hyperparameter search.
 # ---------------------------------------------------------------------------
 
-def _hyperband_evaluate(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
-                        seed: int, budget: float, variant: str) -> float:
+
+def _hyperband_evaluate(
+    spec: ModelSpec, X_train: Any, y_train: np.ndarray, seed: int, budget: float, variant: str
+) -> float:
     """Evaluate a single Hyperband configuration with given budget.
 
     Runs RandomizedSearchCV with n_iter=budget and returns the CV RMSE.
@@ -488,10 +500,16 @@ def _hyperband_evaluate(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
     return float(-clf.best_score_)
 
 
-def hyperband_search(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
-                     seed: int = 123, max_iter: int = 100,
-                     eta: int = 3, min_budget: float = 1.0,
-                     variant: str = "after") -> dict[str, Any]:
+def hyperband_search(
+    spec: ModelSpec,
+    X_train: Any,
+    y_train: np.ndarray,
+    seed: int = 123,
+    max_iter: int = 100,
+    eta: int = 3,
+    min_budget: float = 1.0,
+    variant: str = "after",
+) -> dict[str, Any]:
     """Run Hyperband early-stopping hyperparameter search.
 
     Hyperband adaptive resource allocation:
@@ -539,7 +557,7 @@ def hyperband_search(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
         cfg: dict[str, Any] = {}
         if spec.param_distributions:
             for k, v in spec.param_distributions.items():
-                if hasattr(v, 'rvs'):  # scipy distribution
+                if hasattr(v, "rvs"):  # scipy distribution
                     cfg[k] = float(v.rvs(rng))
                 elif isinstance(v, list):
                     cfg[k] = float(v[rng.integers(0, len(v))])
@@ -551,7 +569,7 @@ def hyperband_search(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
     best_rmse = float("inf")
     best_params: dict[str, Any] = {}
 
-    for cfg, rmse in results if 'results' in dir() else []:
+    for cfg, rmse in results if "results" in dir() else []:
         if rmse < best_rmse:
             best_rmse = rmse
             best_params = cfg
@@ -562,7 +580,7 @@ def hyperband_search(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
         # Evaluate all configs on current budget, keep top eta fraction
         results: list[tuple[dict[str, Any], float]] = []
         for cfg in configs:
-            rmse = _hyperband_evaluate(spec, X_train, y_train, seed, min_budget * (eta ** s), variant)
+            rmse = _hyperband_evaluate(spec, X_train, y_train, seed, min_budget * (eta**s), variant)
             results.append((cfg, rmse))
 
         # Sort by RMSE and keep top eta fraction
@@ -597,10 +615,15 @@ def hyperband_search(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
 # Seed sweep utility — runs models across multiple seeds and logs results.
 # ---------------------------------------------------------------------------
 
-def sweep_seeds(spec: ModelSpec, X_train: Any, y_train: np.ndarray,
-                seed_range: range = range(50),
-                variant: str = "after",
-                rseed: int = 123) -> dict[int, float]:
+
+def sweep_seeds(
+    spec: ModelSpec,
+    X_train: Any,
+    y_train: np.ndarray,
+    seed_range: range = range(50),
+    variant: str = "after",
+    rseed: int = 123,
+) -> dict[int, float]:
     """Run model training across a range of seeds and log validation performance.
 
     Parameters

@@ -87,9 +87,7 @@ def load_v2_train_xy(
     """Load ONLY the V2 training split (verified by filename and SHA-256) and return (X, y)."""
     path = Path(train_path)
     if "test" in path.name.lower():
-        raise ValueError(
-            f"Refusing to load test file '{path.name}' during CV training/evaluation."
-        )
+        raise ValueError(f"Refusing to load test file '{path.name}' during CV training/evaluation.")
     verify_v2_split_integrity(path, expected_role="train", metadata_path=metadata_path)
     df = pd.read_csv(path)
     return extract_v2_xy(df)

@@ -119,9 +119,7 @@ HGBR_OTHER_CATEGORICALS: tuple[str, ...] = tuple(
     c for c in TABULAR_CATEGORICAL_COLUMNS if c not in FOLD_COLUMNS
 )
 HGBR_FOLD_CATEGORICALS: tuple[str, ...] = tuple(FOLD_COLUMNS)
-HGBR_CAT_INDICES: list[int] = list(
-    range(len(TABULAR_NUMERIC_COLUMNS), len(TABULAR_ALL_COLUMNS))
-)
+HGBR_CAT_INDICES: list[int] = list(range(len(TABULAR_NUMERIC_COLUMNS), len(TABULAR_ALL_COLUMNS)))
 
 MODEL_ORDER: tuple[str, ...] = (
     "XGBRegressor",
@@ -568,8 +566,7 @@ def _compute_reference_comparisons(
                 for nv, rv in zip(rec["fold_rmse"], xgb_ref["fold_rmse"], strict=True)
             ]
             fold_mae_d = [
-                float(nv - rv)
-                for nv, rv in zip(rec["fold_mae"], xgb_ref["fold_mae"], strict=True)
+                float(nv - rv) for nv, rv in zip(rec["fold_mae"], xgb_ref["fold_mae"], strict=True)
             ]
             vs_xgb_ref[name] = {
                 "delta_rmse": float(rec["cv_rmse_mean"] - xgb_ref["cv_rmse_mean"]),

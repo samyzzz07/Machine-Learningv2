@@ -111,8 +111,7 @@ def run_smoke_test() -> None:
     if module_root is not None:
         _check(
             Path(module_root).resolve() == REPO_ROOT.resolve(),
-            f"Module REPO_ROOT ({module_root}) differs from this script's repo root "
-            f"({REPO_ROOT}).",
+            f"Module REPO_ROOT ({module_root}) differs from this script's repo root ({REPO_ROOT}).",
         )
 
     # ---- dataset path consistency -----------------------------------------

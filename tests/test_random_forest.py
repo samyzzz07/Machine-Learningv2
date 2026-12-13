@@ -226,10 +226,12 @@ class TestRandomForestModelBehavior:
         """Create sample data with only numeric features for testing."""
         np.random.seed(42)
         n_samples = 100
-        X = pd.DataFrame({
-            "feature1": np.random.randn(n_samples),
-            "feature2": np.random.randn(n_samples),
-        })
+        X = pd.DataFrame(
+            {
+                "feature1": np.random.randn(n_samples),
+                "feature2": np.random.randn(n_samples),
+            }
+        )
         y = 2 * X["feature1"] + np.random.randn(n_samples) * 0.1
         return X, y
 
@@ -238,11 +240,13 @@ class TestRandomForestModelBehavior:
         """Create sample data with categorical features."""
         np.random.seed(42)
         n_samples = 100
-        X = pd.DataFrame({
-            "feature1": np.random.randn(n_samples),
-            "feature2": np.random.randn(n_samples),
-            "category": np.random.choice(["A", "B", "C"], n_samples),
-        })
+        X = pd.DataFrame(
+            {
+                "feature1": np.random.randn(n_samples),
+                "feature2": np.random.randn(n_samples),
+                "category": np.random.choice(["A", "B", "C"], n_samples),
+            }
+        )
         y = 2 * X["feature1"] + np.random.randn(n_samples) * 0.1
         return X, y
 
@@ -262,7 +266,9 @@ class TestRandomForestModelBehavior:
         assert len(predictions) == 5
         assert all(isinstance(p, (float, np.floating)) for p in predictions)
 
-    def test_predictions_are_reproducible(self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
+    def test_predictions_are_reproducible(
+        self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]
+    ) -> None:
         """Test that predictions are reproducible with the same seed."""
         X, y = numeric_sample_data
         model1 = get_random_forest_model(seed=42)
@@ -298,10 +304,12 @@ class TestRandomForestModelBehavior:
         from sklearn.compose import ColumnTransformer
         from sklearn.pipeline import Pipeline
 
-        X = pd.DataFrame({
-            "num_feat": [1.0, 2.0, 3.0, 4.0, 5.0],
-            "cat_feat": ["A", "B", "A", "C", "B"],
-        })
+        X = pd.DataFrame(
+            {
+                "num_feat": [1.0, 2.0, 3.0, 4.0, 5.0],
+                "cat_feat": ["A", "B", "A", "C", "B"],
+            }
+        )
         y = pd.Series([10, 20, 15, 25, 30])
 
         # Create pipeline with one-hot encoder
@@ -311,10 +319,12 @@ class TestRandomForestModelBehavior:
                 ("num", "passthrough", ["num_feat"]),
             ]
         )
-        pipeline = Pipeline([
-            ("prep", preprocessor),
-            ("model", get_random_forest_model(seed=42)),
-        ])
+        pipeline = Pipeline(
+            [
+                ("prep", preprocessor),
+                ("model", get_random_forest_model(seed=42)),
+            ]
+        )
 
         pipeline.fit(X, y)
         pred = pipeline.predict(X)
@@ -325,17 +335,21 @@ class TestRandomForestModelBehavior:
         from sklearn.impute import SimpleImputer
         from sklearn.pipeline import Pipeline
 
-        X = pd.DataFrame({
-            "feat1": [1.0, 2.0, np.nan, 4.0, 5.0],
-            "feat2": [10.0, np.nan, 30.0, 40.0, 50.0],
-        })
+        X = pd.DataFrame(
+            {
+                "feat1": [1.0, 2.0, np.nan, 4.0, 5.0],
+                "feat2": [10.0, np.nan, 30.0, 40.0, 50.0],
+            }
+        )
         y = pd.Series([10, 20, 30, 40, 50])
 
         # Create pipeline with imputer
-        pipeline = Pipeline([
-            ("imputer", SimpleImputer(strategy="median")),
-            ("model", get_random_forest_model(seed=42)),
-        ])
+        pipeline = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="median")),
+                ("model", get_random_forest_model(seed=42)),
+            ]
+        )
 
         pipeline.fit(X, y)
         pred = pipeline.predict(X)
@@ -344,10 +358,12 @@ class TestRandomForestModelBehavior:
 
     def test_model_works_with_pandas_dataframe(self) -> None:
         """Test that the model works with pandas DataFrame input."""
-        X = pd.DataFrame({
-            "col1": range(100),
-            "col2": range(100, 200),
-        })
+        X = pd.DataFrame(
+            {
+                "col1": range(100),
+                "col2": range(100, 200),
+            }
+        )
         y = pd.Series(range(100))
 
         model = get_random_forest_model(seed=42)
@@ -365,7 +381,9 @@ class TestRandomForestModelBehavior:
         pred = model.predict(X[:10])
         assert len(pred) == 10
 
-    def test_model_has_feature_importances(self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
+    def test_model_has_feature_importances(
+        self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]
+    ) -> None:
         """Test that the model provides feature importances after fitting."""
         X, y = numeric_sample_data
         model = get_random_forest_model(seed=42)
@@ -473,10 +491,12 @@ class TestModelSpecCompatibility:
         """Test that ModelSpec can be used with RandomizedSearchCV."""
         from sklearn.model_selection import RandomizedSearchCV
 
-        X = pd.DataFrame({
-            "feat1": np.random.randn(100),
-            "feat2": np.random.randn(100),
-        })
+        X = pd.DataFrame(
+            {
+                "feat1": np.random.randn(100),
+                "feat2": np.random.randn(100),
+            }
+        )
         y = np.random.randn(100)
 
         spec = ModelSpec(

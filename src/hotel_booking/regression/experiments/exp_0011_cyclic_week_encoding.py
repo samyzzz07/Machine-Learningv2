@@ -502,12 +502,10 @@ def _compute_comparisons(
             if cand is None:
                 continue
             fold_rmse_d = [
-                float(nv - rv)
-                for nv, rv in zip(cand["fold_rmse"], ref_a["fold_rmse"], strict=True)
+                float(nv - rv) for nv, rv in zip(cand["fold_rmse"], ref_a["fold_rmse"], strict=True)
             ]
             fold_mae_d = [
-                float(nv - rv)
-                for nv, rv in zip(cand["fold_mae"], ref_a["fold_mae"], strict=True)
+                float(nv - rv) for nv, rv in zip(cand["fold_mae"], ref_a["fold_mae"], strict=True)
             ]
             deltas_vs_a[model_name][cond] = {
                 "delta_rmse": float(cand["cv_rmse_mean"] - ref_a["cv_rmse_mean"]),

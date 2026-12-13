@@ -160,9 +160,7 @@ def evaluate_xgboost_baseline(
     fold_mae = (-cv_out["test_mae"]).astype(float)
     fold_r2 = cv_out["test_r2"].astype(float)
     fold_fit_time = cv_out["fit_time"].astype(float)
-    effective_params = _extract_effective_xgb_params(
-        cv_out["estimator"][0].named_steps["model"]
-    )
+    effective_params = _extract_effective_xgb_params(cv_out["estimator"][0].named_steps["model"])
 
     summary_row = {
         "model": MODEL_NAME,
@@ -194,9 +192,7 @@ def _load_exp_0001_baselines(journal_dir: Path) -> dict[str, dict[str, Any]]:
         return {}
     payload = json.loads(snap_path.read_text(encoding="utf-8"))
     return {
-        m["model"]: m
-        for m in payload.get("models", [])
-        if m.get("model") in COMPARISON_BASELINES
+        m["model"]: m for m in payload.get("models", []) if m.get("model") in COMPARISON_BASELINES
     }
 
 
@@ -277,9 +273,7 @@ def _build_reasoning(
         d_rmse = xgb_record["cv_rmse_mean"] - base["cv_rmse_mean"]
         d_mae = xgb_record["cv_mae_mean"] - base["cv_mae_mean"]
         d_r2 = xgb_record["cv_r2_mean"] - base["cv_r2_mean"]
-        deltas.append(
-            f"vs {name}: ΔRMSE={d_rmse:+.4f}, ΔMAE={d_mae:+.4f}, ΔR²={d_r2:+.4f}"
-        )
+        deltas.append(f"vs {name}: ΔRMSE={d_rmse:+.4f}, ΔMAE={d_mae:+.4f}, ΔR²={d_r2:+.4f}")
     delta_text = f" ({'; '.join(deltas)})" if deltas else ""
     return (
         f"Untuned XGBRegressor (xgboost=={xgboost.__version__}) achieved 5-fold CV RMSE "

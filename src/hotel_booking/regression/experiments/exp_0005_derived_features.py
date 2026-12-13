@@ -98,9 +98,7 @@ def _compute_derived_totals(values: Any) -> np.ndarray:
     return np.column_stack([total_nights, total_guests])
 
 
-def _derived_feature_names_out(
-    transformer: FunctionTransformer, input_features: Any
-) -> np.ndarray:
+def _derived_feature_names_out(transformer: FunctionTransformer, input_features: Any) -> np.ndarray:
     del transformer, input_features
     return np.asarray(DERIVED_FEATURE_NAMES, dtype=object)
 

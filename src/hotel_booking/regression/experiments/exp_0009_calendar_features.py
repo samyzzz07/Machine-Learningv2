@@ -149,9 +149,7 @@ def _extract_day_of_week(date_frame: pd.DataFrame) -> pd.DataFrame:
     return cal[list(CALENDAR_CATEGORICAL_NAMES)]
 
 
-def _day_of_week_names_out(
-    transformer: FunctionTransformer, input_features: Any
-) -> np.ndarray:
+def _day_of_week_names_out(transformer: FunctionTransformer, input_features: Any) -> np.ndarray:
     del transformer, input_features
     return np.asarray(CALENDAR_CATEGORICAL_NAMES, dtype=object)
 

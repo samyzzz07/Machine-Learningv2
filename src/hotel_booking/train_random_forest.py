@@ -87,12 +87,18 @@ def build_preprocessor(
             ("num", Pipeline(numeric_steps), NUMERIC_FEATURES),
             (
                 "cat_other",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=True, min_frequency=min_frequency),
+                OneHotEncoder(
+                    handle_unknown="ignore", sparse_output=True, min_frequency=min_frequency
+                ),
                 other_categoricals,
             ),
             (
                 "cat_fold",
-                OneHotEncoder(handle_unknown="infrequent_if_exist", sparse_output=True, min_frequency=min_frequency),
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist",
+                    sparse_output=True,
+                    min_frequency=min_frequency,
+                ),
                 fold_columns,
             ),
         ]
@@ -246,7 +252,7 @@ def evaluate_model(
     }
 
     print(f"\n  Evaluation Results:")
-    print(f"  {'='*40}")
+    print(f"  {'=' * 40}")
     print(f"  RMSE:           {rmse:.2f}")
     print(f"  MAE:            {mae:.2f}")
     print(f"  R²:             {r2:.4f}")
@@ -360,7 +366,7 @@ def train(
         "output_dir": str(output_dir),
     }
 
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"Training complete!")
     print(f"  Total time: {total_time:.2f}s")
     print(f"  Output directory: {output_dir}")
@@ -477,9 +483,9 @@ Examples:
         )
 
         if not args.no_pretty_print:
-            print(f"\n{'='*50}")
+            print(f"\n{'=' * 50}")
             print("SUMMARY")
-            print(f"{'='*50}")
+            print(f"{'=' * 50}")
             print(f"Model: RandomForestRegressor")
             print(f"Seed: {results['seed']}")
             print(f"n_estimators: {args.n_estimators}")
@@ -493,7 +499,7 @@ Examples:
             print(f"R²: {results['metrics']['r2']:.4f}")
             print(f"Total time: {results['total_time_seconds']:.2f}s")
 
-            if results['model_path']:
+            if results["model_path"]:
                 print(f"\nModel saved to: {results['model_path']}")
 
         return 0
@@ -501,6 +507,7 @@ Examples:
     except Exception as e:
         print(f"\nError during training: {e}")
         import traceback
+
         traceback.print_exc()
         return 1
 

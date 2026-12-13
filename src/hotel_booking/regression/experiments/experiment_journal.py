@@ -129,7 +129,7 @@ def _run_git(args: list[str], cwd: Path = REPO_ROOT) -> str | None:
             timeout=5,
         )
         return proc.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return None
 
 
@@ -147,9 +147,7 @@ def capture_reproducibility_context(
     git_porcelain = _run_git(["status", "--porcelain"], cwd=repo_root)
     git_dirty = None if git_porcelain is None else bool(git_porcelain)
 
-    dataset_sha256 = (
-        _file_sha256(dataset_path) if dataset_path and dataset_path.is_file() else None
-    )
+    dataset_sha256 = _file_sha256(dataset_path) if dataset_path and dataset_path.is_file() else None
     split_sha256 = _file_sha256(split_path) if split_path and split_path.is_file() else None
 
     package_versions: dict[str, str | None] | None = None
@@ -201,9 +199,7 @@ def validate_experiment_record(record: dict[str, Any]) -> None:
 
     provenance = record.get("provenance")
     if provenance not in VALID_PROVENANCES:
-        raise ValueError(
-            f"Invalid provenance {provenance!r}; expected one of {VALID_PROVENANCES}."
-        )
+        raise ValueError(f"Invalid provenance {provenance!r}; expected one of {VALID_PROVENANCES}.")
 
     for text_field in ("timestamp", "hypothesis", "decision", "reasoning"):
         val = record.get(text_field)
@@ -277,9 +273,7 @@ def _validate_model_entry(
         value = entry.get(key)
         if value is None:
             if require_metrics:
-                raise ValueError(
-                    f"Model '{model_name}' is missing required metric '{key}'."
-                )
+                raise ValueError(f"Model '{model_name}' is missing required metric '{key}'.")
             continue
         if not _is_finite_number(value):
             raise ValueError(
