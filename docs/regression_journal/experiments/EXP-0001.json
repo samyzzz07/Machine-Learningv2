@@ -1,0 +1,421 @@
+{
+  "experiment_id": "EXP-0001",
+  "timestamp": "2026-12-01T20:55:33",
+  "recorded_at": "2026-12-01T23:05:32",
+  "provenance": "recovered_from_artifacts",
+  "stage": "baseline_comparison",
+  "status": "reference",
+  "hypothesis": "Establish an untuned 5-fold CV baseline across six representative regressor families using Version 1 leakage-free preprocessing on the cleaned City Hotel (H2) dataset.",
+  "changes": [
+    "Initial Version 1 baseline reference (no changes relative to Version 1 defaults)."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 deduplicated rows).",
+    "Split: 80/20 stratified on ADR == 0 (seed=42); held-out 10,610 test rows untouched.",
+    "Validation: 5-fold KFold(shuffle=True, random_state=42) on 42,440 training rows.",
+    "Preprocessing fitted strictly inside each CV fold; no hyperparameter tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1",
+    "module": "models/shared/preprocessing/regression.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "KFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false
+  },
+  "reproducibility": {
+    "git_commit": "06f412eb560f404a47279bedb7cc16fdd4c45db8",
+    "git_commit_short": "06f412e",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": null,
+    "platform": null,
+    "package_versions": null,
+    "historical_note": "Recovered from existing baseline_v1_cv_results.json and train_test_split_v1.json; runtime Python/OS/package versions were not recorded in the original artifact and are intentionally left null."
+  },
+  "models": [
+    {
+      "model": "RandomForestRegressor",
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "cv_rmse_mean": 18.710762476682696,
+      "cv_rmse_std": 0.2839557161951692,
+      "cv_mae_mean": 10.630744703085174,
+      "cv_mae_std": 0.17686013209941376,
+      "cv_r2_mean": 0.801859421309597,
+      "cv_r2_std": 0.00889595523113073,
+      "fit_time_mean_s": 93.51757588386536,
+      "total_cv_time_s": 469.0917162000005,
+      "fold_rmse": [
+        18.833379234356205,
+        18.368997319149948,
+        19.184274713039915,
+        18.669463132320413,
+        18.497697984547006
+      ],
+      "fold_mae": [
+        10.707188298687909,
+        10.561077105175853,
+        10.940104798414293,
+        10.469095393796282,
+        10.476257919351536
+      ],
+      "fold_r2": [
+        0.794820932001943,
+        0.8115618203007566,
+        0.7880727401175252,
+        0.8072175607280114,
+        0.8076240533997483
+      ],
+      "fold_fit_time_s": [
+        95.8986508846283,
+        107.16166830062866,
+        90.21707534790039,
+        85.12054586410522,
+        89.18993902206421
+      ]
+    },
+    {
+      "model": "GradientBoostingRegressor",
+      "estimator_class": "GradientBoostingRegressor",
+      "estimator_params": {
+        "alpha": 0.9,
+        "ccp_alpha": 0.0,
+        "criterion": "deprecated",
+        "init": null,
+        "learning_rate": 0.1,
+        "loss": "squared_error",
+        "max_depth": 3,
+        "max_features": null,
+        "max_leaf_nodes": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "n_estimators": 100,
+        "n_iter_no_change": null,
+        "random_state": 42,
+        "subsample": 1.0,
+        "tol": 0.0001,
+        "validation_fraction": 0.1,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "cv_rmse_mean": 21.90811026122838,
+      "cv_rmse_std": 0.1408059662727721,
+      "cv_mae_mean": 15.173184022057848,
+      "cv_mae_std": 0.18193071415632792,
+      "cv_r2_mean": 0.7284667366159233,
+      "cv_r2_std": 0.007631653019302718,
+      "fit_time_mean_s": 7.663007974624634,
+      "total_cv_time_s": 39.105646400003025,
+      "fold_rmse": [
+        22.008925744947945,
+        21.914948424439366,
+        21.980113069413527,
+        21.63443637402987,
+        22.00212769331119
+      ],
+      "fold_mae": [
+        15.280797453846134,
+        15.089940728518638,
+        15.349329306780247,
+        14.854004579818854,
+        15.291848041325359
+      ],
+      "fold_r2": [
+        0.7197960585414693,
+        0.7317875676981664,
+        0.7218007865577808,
+        0.7411220963907901,
+        0.7278271738914104
+      ],
+      "fold_fit_time_s": [
+        7.688239574432373,
+        8.564766645431519,
+        6.376006364822388,
+        7.30231499671936,
+        8.38371229171753
+      ]
+    },
+    {
+      "model": "Ridge",
+      "estimator_class": "Ridge",
+      "estimator_params": {
+        "alpha": 1.0,
+        "copy_X": true,
+        "fit_intercept": true,
+        "max_iter": null,
+        "positive": false,
+        "random_state": 42,
+        "solver": "auto",
+        "tol": 0.0001
+      },
+      "cv_rmse_mean": 22.556498730554033,
+      "cv_rmse_std": 0.2242982858160312,
+      "cv_mae_mean": 15.28501061177189,
+      "cv_mae_std": 0.19800876619445953,
+      "cv_r2_mean": 0.7121368309601475,
+      "cv_r2_std": 0.009315460005133676,
+      "fit_time_mean_s": 0.6308031558990479,
+      "total_cv_time_s": 3.5298141999992367,
+      "fold_rmse": [
+        22.808449461936796,
+        22.32958725795936,
+        22.45877831368401,
+        22.343449993046203,
+        22.84222862614378
+      ],
+      "fold_mae": [
+        15.511886121834888,
+        15.034229565667092,
+        15.37034626430081,
+        15.063895022936698,
+        15.444696084119967
+      ],
+      "fold_r2": [
+        0.6990682056078101,
+        0.7215421984627639,
+        0.7095520536649752,
+        0.7238759232225096,
+        0.7066457738426782
+      ],
+      "fold_fit_time_s": [
+        0.6039462089538574,
+        0.5861752033233643,
+        0.6554274559020996,
+        0.6428601741790771,
+        0.6656067371368408
+      ]
+    },
+    {
+      "model": "LinearRegression",
+      "estimator_class": "LinearRegression",
+      "estimator_params": {
+        "copy_X": true,
+        "fit_intercept": true,
+        "n_jobs": null,
+        "positive": false,
+        "tol": 1e-06
+      },
+      "cv_rmse_mean": 22.559594266419104,
+      "cv_rmse_std": 0.22293075573648163,
+      "cv_mae_mean": 15.287547906408943,
+      "cv_mae_std": 0.1972797758584478,
+      "cv_r2_mean": 0.7120587991979901,
+      "cv_r2_std": 0.009276429751858172,
+      "fit_time_mean_s": 0.6818094730377198,
+      "total_cv_time_s": 3.795651899999939,
+      "fold_rmse": [
+        22.80844767432318,
+        22.33173501585191,
+        22.46269007517573,
+        22.350192088543388,
+        22.844906478201306
+      ],
+      "fold_mae": [
+        15.514554777029426,
+        15.038114170518414,
+        15.372321976414382,
+        15.067010880975785,
+        15.445737727106716
+      ],
+      "fold_r2": [
+        0.6990682527789038,
+        0.7214886292949956,
+        0.7094508672138111,
+        0.72370925820249,
+        0.7065769884997504
+      ],
+      "fold_fit_time_s": [
+        0.6949310302734375,
+        0.7867438793182373,
+        0.6515653133392334,
+        0.6279125213623047,
+        0.6478946208953857
+      ]
+    },
+    {
+      "model": "DecisionTreeRegressor",
+      "estimator_class": "DecisionTreeRegressor",
+      "estimator_params": {
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": null,
+        "max_leaf_nodes": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "random_state": 42,
+        "splitter": "best"
+      },
+      "cv_rmse_mean": 24.387408521596562,
+      "cv_rmse_std": 0.4091000449192213,
+      "cv_mae_mean": 13.0067433738897,
+      "cv_mae_std": 0.15658164373259978,
+      "cv_r2_mean": 0.6634699248315995,
+      "cv_r2_std": 0.013753880698281259,
+      "fit_time_mean_s": 4.901119375228882,
+      "total_cv_time_s": 24.898264600000402,
+      "fold_rmse": [
+        24.108438476128693,
+        24.564913767365198,
+        25.03671710655576,
+        24.392604695557676,
+        23.83436856237547
+      ],
+      "fold_mae": [
+        13.054425856110589,
+        13.042302929065123,
+        13.239993281832055,
+        12.933825765225977,
+        12.76316903721475
+      ],
+      "fold_r2": [
+        0.6637868365706384,
+        0.6630010974024887,
+        0.6390468652758347,
+        0.6709058458584085,
+        0.680608979050627
+      ],
+      "fold_fit_time_s": [
+        4.751456260681152,
+        6.123409748077393,
+        4.616678476333618,
+        4.690624952316284,
+        4.323427438735962
+      ]
+    },
+    {
+      "model": "DummyRegressor",
+      "estimator_class": "DummyRegressor",
+      "estimator_params": {
+        "constant": null,
+        "quantile": null,
+        "strategy": "mean"
+      },
+      "cv_rmse_mean": 42.05998002726223,
+      "cv_rmse_std": 0.3730119907599925,
+      "cv_mae_mean": 31.870153404712397,
+      "cv_mae_std": 0.2603327527310934,
+      "cv_r2_mean": -0.0003729425589239721,
+      "cv_r2_std": 0.0004199113221699508,
+      "fit_time_mean_s": 0.40920491218566896,
+      "total_cv_time_s": 2.5766435000005004,
+      "fold_rmse": [
+        41.57973492780309,
+        42.316326501547096,
+        41.672882141959306,
+        42.54273193564685,
+        42.18822462935477
+      ],
+      "fold_mae": [
+        31.471295024477644,
+        32.00015475123831,
+        31.656788880262628,
+        32.134546336511775,
+        32.08798203107164
+      ],
+      "fold_r2": [
+        -9.206696862418262e-05,
+        -3.204681243462737e-05,
+        -7.2047360335503186e-06,
+        -0.0010472175806999218,
+        -0.0006861766968275784
+      ],
+      "fold_fit_time_s": [
+        0.3641700744628906,
+        0.3281552791595459,
+        0.3639538288116455,
+        0.5958595275878906,
+        0.39388585090637207
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Register as locked Version 1 reference baseline (no model selection yet)",
+  "reasoning": "All trained baseline models outperformed DummyRegressor on 5-fold training CV; RandomForestRegressor achieved the lowest untuned CV RMSE (18.7108 \u00b1 0.2840, MAE 10.6307 \u00b1 0.1769, R\u00b2 0.8019 \u00b1 0.0089) compared to DummyRegressor (42.0600 \u00b1 0.3730). Held-out test set remains untouched; future preprocessing and tuning experiments will be compared directly against this reference.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_json": "outputs/results/regression/baseline_v1_cv_results.json",
+    "results_csv": "outputs/results/regression/baseline_v1_cv_results.csv",
+    "comparison_md": "outputs/results/regression/baseline_v1_comparison.md",
+    "figures": [
+      "outputs/results/regression/figures/cv_mae_comparison.pdf",
+      "outputs/results/regression/figures/cv_mae_comparison.png",
+      "outputs/results/regression/figures/cv_r2_comparison.pdf",
+      "outputs/results/regression/figures/cv_r2_comparison.png",
+      "outputs/results/regression/figures/cv_rmse_comparison.pdf",
+      "outputs/results/regression/figures/cv_rmse_comparison.png",
+      "outputs/results/regression/figures/fit_time_comparison.pdf",
+      "outputs/results/regression/figures/fit_time_comparison.png"
+    ]
+  }
+}

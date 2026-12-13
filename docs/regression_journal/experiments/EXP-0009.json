@@ -1,0 +1,619 @@
+{
+  "experiment_id": "EXP-0009",
+  "timestamp": "2026-12-02T20:03:28",
+  "recorded_at": "2026-12-02T20:03:28",
+  "provenance": "recorded_automatically",
+  "stage": "preprocessing",
+  "status": "completed",
+  "hypothesis": "Adding booking-time calendar features derived from arrival date (ArrivalDateWeekNumber, ArrivalDateDayOfMonth, ArrivalDayOfWeek) will capture intra-month seasonality and day-of-week pricing patterns, improving CV RMSE and MAE for XGBRegressor and RandomForestRegressor on fixed EXP-0006 grouped folds.",
+  "changes": [
+    "Added isolated EXP-0009 preprocessor extending EXP-0005 (V1 + TotalNights/TotalGuests) with ArrivalDateWeekNumber (SQL Server DATEPART(wk) formula, 100% match to raw H2.csv), ArrivalDateDayOfMonth (1..31), and one-hot ArrivalDayOfWeek (Monday..Sunday).",
+    "Compared V1 + Derived vs. V1 + Derived + Calendar for XGBRegressor and RandomForestRegressor on the exact fixed EXP-0006 5-fold GroupKFold splits."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units; MSE in ADR\u00b2; ADR == 0 rows retained).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 rows; unmodified).",
+    "Split: Locked 80/20 split (train=42440, test=10610 untouched, seed=42).",
+    "Validation: Exact EXP-0006 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) grouped strictly by the 19 V1 features (groups not redefined).",
+    "Shared models/shared/preprocessing/regression.py unmodified; no hyperparameter tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_plus_derived_totals_plus_calendar",
+    "base_version": "v1_plus_derived_totals",
+    "v1_module": "models/shared/preprocessing/regression.py",
+    "derived_module": "src/hotel_booking/regression/exp_0005_derived_features.py",
+    "calendar_module": "src/hotel_booking/regression/exp_0009_calendar_features.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "derived_features": [
+      "TotalNights",
+      "TotalGuests"
+    ],
+    "calendar_features_added": {
+      "cal_num__ArrivalDateWeekNumber": "SQL Server DATEPART(wk, date): strftime('%U') + (0 if Jan 1 is Sun else 1), verified 100.0% match to raw H2.csv ArrivalDateWeekNumber",
+      "cal_num__ArrivalDateDayOfMonth": "date.dt.day (1..31)",
+      "cal_dow__ArrivalDayOfWeek": "date.dt.day_name() one-hot encoded (7 days)"
+    },
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "GroupKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false,
+    "fold_verification": {
+      "splitter": "GroupKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 42,
+      "group_key": "exact_19_approved_v1_features_canonical_tuple",
+      "target_excluded_from_group_key": true,
+      "derived_features_excluded_from_group_key": true,
+      "n_train_rows": 42440,
+      "n_unique_groups": 40011,
+      "n_duplicate_feature_groups": 1897,
+      "n_rows_in_duplicate_groups": 4326,
+      "zero_group_overlap_verified": true,
+      "exact_single_validation_coverage_verified": true,
+      "identical_folds_shared_across_all_configs": true,
+      "fold_assignment_digest": "939b68677866cd41",
+      "folds": [
+        {
+          "fold": 1,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32008,
+          "n_val_groups": 8003,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "a3a79ad478b6ef77"
+        },
+        {
+          "fold": 2,
+          "n_train_rows": 33967,
+          "n_val_rows": 8473,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "571db7eca2151d06"
+        },
+        {
+          "fold": 3,
+          "n_train_rows": 33974,
+          "n_val_rows": 8466,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "359e2c4839f6b14d"
+        },
+        {
+          "fold": 4,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "7d265e7e35e7fce8"
+        },
+        {
+          "fold": 5,
+          "n_train_rows": 33931,
+          "n_val_rows": 8509,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "e43fbab6d58f5133"
+        }
+      ]
+    }
+  },
+  "calendar_deltas_vs_v1_derived": {
+    "XGBRegressor": {
+      "delta_rmse": -1.1541998505668225,
+      "pct_delta_rmse": -6.4352600823128405,
+      "delta_mse": -39.97956007197115,
+      "pct_delta_mse": -12.418591966609235,
+      "delta_mae": -1.0416606598125675,
+      "pct_delta_mae": -9.107100778912704,
+      "delta_r2": 0.022589627737460205,
+      "fold_rmse_deltas": [
+        -1.1004784881025742,
+        -0.7862144289958337,
+        -1.4885237442679315,
+        -1.288569718850038,
+        -1.1072128726177155
+      ],
+      "n_folds_improved_rmse": 5,
+      "fold_mae_deltas": [
+        -1.0818049468816717,
+        -0.809286412902086,
+        -1.2184995806168626,
+        -1.1007784978869477,
+        -0.9979338607752766
+      ],
+      "n_folds_improved_mae": 5,
+      "n_folds_total": 5
+    },
+    "RandomForestRegressor": {
+      "delta_rmse": -1.4588469977318042,
+      "pct_delta_rmse": -7.932068618117347,
+      "delta_mse": -51.371375988243415,
+      "pct_delta_mse": -15.157645831296868,
+      "delta_mae": -1.4697586006059051,
+      "pct_delta_mae": -13.78525494125237,
+      "delta_r2": 0.029064734733461384,
+      "fold_rmse_deltas": [
+        -1.4635899180387284,
+        -1.476601207428125,
+        -1.6142665055631902,
+        -1.4667531961840226,
+        -1.2730241614449618
+      ],
+      "n_folds_improved_rmse": 5,
+      "fold_mae_deltas": [
+        -1.449933978048266,
+        -1.46829260329147,
+        -1.450225563377554,
+        -1.5542995221990648,
+        -1.426041336113169
+      ],
+      "n_folds_improved_mae": 5,
+      "n_folds_total": 5
+    }
+  },
+  "exp_0006_reproduction_check": {
+    "XGBRegressor": {
+      "exp_0006_rmse_mean": 17.935558715631608,
+      "exp_0009_baseline_rmse_mean": 17.935558715631608,
+      "max_abs_fold_rmse_diff": 0.0,
+      "reproduces_exp_0006": true
+    },
+    "RandomForestRegressor": {
+      "exp_0006_rmse_mean": 18.391759677919392,
+      "exp_0009_baseline_rmse_mean": 18.391759677919392,
+      "max_abs_fold_rmse_diff": 0.0,
+      "reproduces_exp_0006": true
+    }
+  },
+  "reproducibility": {
+    "git_commit": "3ebd703d6bba41afc1b1a7e871fc4c0a01fd3460",
+    "git_commit_short": "3ebd703",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2",
+      "xgboost": "3.4.1"
+    }
+  },
+  "models": [
+    {
+      "model": "XGBRegressor (V1 + Derived)",
+      "base_model": "XGBRegressor",
+      "with_calendar_features": false,
+      "cv_rmse_mean": 17.935558715631608,
+      "cv_rmse_std": 0.498848155211489,
+      "cv_mse_mean": 321.9331159238268,
+      "cv_mse_std": 17.886809673331722,
+      "cv_mae_mean": 11.437895386251906,
+      "cv_mae_std": 0.10981952947318036,
+      "cv_r2_mean": 0.8180040486655846,
+      "cv_r2_std": 0.008479555560876319,
+      "fit_time_mean_s": 3.501359559997218,
+      "total_cv_time_s": 18.86430690000998,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        17.317622370097947,
+        17.94496922994433,
+        17.436807813430985,
+        18.472915493904594,
+        18.505478670780175
+      ],
+      "fold_mse": [
+        299.90004455331683,
+        322.02192066364887,
+        304.04226672252787,
+        341.24860684494035,
+        342.45274083469997
+      ],
+      "fold_mae": [
+        11.39653251967991,
+        11.543893317087244,
+        11.432229600506732,
+        11.257439875359351,
+        11.559381618626297
+      ],
+      "fold_r2": [
+        0.8315387832546943,
+        0.8133444136586194,
+        0.8235732079184382,
+        0.8138866923737995,
+        0.8076771461223717
+      ],
+      "fold_fit_time_s": [
+        2.535738999999012,
+        3.0092962000053376,
+        2.904931099998066,
+        2.867402099989704,
+        6.189429399993969
+      ],
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "XGBRegressor (V1 + Derived + Calendar)",
+      "base_model": "XGBRegressor",
+      "with_calendar_features": true,
+      "cv_rmse_mean": 16.781358865064785,
+      "cv_rmse_std": 0.5827096135873088,
+      "cv_mse_mean": 281.95355585185564,
+      "cv_mse_std": 19.419248920773548,
+      "cv_mae_mean": 10.396234726439339,
+      "cv_mae_std": 0.21869515310737941,
+      "cv_r2_mean": 0.8405936764030448,
+      "cv_r2_std": 0.010172632888291604,
+      "fit_time_mean_s": 4.345591580003384,
+      "total_cv_time_s": 24.640648300002795,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        16.217143881995373,
+        17.158754800948497,
+        15.948284069163053,
+        17.184345775054556,
+        17.39826579816246
+      ],
+      "fold_mse": [
+        262.99575568934,
+        294.42286631907314,
+        254.34776475072005,
+        295.3017397166353,
+        302.69965278350963
+      ],
+      "fold_mae": [
+        10.314727572798239,
+        10.734606904185158,
+        10.21373001988987,
+        10.156661377472403,
+        10.56144775785102
+      ],
+      "fold_r2": [
+        0.8522688282081905,
+        0.8293418266935388,
+        0.8524094669737562,
+        0.8389456178749841,
+        0.8300026422647546
+      ],
+      "fold_fit_time_s": [
+        7.1149746000010055,
+        3.0336947000032524,
+        2.24033000000054,
+        4.679053400002886,
+        4.659905200009234
+      ],
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived)",
+      "base_model": "RandomForestRegressor",
+      "with_calendar_features": false,
+      "cv_rmse_mean": 18.391759677919392,
+      "cv_rmse_std": 0.8106321367924264,
+      "cv_mse_mean": 338.9139485115424,
+      "cv_mse_std": 29.90156163709913,
+      "cv_mae_mean": 10.66181660672559,
+      "cv_mae_std": 0.15212098286693854,
+      "cv_r2_mean": 0.808490005972889,
+      "cv_r2_std": 0.014859975584205416,
+      "fit_time_mean_s": 235.11533161999833,
+      "total_cv_time_s": 1178.730037100002,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        17.69376856587736,
+        18.35273577779254,
+        17.35378448805136,
+        19.010721498609932,
+        19.547788059265788
+      ],
+      "fold_mse": [
+        313.06944606282974,
+        336.82291052946624,
+        301.15383605773206,
+        361.4075318977099,
+        382.1160180099741
+      ],
+      "fold_mae": [
+        10.547886824003381,
+        10.753597037479363,
+        10.4956496955956,
+        10.599518075819388,
+        10.912431400730226
+      ],
+      "fold_r2": [
+        0.8241412071542826,
+        0.8047652230366165,
+        0.8252492793470366,
+        0.8028922321928545,
+        0.7854020881336544
+      ],
+      "fold_fit_time_s": [
+        203.13076689999434,
+        374.8018219000078,
+        195.17981319999672,
+        198.80620459999773,
+        203.65805149999505
+      ]
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived + Calendar)",
+      "base_model": "RandomForestRegressor",
+      "with_calendar_features": true,
+      "cv_rmse_mean": 16.932912680187588,
+      "cv_rmse_std": 0.9050086676056166,
+      "cv_mse_mean": 287.542572523299,
+      "cv_mse_std": 30.7880755357217,
+      "cv_mae_mean": 9.192058006119685,
+      "cv_mae_std": 0.1716073168382359,
+      "cv_r2_mean": 0.8375547407063504,
+      "cv_r2_std": 0.015658620761046616,
+      "fit_time_mean_s": 1809.5553590999975,
+      "total_cv_time_s": 9052.231869700001,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        16.23017864783863,
+        16.876134570364414,
+        15.73951798248817,
+        17.54396830242591,
+        18.274763897820826
+      ],
+      "fold_mse": [
+        263.41869894075705,
+        284.80391803704885,
+        247.73242632106846,
+        307.79082379652505,
+        333.96699552109544
+      ],
+      "fold_mae": [
+        9.097952845955115,
+        9.285304434187893,
+        9.045424132218045,
+        9.045218553620323,
+        9.486390064617057
+      ],
+      "fold_r2": [
+        0.8520312506017782,
+        0.8349173180385643,
+        0.8562481534506677,
+        0.8321342061923975,
+        0.8124427752483447
+      ],
+      "fold_fit_time_s": [
+        264.5131255000015,
+        404.6294285999902,
+        8121.854900799997,
+        129.29564650000248,
+        127.48369409999577
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review before accepting or rejecting",
+  "reasoning": "5-fold GroupKFold calendar-feature sensitivity completed on fixed EXP-0006 folds (ArrivalDateWeekNumber, ArrivalDateDayOfMonth, ArrivalDayOfWeek): XGBRegressor (+Calendar - Baseline): \u0394RMSE=-1.1542 (-6.44%, 5/5 folds improved), \u0394MAE=-1.0417 (-9.11%), \u0394MSE=-39.98, \u0394R\u00b2=+0.0226; RandomForestRegressor (+Calendar - Baseline): \u0394RMSE=-1.4588 (-7.93%, 5/5 folds improved), \u0394MAE=-1.4698 (-13.79%), \u0394MSE=-51.37, \u0394R\u00b2=+0.0291. Marked 'completed' pending review; held-out test set untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0009/exp_0009_cv_results.csv",
+    "results_json": "outputs/results/regression/exp_0009/exp_0009_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0009/exp_0009_comparison.md"
+  }
+}

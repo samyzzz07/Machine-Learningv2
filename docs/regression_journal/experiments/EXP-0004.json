@@ -1,0 +1,320 @@
+{
+  "experiment_id": "EXP-0004",
+  "timestamp": "2026-12-02T13:42:48",
+  "recorded_at": "2026-12-02T13:42:48",
+  "provenance": "recorded_automatically",
+  "stage": "preprocessing",
+  "status": "completed",
+  "hypothesis": "Standardizing the 9 numeric features inside each CV fold may improve Ridge regression CV RMSE by equalizing L2 regularization across disparate numeric scales, while leaving LinearRegression (control) predictions essentially unchanged.",
+  "changes": [
+    "Enabled existing V1 parameter build_preprocessor(scale_numeric=True), applying StandardScaler after median imputation on the 9 numeric features only while keeping one-hot encoded categorical features unscaled.",
+    "Evaluated Ridge and LinearRegression under both scale_numeric=False (reference) and scale_numeric=True with identical untuned hyperparameters."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 deduplicated rows).",
+    "Split: Reused locked 80/20 split (train=42,440, test=10,610 untouched, seed=42).",
+    "Preprocessing base: Locked V1 (min_frequency=10, 19 input features); shared regression.py unmodified.",
+    "Validation: 5-fold KFold(shuffle=True, random_state=42) on training split only; StandardScaler fitted strictly inside each training fold.",
+    "No hyperparameter tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_numeric_scaling_comparison",
+    "base_version": "v1",
+    "module": "models/shared/preprocessing/regression.py",
+    "conditions_compared": [
+      {
+        "scale_numeric": false,
+        "min_frequency": 10
+      },
+      {
+        "scale_numeric": true,
+        "min_frequency": 10
+      }
+    ],
+    "scaled_features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled"
+    ],
+    "categorical_features_scaled": false,
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "KFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false
+  },
+  "reproducibility": {
+    "git_commit": "3ebd703d6bba41afc1b1a7e871fc4c0a01fd3460",
+    "git_commit_short": "3ebd703",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "models": [
+    {
+      "model": "Ridge (scale_numeric=False)",
+      "base_model": "Ridge",
+      "scale_numeric": false,
+      "cv_rmse_mean": 22.556498730554033,
+      "cv_rmse_std": 0.2242982858160312,
+      "cv_mae_mean": 15.28501061177189,
+      "cv_mae_std": 0.19800876619445953,
+      "cv_r2_mean": 0.7121368309601475,
+      "cv_r2_std": 0.009315460005133676,
+      "fit_time_mean_s": 1.597798490524292,
+      "total_cv_time_s": 9.096111300008488,
+      "estimator_class": "Ridge",
+      "estimator_params": {
+        "alpha": 1.0,
+        "copy_X": true,
+        "fit_intercept": true,
+        "max_iter": null,
+        "positive": false,
+        "random_state": 42,
+        "solver": "auto",
+        "tol": 0.0001
+      },
+      "fold_rmse": [
+        22.808449461936796,
+        22.32958725795936,
+        22.45877831368401,
+        22.343449993046203,
+        22.84222862614378
+      ],
+      "fold_mae": [
+        15.511886121834888,
+        15.034229565667092,
+        15.37034626430081,
+        15.063895022936698,
+        15.444696084119967
+      ],
+      "fold_r2": [
+        0.6990682056078101,
+        0.7215421984627639,
+        0.7095520536649752,
+        0.7238759232225096,
+        0.7066457738426782
+      ],
+      "fold_fit_time_s": [
+        1.6113691329956055,
+        1.5734825134277344,
+        1.6602120399475098,
+        1.5494084358215332,
+        1.5945203304290771
+      ]
+    },
+    {
+      "model": "Ridge (scale_numeric=True)",
+      "base_model": "Ridge",
+      "scale_numeric": true,
+      "cv_rmse_mean": 22.555377844256714,
+      "cv_rmse_std": 0.22452283028455988,
+      "cv_mae_mean": 15.283784653431633,
+      "cv_mae_std": 0.19822456245825548,
+      "cv_r2_mean": 0.7121657710514884,
+      "cv_r2_std": 0.009306300812205683,
+      "fit_time_mean_s": 1.971054458618164,
+      "total_cv_time_s": 10.822923399988213,
+      "estimator_class": "Ridge",
+      "estimator_params": {
+        "alpha": 1.0,
+        "copy_X": true,
+        "fit_intercept": true,
+        "max_iter": null,
+        "positive": false,
+        "random_state": 42,
+        "solver": "auto",
+        "tol": 0.0001
+      },
+      "fold_rmse": [
+        22.806693764958762,
+        22.326600132764202,
+        22.4563467436534,
+        22.3448062507992,
+        22.842442329108003
+      ],
+      "fold_mae": [
+        15.512148006191289,
+        15.031687072425928,
+        15.366576311605424,
+        15.064303936769603,
+        15.444207940165919
+      ],
+      "fold_r2": [
+        0.6991145327119842,
+        0.7216166944818079,
+        0.7096149427749712,
+        0.7238424004866691,
+        0.706640284802009
+      ],
+      "fold_fit_time_s": [
+        2.0070607662200928,
+        2.631164312362671,
+        1.9025802612304688,
+        1.6161589622497559,
+        1.698307991027832
+      ]
+    },
+    {
+      "model": "LinearRegression (scale_numeric=False)",
+      "base_model": "LinearRegression",
+      "scale_numeric": false,
+      "cv_rmse_mean": 22.559594266419104,
+      "cv_rmse_std": 0.22293075573648163,
+      "cv_mae_mean": 15.287547906408943,
+      "cv_mae_std": 0.1972797758584478,
+      "cv_r2_mean": 0.7120587991979901,
+      "cv_r2_std": 0.009276429751858172,
+      "fit_time_mean_s": 1.6734974384307861,
+      "total_cv_time_s": 9.282915499992669,
+      "estimator_class": "LinearRegression",
+      "estimator_params": {
+        "copy_X": true,
+        "fit_intercept": true,
+        "n_jobs": null,
+        "positive": false,
+        "tol": 1e-06
+      },
+      "fold_rmse": [
+        22.80844767432318,
+        22.33173501585191,
+        22.46269007517573,
+        22.350192088543388,
+        22.844906478201306
+      ],
+      "fold_mae": [
+        15.514554777029426,
+        15.038114170518414,
+        15.372321976414382,
+        15.067010880975785,
+        15.445737727106716
+      ],
+      "fold_r2": [
+        0.6990682527789038,
+        0.7214886292949956,
+        0.7094508672138111,
+        0.72370925820249,
+        0.7065769884997504
+      ],
+      "fold_fit_time_s": [
+        1.7257359027862549,
+        1.8127760887145996,
+        1.614405870437622,
+        1.644012212753296,
+        1.5705571174621582
+      ]
+    },
+    {
+      "model": "LinearRegression (scale_numeric=True)",
+      "base_model": "LinearRegression",
+      "scale_numeric": true,
+      "cv_rmse_mean": 22.557801501696908,
+      "cv_rmse_std": 0.22290452284811063,
+      "cv_mae_mean": 15.285878558083885,
+      "cv_mae_std": 0.19798749946064131,
+      "cv_r2_mean": 0.7121047938508933,
+      "cv_r2_std": 0.00926748396090555,
+      "fit_time_mean_s": 2.1821847915649415,
+      "total_cv_time_s": 11.839820599998347,
+      "estimator_class": "LinearRegression",
+      "estimator_params": {
+        "copy_X": true,
+        "fit_intercept": true,
+        "n_jobs": null,
+        "positive": false,
+        "tol": 1e-06
+      },
+      "fold_rmse": [
+        22.80545791798826,
+        22.328885484186642,
+        22.460948846693203,
+        22.349608070799174,
+        22.844107188817244
+      ],
+      "fold_mae": [
+        15.514983727613817,
+        15.034890893489774,
+        15.3693366448299,
+        15.065815520543408,
+        15.444366003942525
+      ],
+      "fold_r2": [
+        0.6991471405351265,
+        0.7215597009189384,
+        0.7094959101552945,
+        0.7237236971466346,
+        0.7065975204984724
+      ],
+      "fold_fit_time_s": [
+        2.0974831581115723,
+        2.6083755493164062,
+        2.5579416751861572,
+        2.338304281234741,
+        1.30881929397583
+      ]
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review before accepting or rejecting",
+  "reasoning": "Controlled 5-fold training CV comparison of scale_numeric=False vs scale_numeric=True on V1 preprocessing (one-hot categoricals unscaled): Ridge: RMSE 22.5565 -> 22.5554 (\u0394=-0.0011), MAE \u0394=-0.0012, R\u00b2 \u0394=+0.0000; LinearRegression: RMSE 22.5596 -> 22.5578 (\u0394=-0.0018), MAE \u0394=-0.0017, R\u00b2 \u0394=+0.0000. Status kept 'completed' pending review; held-out test set remains untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0004/exp_0004_cv_results.csv",
+    "results_json": "outputs/results/regression/exp_0004/exp_0004_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0004/exp_0004_comparison.md"
+  }
+}

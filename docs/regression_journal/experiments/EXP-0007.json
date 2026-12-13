@@ -1,0 +1,1346 @@
+{
+  "experiment_id": "EXP-0007",
+  "timestamp": "2026-12-02T15:35:22",
+  "recorded_at": "2026-12-02T15:35:22",
+  "provenance": "recorded_automatically",
+  "stage": "data_cleaning",
+  "status": "completed",
+  "hypothesis": "Excluding ADR == 0 rows from training folds only may reduce error on positive-ADR bookings, while degrading accuracy on zero-ADR bookings and revealing whether the net trade-off improves or worsens overall validation RMSE/MAE/MSE/R\u00b2.",
+  "changes": [
+    "Compared training on all fold training rows (all_train) vs. excluding ADR == 0 rows strictly from each fold's training partition (positive_adr_train).",
+    "Evaluated both conditions on identical complete 5-fold GroupKFold validation folds (all_val, positive_adr_val, zero_adr_val) for XGBRegressor and RandomForestRegressor using V1 + Derived (TotalNights, TotalGuests)."
+  ],
+  "fixed_conditions": [
+    "Target: ADR (original ADR units; MSE in squared ADR units).",
+    "Dataset: data/processed/H2_cleaned.csv (53,050 rows; source dataset unmodified).",
+    "Split: Locked 80/20 split (train=42440, train ADR==0=758, test=10610 untouched, seed=42).",
+    "Validation: Identical 5-fold GroupKFold(n_splits=5, shuffle=True, random_state=42) from EXP-0006 grouped by exact 19 V1 features (excluding ADR and derived features).",
+    "All preprocessing fitted strictly inside each fold's training partition; no tuning."
+  ],
+  "preprocessing_settings": {
+    "version": "v1_plus_derived_totals",
+    "v1_module": "models/shared/preprocessing/regression.py",
+    "derived_module": "src/hotel_booking/regression/exp_0005_derived_features.py",
+    "defaults": {
+      "scale_numeric": false,
+      "min_frequency": 10
+    },
+    "derived_features": [
+      "TotalNights",
+      "TotalGuests"
+    ],
+    "adr_zero_handling": {
+      "all_train": "retain all ADR == 0 rows in training and validation folds",
+      "positive_adr_train": "exclude ADR == 0 rows from training fold only; validation fold untouched",
+      "source_dataset_modified": false,
+      "zero_adr_r2_limitation": "R\u00b2 is mathematically undefined (SS_tot == 0) on the ADR == 0 validation subset and is recorded as null rather than a misleading finite number."
+    },
+    "n_input_features": 19,
+    "features": [
+      "LeadTime",
+      "ArrivalDateYear",
+      "StaysInWeekendNights",
+      "StaysInWeekNights",
+      "Adults",
+      "Children",
+      "Babies",
+      "PreviousCancellations",
+      "PreviousBookingsNotCanceled",
+      "ArrivalDateMonth",
+      "Meal",
+      "Country",
+      "MarketSegment",
+      "DistributionChannel",
+      "IsRepeatedGuest",
+      "ReservedRoomType",
+      "DepositType",
+      "Agent",
+      "CustomerType"
+    ]
+  },
+  "split_metadata": {
+    "created_at": "2026-12-01T20:46:30",
+    "n_rows": 53050,
+    "n_train": 42440,
+    "n_train_zero_adr": 758,
+    "n_test": 10610,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratify": "ADR == 0"
+  },
+  "cv_protocol": {
+    "splitter": "GroupKFold",
+    "n_splits": 5,
+    "shuffle": true,
+    "random_state": 42,
+    "preprocessing_fitted_inside_fold": true,
+    "hyperparameter_tuning": false,
+    "test_set_evaluated": false,
+    "fold_verification": {
+      "splitter": "GroupKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 42,
+      "group_key": "exact_19_approved_v1_features_canonical_tuple",
+      "target_excluded_from_group_key": true,
+      "derived_features_excluded_from_group_key": true,
+      "n_train_rows": 42440,
+      "n_unique_groups": 40011,
+      "n_duplicate_feature_groups": 1897,
+      "n_rows_in_duplicate_groups": 4326,
+      "zero_group_overlap_verified": true,
+      "exact_single_validation_coverage_verified": true,
+      "identical_folds_shared_across_all_configs": true,
+      "fold_assignment_digest": "939b68677866cd41",
+      "folds": [
+        {
+          "fold": 1,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32008,
+          "n_val_groups": 8003,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "a3a79ad478b6ef77"
+        },
+        {
+          "fold": 2,
+          "n_train_rows": 33967,
+          "n_val_rows": 8473,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "571db7eca2151d06"
+        },
+        {
+          "fold": 3,
+          "n_train_rows": 33974,
+          "n_val_rows": 8466,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "359e2c4839f6b14d"
+        },
+        {
+          "fold": 4,
+          "n_train_rows": 33944,
+          "n_val_rows": 8496,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "7d265e7e35e7fce8"
+        },
+        {
+          "fold": 5,
+          "n_train_rows": 33931,
+          "n_val_rows": 8509,
+          "n_train_groups": 32009,
+          "n_val_groups": 8002,
+          "overlapping_groups": 0,
+          "val_indices_sha256_prefix": "e43fbab6d58f5133"
+        }
+      ]
+    }
+  },
+  "condition_deltas_positive_minus_all": {
+    "XGBRegressor": {
+      "all_val": {
+        "delta_rmse": 2.9471568990220476,
+        "delta_mse": 114.7586505662589,
+        "delta_mae": 0.875128825211057,
+        "delta_r2": -0.06474932367411468
+      },
+      "positive_adr_val": {
+        "delta_rmse": -0.06816075085963291,
+        "delta_mse": -2.369540137220042,
+        "delta_mae": -0.12256362698733447,
+        "delta_r2": 0.0015312469099498793
+      },
+      "zero_adr_val": {
+        "delta_rmse": 48.24892026788807,
+        "delta_mse": 6503.224136551481,
+        "delta_mae": 55.61559545362032,
+        "delta_r2": null
+      }
+    },
+    "RandomForestRegressor": {
+      "all_val": {
+        "delta_rmse": 3.220819603164827,
+        "delta_mse": 128.586196692386,
+        "delta_mae": 1.024950735334098,
+        "delta_r2": -0.07268154638544921
+      },
+      "positive_adr_val": {
+        "delta_rmse": -0.28995893933627315,
+        "delta_mse": -10.268387368634762,
+        "delta_mae": -0.1927237320761126,
+        "delta_r2": 0.006488128726309772
+      },
+      "zero_adr_val": {
+        "delta_rmse": 52.9750185848495,
+        "delta_mse": 7769.612957014823,
+        "delta_mae": 68.12494337225084,
+        "delta_r2": null
+      }
+    }
+  },
+  "reproducibility": {
+    "git_commit": "3ebd703d6bba41afc1b1a7e871fc4c0a01fd3460",
+    "git_commit_short": "3ebd703",
+    "git_branch": "regression-experiment",
+    "git_dirty": true,
+    "dataset_path": "data/processed/H2_cleaned.csv",
+    "dataset_sha256": "79db0e364da4f17e66ca9b3a1ecfab50dc0d687a93ddbe48225e471365b6723d",
+    "split_path": "outputs/results/regression/train_test_split_v1.json",
+    "split_sha256": "14e1ada76dab86252661bcec6dc7d051470fcc2f4a4c7f233ca6f9671541210e",
+    "python_version": "3.15.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "package_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2",
+      "xgboost": "3.4.1"
+    }
+  },
+  "models": [
+    {
+      "model": "XGBRegressor (V1 + Derived, all_train)",
+      "base_model": "XGBRegressor",
+      "train_condition": "all_train",
+      "exclude_zero_adr_in_train": false,
+      "cv_rmse_mean": 17.935558715631608,
+      "cv_rmse_std": 0.498848155211489,
+      "cv_mse_mean": 321.9331159238268,
+      "cv_mse_std": 17.886809673331722,
+      "cv_mae_mean": 11.437895386251906,
+      "cv_mae_std": 0.10981952947318036,
+      "cv_r2_mean": 0.8180040486655846,
+      "cv_r2_std": 0.008479555560876319,
+      "fit_time_mean_s": 1.8997156399971573,
+      "total_cv_time_s": 10.275646900001448,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        17.317622370097947,
+        17.94496922994433,
+        17.436807813430985,
+        18.472915493904594,
+        18.505478670780175
+      ],
+      "fold_mse": [
+        299.90004455331683,
+        322.02192066364887,
+        304.04226672252787,
+        341.24860684494035,
+        342.45274083469997
+      ],
+      "fold_mae": [
+        11.39653251967991,
+        11.543893317087244,
+        11.432229600506732,
+        11.257439875359351,
+        11.559381618626297
+      ],
+      "fold_r2": [
+        0.8315387832546943,
+        0.8133444136586194,
+        0.8235732079184382,
+        0.8138866923737995,
+        0.8076771461223717
+      ],
+      "fold_fit_time_s": [
+        2.468041300002369,
+        1.5374384000024293,
+        1.811651999989408,
+        1.876924099997268,
+        1.8045223999943119
+      ],
+      "fold_training_counts": [
+        {
+          "fold": 1,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33944,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8335,
+          "n_val_rows_zero_adr": 161
+        },
+        {
+          "fold": 2,
+          "n_train_rows_available": 33967,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33967,
+          "n_val_rows_all": 8473,
+          "n_val_rows_positive_adr": 8322,
+          "n_val_rows_zero_adr": 151
+        },
+        {
+          "fold": 3,
+          "n_train_rows_available": 33974,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33974,
+          "n_val_rows_all": 8466,
+          "n_val_rows_positive_adr": 8329,
+          "n_val_rows_zero_adr": 137
+        },
+        {
+          "fold": 4,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33944,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8353,
+          "n_val_rows_zero_adr": 143
+        },
+        {
+          "fold": 5,
+          "n_train_rows_available": 33931,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33931,
+          "n_val_rows_all": 8509,
+          "n_val_rows_positive_adr": 8343,
+          "n_val_rows_zero_adr": 166
+        }
+      ],
+      "subset_metrics": {
+        "all_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8496,
+            8473,
+            8466,
+            8496,
+            8509
+          ],
+          "total_rows": 42440,
+          "mae_mean": 11.437895386251906,
+          "mae_std": 0.10981952947318036,
+          "mse_mean": 321.9331159238268,
+          "mse_std": 17.886809673331722,
+          "rmse_mean": 17.935558715631608,
+          "rmse_std": 0.498848155211489,
+          "r2_mean": 0.8180040486655846,
+          "r2_std": 0.008479555560876319,
+          "fold_mae": [
+            11.39653251967991,
+            11.543893317087244,
+            11.432229600506732,
+            11.257439875359351,
+            11.559381618626297
+          ],
+          "fold_mse": [
+            299.90004455331683,
+            322.02192066364887,
+            304.04226672252787,
+            341.24860684494035,
+            342.45274083469997
+          ],
+          "fold_rmse": [
+            17.317622370097947,
+            17.94496922994433,
+            17.436807813430985,
+            18.472915493904594,
+            18.505478670780175
+          ],
+          "fold_r2": [
+            0.8315387832546943,
+            0.8133444136586194,
+            0.8235732079184382,
+            0.8138866923737995,
+            0.8076771461223717
+          ],
+          "r2_note": null
+        },
+        "positive_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8335,
+            8322,
+            8329,
+            8353,
+            8343
+          ],
+          "total_rows": 41682,
+          "mae_mean": 11.120624789104953,
+          "mae_std": 0.0348764508943505,
+          "mse_mean": 293.47078431557475,
+          "mse_std": 18.69234396654613,
+          "rmse_mean": 17.122412936663498,
+          "rmse_std": 0.5419958873952218,
+          "r2_mean": 0.8133010863908258,
+          "r2_std": 0.008794472620021435,
+          "fold_mae": [
+            11.086146893854833,
+            11.149895213172288,
+            11.16035362987333,
+            11.072850927804796,
+            11.13387728081952
+          ],
+          "fold_mse": [
+            271.71926526062487,
+            285.60841453068156,
+            280.56273733163175,
+            323.1400215186283,
+            306.3234829363073
+          ],
+          "fold_rmse": [
+            16.483909283317015,
+            16.89995309255862,
+            16.75000708452482,
+            17.976095836377496,
+            17.502099386539527
+          ],
+          "fold_r2": [
+            0.8270974762829921,
+            0.8131573486088042,
+            0.8181955579056333,
+            0.803580892780335,
+            0.8044741563763647
+          ],
+          "r2_note": null
+        },
+        "zero_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            161,
+            151,
+            137,
+            143,
+            166
+          ],
+          "total_rows": 758,
+          "mae_mean": 28.733815195713483,
+          "mae_std": 4.128410649202975,
+          "mse_mean": 1875.2951409178597,
+          "mse_std": 330.7223095864034,
+          "rmse_mean": 43.133712230469115,
+          "rmse_std": 3.8442177535798945,
+          "r2_mean": null,
+          "r2_std": null,
+          "fold_mae": [
+            27.46525420447499,
+            33.25814643483732,
+            27.961097917335966,
+            22.039757909787284,
+            32.944819512131836
+          ],
+          "fold_mse": [
+            1758.8242396128658,
+            2328.864291779897,
+            1731.494823633288,
+            1399.0179301364396,
+            2158.274419426807
+          ],
+          "fold_rmse": [
+            41.938338541397485,
+            48.25830800784355,
+            41.61123434402407,
+            37.40344810490658,
+            46.45723215417387
+          ],
+          "fold_r2": null,
+          "r2_note": "R\u00b2 is mathematically undefined on ADR == 0 rows because total target variance (SS_tot) is zero."
+        }
+      },
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "XGBRegressor (V1 + Derived, positive_adr_train)",
+      "base_model": "XGBRegressor",
+      "train_condition": "positive_adr_train",
+      "exclude_zero_adr_in_train": true,
+      "cv_rmse_mean": 20.882715614653655,
+      "cv_rmse_std": 0.7771454481538366,
+      "cv_mse_mean": 436.6917664900857,
+      "cv_mse_std": 32.30564634083417,
+      "cv_mae_mean": 12.313024211462963,
+      "cv_mae_std": 0.19331195234750334,
+      "cv_r2_mean": 0.75325472499147,
+      "cv_r2_std": 0.014915379593682334,
+      "fit_time_mean_s": 2.3391584799974225,
+      "total_cv_time_s": 12.644569700001739,
+      "estimator_class": "XGBRegressor",
+      "estimator_params": {
+        "objective": "reg:squarederror",
+        "base_score": null,
+        "booster": null,
+        "callbacks": null,
+        "colsample_bylevel": null,
+        "colsample_bynode": null,
+        "colsample_bytree": null,
+        "device": null,
+        "early_stopping_rounds": null,
+        "enable_categorical": true,
+        "eval_metric": null,
+        "feature_types": null,
+        "feature_weights": null,
+        "gamma": null,
+        "grow_policy": null,
+        "importance_type": null,
+        "interaction_constraints": null,
+        "learning_rate": null,
+        "max_bin": null,
+        "max_cat_threshold": null,
+        "max_cat_to_onehot": null,
+        "max_delta_step": null,
+        "max_depth": null,
+        "max_leaves": null,
+        "min_child_weight": null,
+        "missing": "nan",
+        "monotone_constraints": null,
+        "multi_strategy": null,
+        "n_estimators": null,
+        "n_jobs": -1,
+        "num_parallel_tree": null,
+        "random_state": 42,
+        "reg_alpha": null,
+        "reg_lambda": null,
+        "sampling_method": null,
+        "scale_pos_weight": null,
+        "subsample": null,
+        "tree_method": "hist",
+        "validate_parameters": null,
+        "verbosity": null
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        21.20514331687338,
+        20.383677229259824,
+        19.68086084665026,
+        21.203005308556957,
+        21.94089137192784
+      ],
+      "fold_mse": [
+        449.6581030891397,
+        415.4942973866454,
+        387.33628366521117,
+        449.5674341146945,
+        481.4027141947375
+      ],
+      "fold_mae": [
+        12.53343461654505,
+        12.284393700557237,
+        12.120556363575064,
+        12.089311284086689,
+        12.537425092550768
+      ],
+      "fold_r2": [
+        0.7474160056274497,
+        0.7591644334634923,
+        0.7752401377594924,
+        0.7548107728916569,
+        0.7296422752152587
+      ],
+      "fold_fit_time_s": [
+        2.9781724000058603,
+        2.3511249000002863,
+        2.2342983999988064,
+        2.281126599991694,
+        1.8510700999904657
+      ],
+      "fold_training_counts": [
+        {
+          "fold": 1,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 597,
+          "n_train_rows_used": 33347,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8335,
+          "n_val_rows_zero_adr": 161
+        },
+        {
+          "fold": 2,
+          "n_train_rows_available": 33967,
+          "n_train_rows_excluded_zero_adr": 607,
+          "n_train_rows_used": 33360,
+          "n_val_rows_all": 8473,
+          "n_val_rows_positive_adr": 8322,
+          "n_val_rows_zero_adr": 151
+        },
+        {
+          "fold": 3,
+          "n_train_rows_available": 33974,
+          "n_train_rows_excluded_zero_adr": 621,
+          "n_train_rows_used": 33353,
+          "n_val_rows_all": 8466,
+          "n_val_rows_positive_adr": 8329,
+          "n_val_rows_zero_adr": 137
+        },
+        {
+          "fold": 4,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 615,
+          "n_train_rows_used": 33329,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8353,
+          "n_val_rows_zero_adr": 143
+        },
+        {
+          "fold": 5,
+          "n_train_rows_available": 33931,
+          "n_train_rows_excluded_zero_adr": 592,
+          "n_train_rows_used": 33339,
+          "n_val_rows_all": 8509,
+          "n_val_rows_positive_adr": 8343,
+          "n_val_rows_zero_adr": 166
+        }
+      ],
+      "subset_metrics": {
+        "all_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8496,
+            8473,
+            8466,
+            8496,
+            8509
+          ],
+          "total_rows": 42440,
+          "mae_mean": 12.313024211462963,
+          "mae_std": 0.19331195234750334,
+          "mse_mean": 436.6917664900857,
+          "mse_std": 32.30564634083417,
+          "rmse_mean": 20.882715614653655,
+          "rmse_std": 0.7771454481538366,
+          "r2_mean": 0.75325472499147,
+          "r2_std": 0.014915379593682334,
+          "fold_mae": [
+            12.53343461654505,
+            12.284393700557237,
+            12.120556363575064,
+            12.089311284086689,
+            12.537425092550768
+          ],
+          "fold_mse": [
+            449.6581030891397,
+            415.4942973866454,
+            387.33628366521117,
+            449.5674341146945,
+            481.4027141947375
+          ],
+          "fold_rmse": [
+            21.20514331687338,
+            20.383677229259824,
+            19.68086084665026,
+            21.203005308556957,
+            21.94089137192784
+          ],
+          "fold_r2": [
+            0.7474160056274497,
+            0.7591644334634923,
+            0.7752401377594924,
+            0.7548107728916569,
+            0.7296422752152587
+          ],
+          "r2_note": null
+        },
+        "positive_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8335,
+            8322,
+            8329,
+            8353,
+            8343
+          ],
+          "total_rows": 41682,
+          "mae_mean": 10.998061162117619,
+          "mae_std": 0.049479893643300764,
+          "mse_mean": 291.1012441783547,
+          "mse_std": 17.40030291860499,
+          "rmse_mean": 17.054252185803865,
+          "rmse_std": 0.5037127766484053,
+          "r2_mean": 0.8148323333007756,
+          "r2_std": 0.007097786175204578,
+          "fold_mae": [
+            11.03756794750669,
+            11.026041827340505,
+            11.012059606340754,
+            10.9008307661497,
+            11.013805663250453
+          ],
+          "fold_mse": [
+            277.68224692794706,
+            280.74372160771253,
+            276.4158172526172,
+            321.9765833464305,
+            298.6878517570663
+          ],
+          "fold_rmse": [
+            16.663800494723496,
+            16.75540872696672,
+            16.625757644468933,
+            17.943705953521153,
+            17.282588109339017
+          ],
+          "fold_r2": [
+            0.823303065245669,
+            0.8163397902936023,
+            0.8208827589878069,
+            0.8042880830751626,
+            0.809347968901637
+          ],
+          "r2_note": null
+        },
+        "zero_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            161,
+            151,
+            137,
+            143,
+            166
+          ],
+          "total_rows": 758,
+          "mae_mean": 84.3494106493338,
+          "mae_std": 4.316331344603485,
+          "mse_mean": 8378.51927746934,
+          "mse_std": 966.8871372138461,
+          "rmse_mean": 91.38263249835718,
+          "rmse_std": 5.266284756783997,
+          "r2_mean": null,
+          "r2_std": null,
+          "fold_mae": [
+            89.97473080558066,
+            81.6354154814158,
+            79.5123044730973,
+            81.5115334262381,
+            89.11306906033711
+          ],
+          "fold_mse": [
+            9352.88022174467,
+            7841.946559852073,
+            7130.814858486342,
+            7902.479157662312,
+            9664.475589601308
+          ],
+          "fold_rmse": [
+            96.71029015438155,
+            88.5547658788169,
+            84.4441523048597,
+            88.89588943062729,
+            98.30806472310046
+          ],
+          "fold_r2": null,
+          "r2_note": "R\u00b2 is mathematically undefined on ADR == 0 rows because total target variance (SS_tot) is zero."
+        }
+      },
+      "effective_hyperparameters": {
+        "booster": "gbtree",
+        "objective": "reg:squarederror",
+        "tree_method": "hist",
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.3,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "colsample_bylevel": 1.0,
+        "colsample_bynode": 1.0,
+        "min_child_weight": 1.0,
+        "gamma": 0.0,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "max_bin": 256,
+        "grow_policy": "depthwise",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived, all_train)",
+      "base_model": "RandomForestRegressor",
+      "train_condition": "all_train",
+      "exclude_zero_adr_in_train": false,
+      "cv_rmse_mean": 18.391759677919392,
+      "cv_rmse_std": 0.8106321367924265,
+      "cv_mse_mean": 338.9139485115424,
+      "cv_mse_std": 29.90156163709915,
+      "cv_mae_mean": 10.66181660672559,
+      "cv_mae_std": 0.15212098286693895,
+      "cv_r2_mean": 0.808490005972889,
+      "cv_r2_std": 0.014859975584205416,
+      "fit_time_mean_s": 130.33605522,
+      "total_cv_time_s": 655.0617796000006,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        17.69376856587736,
+        18.352735777792535,
+        17.35378448805136,
+        19.010721498609932,
+        19.547788059265788
+      ],
+      "fold_mse": [
+        313.06944606282974,
+        336.8229105294662,
+        301.15383605773206,
+        361.4075318977099,
+        382.11601800997414
+      ],
+      "fold_mae": [
+        10.547886824003381,
+        10.753597037479363,
+        10.495649695595597,
+        10.599518075819388,
+        10.912431400730226
+      ],
+      "fold_r2": [
+        0.8241412071542826,
+        0.8047652230366165,
+        0.8252492793470366,
+        0.8028922321928545,
+        0.7854020881336544
+      ],
+      "fold_fit_time_s": [
+        145.4978465000022,
+        154.35316290000628,
+        140.54833849999704,
+        110.6536783999909,
+        100.62724980000348
+      ],
+      "fold_training_counts": [
+        {
+          "fold": 1,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33944,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8335,
+          "n_val_rows_zero_adr": 161
+        },
+        {
+          "fold": 2,
+          "n_train_rows_available": 33967,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33967,
+          "n_val_rows_all": 8473,
+          "n_val_rows_positive_adr": 8322,
+          "n_val_rows_zero_adr": 151
+        },
+        {
+          "fold": 3,
+          "n_train_rows_available": 33974,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33974,
+          "n_val_rows_all": 8466,
+          "n_val_rows_positive_adr": 8329,
+          "n_val_rows_zero_adr": 137
+        },
+        {
+          "fold": 4,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33944,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8353,
+          "n_val_rows_zero_adr": 143
+        },
+        {
+          "fold": 5,
+          "n_train_rows_available": 33931,
+          "n_train_rows_excluded_zero_adr": 0,
+          "n_train_rows_used": 33931,
+          "n_val_rows_all": 8509,
+          "n_val_rows_positive_adr": 8343,
+          "n_val_rows_zero_adr": 166
+        }
+      ],
+      "subset_metrics": {
+        "all_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8496,
+            8473,
+            8466,
+            8496,
+            8509
+          ],
+          "total_rows": 42440,
+          "mae_mean": 10.66181660672559,
+          "mae_std": 0.15212098286693895,
+          "mse_mean": 338.9139485115424,
+          "mse_std": 29.90156163709915,
+          "rmse_mean": 18.391759677919392,
+          "rmse_std": 0.8106321367924265,
+          "r2_mean": 0.808490005972889,
+          "r2_std": 0.014859975584205416,
+          "fold_mae": [
+            10.547886824003381,
+            10.753597037479363,
+            10.495649695595597,
+            10.599518075819388,
+            10.912431400730226
+          ],
+          "fold_mse": [
+            313.06944606282974,
+            336.8229105294662,
+            301.15383605773206,
+            361.4075318977099,
+            382.11601800997414
+          ],
+          "fold_rmse": [
+            17.69376856587736,
+            18.352735777792535,
+            17.35378448805136,
+            19.010721498609932,
+            19.547788059265788
+          ],
+          "fold_r2": [
+            0.8241412071542826,
+            0.8047652230366165,
+            0.8252492793470366,
+            0.8028922321928545,
+            0.7854020881336544
+          ],
+          "r2_note": null
+        },
+        "positive_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8335,
+            8322,
+            8329,
+            8353,
+            8343
+          ],
+          "total_rows": 41682,
+          "mae_mean": 10.384388231910123,
+          "mae_std": 0.10416943793058249,
+          "mse_mean": 304.45972054906747,
+          "mse_std": 26.789517295195644,
+          "rmse_mean": 17.4320283516217,
+          "rmse_std": 0.7642696496163062,
+          "r2_mean": 0.8063469361195003,
+          "r2_std": 0.014471267014446308,
+          "fold_mae": [
+            10.264471351153281,
+            10.399096450911644,
+            10.274445565713348,
+            10.444913220083428,
+            10.539014571688913
+          ],
+          "fold_mse": [
+            279.35711712925803,
+            294.4584864936077,
+            275.7766788234895,
+            335.6028463016114,
+            337.1034739973706
+          ],
+          "fold_rmse": [
+            16.71397969154139,
+            17.159792728748435,
+            16.606525188114745,
+            18.319466321419174,
+            18.36037782828476
+          ],
+          "fold_r2": [
+            0.8222372987663311,
+            0.8073677050744105,
+            0.8212969202076246,
+            0.7960054247036655,
+            0.7848273318454693
+          ],
+          "r2_note": null
+        },
+        "zero_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            161,
+            151,
+            137,
+            143,
+            166
+          ],
+          "total_rows": 758,
+          "mae_mean": 25.7531359348401,
+          "mae_std": 3.925763758115822,
+          "mse_mean": 2217.420333689356,
+          "mse_std": 367.4167030752327,
+          "rmse_mean": 46.93021880361798,
+          "rmse_std": 3.8697411714347734,
+          "r2_mean": null,
+          "r2_std": null,
+          "fold_mae": [
+            25.220358663789632,
+            30.291039960767705,
+            23.94389201522524,
+            19.630387725906573,
+            29.680001308511358
+          ],
+          "fold_mse": [
+            2058.3629967542624,
+            2671.635737194461,
+            1843.9738550650757,
+            1868.7259849341472,
+            2644.4030944988353
+          ],
+          "fold_rmse": [
+            45.36918554210845,
+            51.687868375417274,
+            42.94151668333427,
+            43.228763398160574,
+            51.42376001906935
+          ],
+          "fold_r2": null,
+          "r2_note": "R\u00b2 is mathematically undefined on ADR == 0 rows because total target variance (SS_tot) is zero."
+        }
+      }
+    },
+    {
+      "model": "RandomForestRegressor (V1 + Derived, positive_adr_train)",
+      "base_model": "RandomForestRegressor",
+      "train_condition": "positive_adr_train",
+      "exclude_zero_adr_in_train": true,
+      "cv_rmse_mean": 21.61257928108422,
+      "cv_rmse_std": 0.6297317069812685,
+      "cv_mse_mean": 467.5001452039284,
+      "cv_mse_std": 27.181289196376085,
+      "cv_mae_mean": 11.686767342059689,
+      "cv_mae_std": 0.13138219401689663,
+      "cv_r2_mean": 0.7358084595874398,
+      "cv_r2_std": 0.01120221336839164,
+      "fit_time_mean_s": 104.97897949999897,
+      "total_cv_time_s": 526.8759982000047,
+      "estimator_class": "RandomForestRegressor",
+      "estimator_params": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "criterion": "squared_error",
+        "max_depth": null,
+        "max_features": 1.0,
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 100,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 42,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "fold_assignment_digest": "939b68677866cd41",
+      "fit_time_definition": "per-fold Pipeline.fit wall-clock seconds including in-fold preprocessing",
+      "fold_rmse": [
+        21.673839368619518,
+        21.131669072695463,
+        20.713214637501096,
+        22.086309982174182,
+        22.45786334443084
+      ],
+      "fold_mse": [
+        469.75531297672137,
+        446.54743779791386,
+        429.0372606191897,
+        487.805088628687,
+        504.35562599713035
+      ],
+      "fold_mae": [
+        11.7354924029024,
+        11.663754660746683,
+        11.518705204458485,
+        11.607898759789162,
+        11.90798568240171
+      ],
+      "fold_r2": [
+        0.736126909502471,
+        0.7411649068497104,
+        0.7510422863555893,
+        0.7339563687571933,
+        0.716751826472235
+      ],
+      "fold_fit_time_s": [
+        97.91976569998951,
+        98.29409470000246,
+        102.37769839999964,
+        108.31833399999596,
+        117.98500470000727
+      ],
+      "fold_training_counts": [
+        {
+          "fold": 1,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 597,
+          "n_train_rows_used": 33347,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8335,
+          "n_val_rows_zero_adr": 161
+        },
+        {
+          "fold": 2,
+          "n_train_rows_available": 33967,
+          "n_train_rows_excluded_zero_adr": 607,
+          "n_train_rows_used": 33360,
+          "n_val_rows_all": 8473,
+          "n_val_rows_positive_adr": 8322,
+          "n_val_rows_zero_adr": 151
+        },
+        {
+          "fold": 3,
+          "n_train_rows_available": 33974,
+          "n_train_rows_excluded_zero_adr": 621,
+          "n_train_rows_used": 33353,
+          "n_val_rows_all": 8466,
+          "n_val_rows_positive_adr": 8329,
+          "n_val_rows_zero_adr": 137
+        },
+        {
+          "fold": 4,
+          "n_train_rows_available": 33944,
+          "n_train_rows_excluded_zero_adr": 615,
+          "n_train_rows_used": 33329,
+          "n_val_rows_all": 8496,
+          "n_val_rows_positive_adr": 8353,
+          "n_val_rows_zero_adr": 143
+        },
+        {
+          "fold": 5,
+          "n_train_rows_available": 33931,
+          "n_train_rows_excluded_zero_adr": 592,
+          "n_train_rows_used": 33339,
+          "n_val_rows_all": 8509,
+          "n_val_rows_positive_adr": 8343,
+          "n_val_rows_zero_adr": 166
+        }
+      ],
+      "subset_metrics": {
+        "all_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8496,
+            8473,
+            8466,
+            8496,
+            8509
+          ],
+          "total_rows": 42440,
+          "mae_mean": 11.686767342059689,
+          "mae_std": 0.13138219401689663,
+          "mse_mean": 467.5001452039284,
+          "mse_std": 27.181289196376085,
+          "rmse_mean": 21.61257928108422,
+          "rmse_std": 0.6297317069812685,
+          "r2_mean": 0.7358084595874398,
+          "r2_std": 0.01120221336839164,
+          "fold_mae": [
+            11.7354924029024,
+            11.663754660746683,
+            11.518705204458485,
+            11.607898759789162,
+            11.90798568240171
+          ],
+          "fold_mse": [
+            469.75531297672137,
+            446.54743779791386,
+            429.0372606191897,
+            487.805088628687,
+            504.35562599713035
+          ],
+          "fold_rmse": [
+            21.673839368619518,
+            21.131669072695463,
+            20.713214637501096,
+            22.086309982174182,
+            22.45786334443084
+          ],
+          "fold_r2": [
+            0.736126909502471,
+            0.7411649068497104,
+            0.7510422863555893,
+            0.7339563687571933,
+            0.716751826472235
+          ],
+          "r2_note": null
+        },
+        "positive_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            8335,
+            8322,
+            8329,
+            8353,
+            8343
+          ],
+          "total_rows": 41682,
+          "mae_mean": 10.19166449983401,
+          "mae_std": 0.06588180213829331,
+          "mse_mean": 294.1913331804327,
+          "mse_std": 20.103164651933902,
+          "rmse_mean": 17.142069412285426,
+          "rmse_std": 0.5837717403413468,
+          "r2_mean": 0.81283506484581,
+          "r2_std": 0.0101674487800099,
+          "fold_mae": [
+            10.087176042892782,
+            10.215351402875035,
+            10.174964502612399,
+            10.18946929364694,
+            10.291361257142896
+          ],
+          "fold_mse": [
+            272.3758289546551,
+            287.4218945699435,
+            275.416248210118,
+            321.40367555267255,
+            314.3390186147744
+          ],
+          "fold_rmse": [
+            16.503812558153196,
+            16.953521597884716,
+            16.595669561970617,
+            17.927734813764747,
+            17.729608529653845
+          ],
+          "fold_r2": [
+            0.8266796865485398,
+            0.8119709850370674,
+            0.821530478973129,
+            0.8046363223209245,
+            0.7993578513493893
+          ],
+          "r2_note": null
+        },
+        "zero_adr_val": {
+          "n_nonempty_folds": 5,
+          "fold_n_rows": [
+            161,
+            151,
+            137,
+            143,
+            166
+          ],
+          "total_rows": 758,
+          "mae_mean": 93.87807930709094,
+          "mae_std": 1.854369843307119,
+          "mse_mean": 9987.03329070418,
+          "mse_std": 487.12605093699443,
+          "rmse_mean": 99.90523738846748,
+          "rmse_std": 2.444756236957021,
+          "r2_mean": null,
+          "r2_std": null,
+          "fold_mae": [
+            97.06913750029473,
+            91.48899911112984,
+            93.21225488092605,
+            94.4620339394114,
+            93.15797110369267
+          ],
+          "fold_mse": [
+            10688.127979584937,
+            9216.367111593738,
+            9768.522022335672,
+            10207.742175509446,
+            10054.407164497103
+          ],
+          "fold_rmse": [
+            103.38340282455853,
+            96.00191202050998,
+            98.83583369575871,
+            101.03337159329806,
+            100.27166680821209
+          ],
+          "fold_r2": null,
+          "r2_note": "R\u00b2 is mathematically undefined on ADR == 0 rows because total target variance (SS_tot) is zero."
+        }
+      }
+    }
+  ],
+  "error": null,
+  "decision": "Completed; pending human review of ADR-zero trade-offs",
+  "reasoning": "5-fold GroupKFold ADR-zero sensitivity analysis completed on identical complete validation folds: XGBRegressor (positive_adr_train - all_train): all_val \u0394RMSE=+2.9472, ADR>0 \u0394RMSE=-0.0682, ADR=0 \u0394RMSE=+48.2489; RandomForestRegressor (positive_adr_train - all_train): all_val \u0394RMSE=+3.2208, ADR>0 \u0394RMSE=-0.2900, ADR=0 \u0394RMSE=+52.9750. Marked 'completed' pending human review; held-out test set untouched.",
+  "artifacts": {
+    "split_json": "outputs/results/regression/train_test_split_v1.json",
+    "results_csv": "outputs/results/regression/exp_0007/exp_0007_cv_results.csv",
+    "subset_metrics_csv": "outputs/results/regression/exp_0007/exp_0007_subset_metrics.csv",
+    "results_json": "outputs/results/regression/exp_0007/exp_0007_cv_results.json",
+    "comparison_md": "outputs/results/regression/exp_0007/exp_0007_comparison.md"
+  }
+}
