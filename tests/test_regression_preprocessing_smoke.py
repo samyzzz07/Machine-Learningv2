@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 import scipy.sparse as sp
 
 # tests/<this file> -> parents[0] = tests, parents[1] = repository root
@@ -235,6 +236,10 @@ def run_smoke_test() -> None:
     print("\nSMOKE TEST PASSED: preprocessing works on the real dataset.")
 
 
+@pytest.mark.skipif(
+    not EXPECTED_DATA_PATH.is_file(),
+    reason="Real H2_cleaned.csv dataset is gitignored and absent in CI.",
+)
 def test_regression_preprocessing_smoke() -> None:
     """Pytest entry point."""
     run_smoke_test()
