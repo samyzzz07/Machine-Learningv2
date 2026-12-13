@@ -9,9 +9,12 @@ description = "Reproducible machine-learning project for City Hotel booking dema
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "catboost>=1.2",
     "joblib>=1.3",
+    "lightgbm>=4.5",
     "matplotlib>=3.8",
     "numpy>=1.26",
+    "optuna>=4.0",
     "pandas>=2.2",
     "PyYAML>=6.0",
     "scikit-learn>=1.5",
@@ -33,7 +36,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = [".", "src"]
 
 [tool.ruff]
 line-length = 100
