@@ -11,14 +11,13 @@ a self-contained way to include RandomForest in experiment runs.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from sklearn.ensemble import RandomForestRegressor
 
 from hotel_booking.regression_models.random_forest import (
     DEFAULT_SEED,
     RANDOM_FOREST_SPEC,
-    make_random_forest_regressor,
 )
 
 
@@ -83,9 +82,9 @@ def create_random_forest_pipeline(
     Pipeline
         Fitted sklearn Pipeline with RandomForest.
     """
-    from sklearn.pipeline import Pipeline
     from sklearn.compose import ColumnTransformer
     from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
     # Feature definitions (matching the project)
@@ -193,13 +192,13 @@ def run_random_forest_experiment(
     dict
         Dictionary with results including RMSE, MAE, R², and predictions.
     """
+    import numpy as np
+    from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
     from sklearn.model_selection import RandomizedSearchCV
     from sklearn.pipeline import Pipeline
-    from sklearn.compose import ColumnTransformer
-    from sklearn.impute import SimpleImputer
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    import numpy as np
 
     # Feature definitions
     NUMERIC_FEATURES = [

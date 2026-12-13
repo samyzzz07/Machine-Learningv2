@@ -10,19 +10,18 @@ Modules:
     integration: Integration with experiment suite runner
 """
 
-from hotel_booking.regression_models.random_forest import (
-    DEFAULT_SEED,
-    ModelSpec,
-    RANDOM_FOREST_SPEC,
-    get_random_forest_model,
-    make_random_forest_regressor,
-)
-
 from hotel_booking.regression_models.integration import (
     create_random_forest_pipeline,
     get_random_forest_spec,
     regressors_with_random_forest,
     run_random_forest_experiment,
+)
+from hotel_booking.regression_models.random_forest import (
+    DEFAULT_SEED,
+    RANDOM_FOREST_SPEC,
+    ModelSpec,
+    get_random_forest_model,
+    make_random_forest_regressor,
 )
 
 __all__ = [

@@ -14,12 +14,11 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 
 from hotel_booking.regression_models.random_forest import (
     DEFAULT_SEED,
-    ModelSpec,
     RANDOM_FOREST_SPEC,
+    ModelSpec,
     get_random_forest_model,
     make_random_forest_regressor,
 )
@@ -300,9 +299,9 @@ class TestRandomForestModelBehavior:
 
     def test_model_handles_categorical_features_with_pipeline(self) -> None:
         """Test that the model can handle categorical features via a pipeline."""
-        from sklearn.preprocessing import OneHotEncoder
         from sklearn.compose import ColumnTransformer
         from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import OneHotEncoder
 
         X = pd.DataFrame(
             {

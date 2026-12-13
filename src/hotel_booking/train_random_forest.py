@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -30,12 +29,12 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
+from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 # Feature definitions
@@ -148,7 +147,7 @@ def clean_data(
     df = pd.concat([X, y.rename(TARGET)], axis=1)
 
     initial_rows = len(df)
-    print(f"\nCleaning data...")
+    print("\nCleaning data...")
     print(f"  Initial rows: {initial_rows}")
 
     # Remove rows with missing target
@@ -187,7 +186,7 @@ def train_model(
     n_jobs: int = -1,
 ) -> Pipeline:
     """Train a RandomForest regressor with preprocessing pipeline."""
-    print(f"\nTraining RandomForest model...")
+    print("\nTraining RandomForest model...")
     print(f"  n_estimators: {n_estimators}")
     print(f"  max_depth: {max_depth}")
     print(f"  max_features: {max_features}")
@@ -227,7 +226,7 @@ def evaluate_model(
     y_test: pd.Series,
 ) -> dict[str, Any]:
     """Evaluate the trained model on test data."""
-    print(f"\nEvaluating model on test set...")
+    print("\nEvaluating model on test set...")
     print(f"  Test samples: {len(X_test)}")
 
     t0 = time.perf_counter()
@@ -251,7 +250,7 @@ def evaluate_model(
         "predict_time_seconds": round(predict_time, 3),
     }
 
-    print(f"\n  Evaluation Results:")
+    print("\n  Evaluation Results:")
     print(f"  {'=' * 40}")
     print(f"  RMSE:           {rmse:.2f}")
     print(f"  MAE:            {mae:.2f}")
@@ -367,7 +366,7 @@ def train(
     }
 
     print(f"\n{'=' * 50}")
-    print(f"Training complete!")
+    print("Training complete!")
     print(f"  Total time: {total_time:.2f}s")
     print(f"  Output directory: {output_dir}")
 
@@ -486,7 +485,7 @@ Examples:
             print(f"\n{'=' * 50}")
             print("SUMMARY")
             print(f"{'=' * 50}")
-            print(f"Model: RandomForestRegressor")
+            print("Model: RandomForestRegressor")
             print(f"Seed: {results['seed']}")
             print(f"n_estimators: {args.n_estimators}")
             print(f"max_depth: {args.max_depth}")
