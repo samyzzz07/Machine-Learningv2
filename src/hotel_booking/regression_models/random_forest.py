@@ -15,7 +15,6 @@ from typing import Any, Callable
 
 from sklearn.ensemble import RandomForestRegressor
 
-
 # ---------------------------------------------------------------------------
 # Minimal ModelSpec-compatible dataclass so this module is self-contained and
 # does not depend on hotel_booking.tuning.search (which pulls in the leakage

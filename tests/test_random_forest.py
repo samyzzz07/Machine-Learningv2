@@ -14,12 +14,11 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 
 from hotel_booking.regression_models.random_forest import (
     DEFAULT_SEED,
-    ModelSpec,
     RANDOM_FOREST_SPEC,
+    ModelSpec,
     get_random_forest_model,
     make_random_forest_regressor,
 )
@@ -262,7 +261,9 @@ class TestRandomForestModelBehavior:
         assert len(predictions) == 5
         assert all(isinstance(p, (float, np.floating)) for p in predictions)
 
-    def test_predictions_are_reproducible(self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
+    def test_predictions_are_reproducible(
+        self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]
+    ) -> None:
         """Test that predictions are reproducible with the same seed."""
         X, y = numeric_sample_data
         model1 = get_random_forest_model(seed=42)
@@ -294,9 +295,9 @@ class TestRandomForestModelBehavior:
 
     def test_model_handles_categorical_features_with_pipeline(self) -> None:
         """Test that the model can handle categorical features via a pipeline."""
-        from sklearn.preprocessing import OneHotEncoder
         from sklearn.compose import ColumnTransformer
         from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import OneHotEncoder
 
         X = pd.DataFrame({
             "num_feat": [1.0, 2.0, 3.0, 4.0, 5.0],
@@ -365,7 +366,9 @@ class TestRandomForestModelBehavior:
         pred = model.predict(X[:10])
         assert len(pred) == 10
 
-    def test_model_has_feature_importances(self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]) -> None:
+    def test_model_has_feature_importances(
+        self, numeric_sample_data: tuple[pd.DataFrame, pd.Series]
+    ) -> None:
         """Test that the model provides feature importances after fitting."""
         X, y = numeric_sample_data
         model = get_random_forest_model(seed=42)
