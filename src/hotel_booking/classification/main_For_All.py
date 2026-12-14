@@ -15,6 +15,7 @@ if str(SRC_DIR) not in sys.path:
 
 import numpy as np
 import pandas as pd
+import sklearn
 from lightgbm import LGBMClassifier
 from sklearn.base import clone
 from sklearn.decomposition import PCA
@@ -23,6 +24,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
+    confusion_matrix,
     f1_score,
     precision_score,
     recall_score,
@@ -31,6 +33,8 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import StandardScaler
+
+sklearn.set_config(enable_metadata_routing=True)
 
 from hotel_booking.classification.data_split import split_data
 from hotel_booking.classification.hgb_tuned import build_final_hgb
@@ -50,7 +54,12 @@ from hotel_booking.classification.models import (
     build_selected_preprocessor,
     build_svm,
 )
-from hotel_booking.classification.pca_lda_experiments import OutOfFoldLDA
+from hotel_booking.classification.pca_lda_experiments import (
+    build_numerical_only_pca_preprocessor,
+    fit_pipeline_with_groups,
+    make_group_oof_lda,
+    run_pca_explained_variance_analysis,
+)
 from hotel_booking.classification.preprocessing import (
     ADDITIONAL_FEATURES,
     MakeClassificationCSV,
@@ -114,9 +123,17 @@ def add_dr_variants(model_name, base_pipeline):
     clf = base_pipeline.named_steps["classifier"]
 
     return [
-        # separate replacement
+        # numerical-only PCA (keeps OHE categoricals & binaries intact)
         (
-            f"{model_name} + PCA(95%)",
+            f"{model_name} + Num-PCA(95%)",
+            Pipeline([
+                ("preprocessor", build_numerical_only_pca_preprocessor(pre, variance=0.95)),
+                ("classifier", clone(clf)),
+            ]),
+        ),
+        # full-matrix separate replacement
+        (
+            f"{model_name} + Full-PCA(95%)",
             Pipeline([
                 ("preprocessor", clone(pre)),
                 ("dr", PCA(n_components=0.95, random_state=RANDOM_STATE)),
@@ -131,21 +148,7 @@ def add_dr_variants(model_name, base_pipeline):
                 ("classifier", clone(clf)),
             ]),
         ),
-        (
-            f"{model_name} + PCA+LDA (sep)",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                (
-                    "dr",
-                    FeatureUnion([
-                        ("pca", PCA(n_components=0.95, random_state=RANDOM_STATE)),
-                        ("lda", LinearDiscriminantAnalysis(n_components=1)),
-                    ]),
-                ),
-                ("classifier", clone(clf)),
-            ]),
-        ),
-        # joined augmentation
+        # joined augmentation (group-aware OOF-LDA)
         (
             f"{model_name} + Orig+OOF-LDA",
             Pipeline([
@@ -154,7 +157,7 @@ def add_dr_variants(model_name, base_pipeline):
                     "dr",
                     FeatureUnion([
                         ("orig", "passthrough"),
-                        ("lda", OutOfFoldLDA(n_splits=5, random_state=RANDOM_STATE)),
+                        ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
                     ]),
                 ),
                 ("classifier", clone(clf)),
@@ -169,7 +172,7 @@ def add_dr_variants(model_name, base_pipeline):
                     FeatureUnion([
                         ("orig", "passthrough"),
                         ("pca", PCA(n_components=10, random_state=RANDOM_STATE)),
-                        ("lda", OutOfFoldLDA(n_splits=5, random_state=RANDOM_STATE)),
+                        ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
                     ]),
                 ),
                 ("classifier", clone(clf)),
@@ -193,44 +196,42 @@ def get_scores_and_preds(model, X):
 
 def get_metrics(y_true, scores, preds):
     return {
-        "Acc": accuracy_score(y_true, preds),
-        "Prec": precision_score(y_true, preds, zero_division=0),
-        "Rec": recall_score(y_true, preds, zero_division=0),
-        "F1": f1_score(y_true, preds, zero_division=0),
-        "AUC": roc_auc_score(y_true, scores),
-        "PR-AUC": average_precision_score(y_true, scores),
+        "Acc": float(accuracy_score(y_true, preds)),
+        "Prec": float(precision_score(y_true, preds, zero_division=0)),
+        "Rec": float(recall_score(y_true, preds, zero_division=0)),
+        "F1": float(f1_score(y_true, preds, zero_division=0)),
+        "AUC": float(roc_auc_score(y_true, scores)),
+        "PR-AUC": float(average_precision_score(y_true, scores)),
     }
 
 
-def evaluate_model(stage, name, model, X_train, y_train, X_test, y_test, splits):
+# ==================== CV-ONLY EVALUATION (STAGES 1-3) ====================
+
+def evaluate_model_cv(stage, name, model, X_train, y_train, groups_train, splits):
     start = time.perf_counter()
 
-    # cv & oof scores
     oof_scores = np.zeros(len(X_train), dtype=float)
     oof_preds = np.zeros(len(X_train), dtype=int)
     train_aucs = []
     val_aucs = []
 
     for tr_idx, val_idx in splits:
+        X_tr, y_tr, g_tr = X_train.iloc[tr_idx], y_train.iloc[tr_idx], groups_train.iloc[tr_idx]
+        X_va, y_va = X_train.iloc[val_idx], y_train.iloc[val_idx]
+
         fold_model = clone(model)
-        fold_model.fit(X_train.iloc[tr_idx], y_train.iloc[tr_idx])
+        fit_pipeline_with_groups(fold_model, X_tr, y_tr, g_tr)
 
-        tr_s, _ = get_scores_and_preds(fold_model, X_train.iloc[tr_idx])
-        va_s, va_p = get_scores_and_preds(fold_model, X_train.iloc[val_idx])
+        tr_s, _ = get_scores_and_preds(fold_model, X_tr)
+        va_s, va_p = get_scores_and_preds(fold_model, X_va)
 
-        train_aucs.append(roc_auc_score(y_train.iloc[tr_idx], tr_s))
-        val_aucs.append(roc_auc_score(y_train.iloc[val_idx], va_s))
+        train_aucs.append(roc_auc_score(y_tr, tr_s))
+        val_aucs.append(roc_auc_score(y_va, va_s))
         oof_scores[val_idx] = va_s
         oof_preds[val_idx] = va_p
 
-    # full fit & test evaluation
-    final_model = clone(model)
-    final_model.fit(X_train, y_train)
-    test_scores, test_preds = get_scores_and_preds(final_model, X_test)
-
     elapsed = time.perf_counter() - start
     cv_m = get_metrics(y_train, oof_scores, oof_preds)
-    test_m = get_metrics(y_test, test_scores, test_preds)
 
     train_auc = float(np.mean(train_aucs))
     cv_auc = float(np.mean(val_aucs))
@@ -242,34 +243,25 @@ def evaluate_model(stage, name, model, X_train, y_train, X_test, y_test, splits)
         "Train AUC": train_auc,
         "CV AUC": cv_auc,
         "Gap (pp)": gap_pp,
+        "CV PR-AUC": cv_m["PR-AUC"],
         "CV Acc": cv_m["Acc"],
-        "Test Acc": test_m["Acc"],
-        "Test Prec": test_m["Prec"],
-        "Test Rec": test_m["Rec"],
-        "Test F1": test_m["F1"],
-        "Test AUC": test_m["AUC"],
-        "Test PR-AUC": test_m["PR-AUC"],
+        "CV Prec": cv_m["Prec"],
+        "CV Rec": cv_m["Rec"],
+        "CV F1": cv_m["F1"],
         "Time (s)": elapsed,
     }
 
     print(
         f"  {name:34s} | CV AUC={cv_auc:.4f} (Gap={gap_pp:+.2f}pp) | "
-        f"Test Acc={test_m['Acc']:.4f} | Test F1={test_m['F1']:.4f} | "
-        f"Test AUC={test_m['AUC']:.4f} | {elapsed:.1f}s"
+        f"CV Acc={cv_m['Acc']:.4f} | CV F1={cv_m['F1']:.4f} | {elapsed:.1f}s"
     )
-    return row, oof_scores, test_scores
+    return row, oof_scores
 
 
-# ==================== STACKING EVALUATION ====================
+# ==================== STACKING EVALUATION (NESTED GROUP CV ONLY) ====================
 
-def evaluate_stacking(name, base_names, oof_store, test_store, y_train, y_test, splits, class_weight="balanced"):
-    start = time.perf_counter()
-
-    oof_df = pd.DataFrame({k: oof_store[k] for k in base_names})
-    test_df = pd.DataFrame({k: test_store[k] for k in base_names})
-
-    # scale mixed probs & SVM decision scores before meta-model
-    meta = Pipeline([
+def build_meta_pipeline(class_weight="balanced"):
+    return Pipeline([
         ("scaler", StandardScaler()),
         (
             "clf",
@@ -282,30 +274,78 @@ def evaluate_stacking(name, base_names, oof_store, test_store, y_train, y_test, 
         ),
     ])
 
-    # meta cv
-    meta_oof = np.zeros(len(oof_df), dtype=float)
+
+def evaluate_nested_stacking_cv(
+    name,
+    base_names,
+    model_registry,
+    nested_cache,
+    X_train,
+    y_train,
+    groups_train,
+    outer_splits,
+    inner_n_splits=3,
+    class_weight="balanced",
+):
+    start = time.perf_counter()
+    meta = build_meta_pipeline(class_weight=class_weight)
+
+    # strict nested outer cv (outer_val unseen by base models & meta)
+    nested_oof = np.zeros(len(X_train), dtype=float)
     train_aucs = []
     val_aucs = []
 
-    for tr_idx, val_idx in splits:
-        m = clone(meta)
-        m.fit(oof_df.iloc[tr_idx], y_train.iloc[tr_idx])
-        tr_p = m.predict_proba(oof_df.iloc[tr_idx])[:, 1]
-        va_p = m.predict_proba(oof_df.iloc[val_idx])[:, 1]
-        train_aucs.append(roc_auc_score(y_train.iloc[tr_idx], tr_p))
-        val_aucs.append(roc_auc_score(y_train.iloc[val_idx], va_p))
-        meta_oof[val_idx] = va_p
+    for outer_i, (otr_idx, ova_idx) in enumerate(outer_splits):
+        X_otr, y_otr, g_otr = X_train.iloc[otr_idx], y_train.iloc[otr_idx], groups_train.iloc[otr_idx]
+        X_ova, y_ova, g_ova = X_train.iloc[ova_idx], y_train.iloc[ova_idx], groups_train.iloc[ova_idx]
+        assert len(set(g_otr) & set(g_ova)) == 0
 
-    # meta full fit & test
-    meta.fit(oof_df, y_train)
-    test_probs = meta.predict_proba(test_df)[:, 1]
-    coefs = meta.named_steps["clf"].coef_[0]
-    weights = {k: round(float(w), 3) for k, w in zip(base_names, coefs)}
+        inner_cv = StratifiedGroupKFold(
+            n_splits=inner_n_splits, shuffle=True, random_state=RANDOM_STATE
+        )
+        inner_splits = list(inner_cv.split(X_otr, y_otr, g_otr))
+
+        inner_oof_df = pd.DataFrame(index=X_otr.index)
+        outer_tr_df = pd.DataFrame(index=X_otr.index)
+        outer_va_df = pd.DataFrame(index=X_ova.index)
+
+        for k in base_names:
+            cache_key = (outer_i, k)
+            if cache_key not in nested_cache:
+                base_m = model_registry[k]
+
+                # inner oof inside outer_train only
+                in_oof = np.zeros(len(X_otr), dtype=float)
+                for itr, iva in inner_splits:
+                    m_in = clone(base_m)
+                    fit_pipeline_with_groups(
+                        m_in, X_otr.iloc[itr], y_otr.iloc[itr], g_otr.iloc[itr]
+                    )
+                    in_oof[iva], _ = get_scores_and_preds(m_in, X_otr.iloc[iva])
+
+                # base fit on outer_train -> score outer_train & outer_val
+                m_out = clone(base_m)
+                fit_pipeline_with_groups(m_out, X_otr, y_otr, g_otr)
+                tr_s, _ = get_scores_and_preds(m_out, X_otr)
+                va_s, _ = get_scores_and_preds(m_out, X_ova)
+                nested_cache[cache_key] = (in_oof, tr_s, va_s)
+
+            in_oof, tr_s, va_s = nested_cache[cache_key]
+            inner_oof_df[k] = in_oof
+            outer_tr_df[k] = tr_s
+            outer_va_df[k] = va_s
+
+        m_meta = clone(meta)
+        m_meta.fit(inner_oof_df, y_otr)
+        tr_p = m_meta.predict_proba(outer_tr_df)[:, 1]
+        va_p = m_meta.predict_proba(outer_va_df)[:, 1]
+
+        train_aucs.append(roc_auc_score(y_otr, tr_p))
+        val_aucs.append(roc_auc_score(y_ova, va_p))
+        nested_oof[ova_idx] = va_p
 
     elapsed = time.perf_counter() - start
-    cv_m = get_metrics(y_train, meta_oof, (meta_oof >= 0.5).astype(int))
-    test_m = get_metrics(y_test, test_probs, (test_probs >= 0.5).astype(int))
-
+    cv_m = get_metrics(y_train, nested_oof, (nested_oof >= 0.5).astype(int))
     train_auc = float(np.mean(train_aucs))
     cv_auc = float(np.mean(val_aucs))
     gap_pp = (train_auc - cv_auc) * 100.0
@@ -316,28 +356,63 @@ def evaluate_stacking(name, base_names, oof_store, test_store, y_train, y_test, 
         "Train AUC": train_auc,
         "CV AUC": cv_auc,
         "Gap (pp)": gap_pp,
+        "CV PR-AUC": cv_m["PR-AUC"],
         "CV Acc": cv_m["Acc"],
-        "Test Acc": test_m["Acc"],
-        "Test Prec": test_m["Prec"],
-        "Test Rec": test_m["Rec"],
-        "Test F1": test_m["F1"],
-        "Test AUC": test_m["AUC"],
-        "Test PR-AUC": test_m["PR-AUC"],
+        "CV Prec": cv_m["Prec"],
+        "CV Rec": cv_m["Rec"],
+        "CV F1": cv_m["F1"],
         "Time (s)": elapsed,
     }
 
     print(
-        f"  {name:34s} | CV AUC={cv_auc:.4f} (Gap={gap_pp:+.2f}pp) | "
-        f"Test Acc={test_m['Acc']:.4f} | Test F1={test_m['F1']:.4f} | "
-        f"Test AUC={test_m['AUC']:.4f} | Weights={weights}"
+        f"  {name:34s} | Nested CV AUC={cv_auc:.4f} (Gap={gap_pp:+.2f}pp) | "
+        f"CV Acc={cv_m['Acc']:.4f} | CV F1={cv_m['F1']:.4f} | {elapsed:.1f}s"
     )
     return row
+
+
+# ==================== FINAL HOLDOUT EVALUATION (STAGE 5 ONLY) ====================
+
+def evaluate_selected_on_holdout(
+    selected_name,
+    model_registry,
+    stacking_registry,
+    oof_store,
+    X_train,
+    y_train,
+    groups_train,
+    X_test,
+    y_test,
+):
+    if selected_name in stacking_registry:
+        base_names, cw = stacking_registry[selected_name]
+        full_oof_df = pd.DataFrame({k: oof_store[k] for k in base_names}, index=X_train.index)
+        full_test_df = pd.DataFrame(index=X_test.index)
+
+        for k in base_names:
+            m = clone(model_registry[k])
+            fit_pipeline_with_groups(m, X_train, y_train, groups_train)
+            full_test_df[k], _ = get_scores_and_preds(m, X_test)
+
+        meta = build_meta_pipeline(class_weight=cw)
+        meta.fit(full_oof_df, y_train)
+        scores = meta.predict_proba(full_test_df)[:, 1]
+        preds = (scores >= 0.5).astype(int)
+    else:
+        m = clone(model_registry[selected_name])
+        fit_pipeline_with_groups(m, X_train, y_train, groups_train)
+        scores, preds = get_scores_and_preds(m, X_test)
+
+    metrics = get_metrics(y_test, scores, preds)
+    cm = confusion_matrix(y_test, preds)
+    metrics.update({"TN": int(cm[0, 0]), "FP": int(cm[0, 1]), "FN": int(cm[1, 0]), "TP": int(cm[1, 1])})
+    return metrics
 
 
 # ==================== MAIN PIPELINE ====================
 
 def main():
-    parser = argparse.ArgumentParser(description="All Classification Models Pipeline")
+    parser = argparse.ArgumentParser(description="All Classification Models Pipeline (CV Selection -> Final Holdout)")
     parser.add_argument(
         "--models",
         nargs="+",
@@ -348,22 +423,20 @@ def main():
     args = parser.parse_args()
 
     selected = {"hgb", "rf", "lr", "svm", "nn", "lgbm"} if "all" in args.models else set(args.models)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=" * 95)
-    print("HOTEL CANCELLATION CLASSIFICATION - ALL MODELS (HGB, RF, LR, SVM, NN, LGBM)")
+    print("HOTEL CANCELLATION CLASSIFICATION - ALL MODELS (CV SELECTION -> FINAL HOLDOUT)")
     print("=" * 95)
 
     if "nn" in selected and not TORCH_AVAILABLE:
-        print("\n[Note] PyTorch (torch) is not installed in this Python environment -> skipping NN.")
-        print("       Run in your PyTorch/CUDA environment (or install torch) to include NN.")
+        print("\n[Note] PyTorch (torch) is not installed in this Python -> skipping NN.")
         selected.discard("nn")
     elif "nn" in selected:
         print(f"\nPyTorch NN enabled on device: {NN_DEVICE}")
 
-    # load data
+    # load & split data
     df = MakeClassificationCSV(include_additional=True)
-
-    # split data (original groups)
     group_features = [
         col for col in df.columns
         if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
@@ -376,13 +449,17 @@ def main():
     cv = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=RANDOM_STATE)
     splits = list(cv.split(X_train, y_train, groups_train))
 
-    all_rows = []
-    oof_store = {}
-    test_store = {}
+    # PCA explained-variance analysis on scaled numerical features (X_train only)
+    run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR)
 
-    # ==================== 1. BASELINE MODELS ====================
+    all_rows = []
+    model_registry = {}
+    stacking_registry = {}
+    oof_store = {}
+
+    # ==================== 1. BASELINE MODELS (CV ONLY) ====================
     print("\n" + "=" * 95)
-    print("STAGE 1: BASELINE MODELS (BALANCED)")
+    print("STAGE 1: BASELINE MODELS (CV ONLY)")
     print("=" * 95)
 
     baseline_models = []
@@ -409,16 +486,16 @@ def main():
         ))
 
     for name, model in baseline_models:
-        row, oof_s, test_s = evaluate_model(
-            "1. Baseline", name, model, X_train, y_train, X_test, y_test, splits
+        row, oof_s = evaluate_model_cv(
+            "1. Baseline", name, model, X_train, y_train, groups_train, splits
         )
         all_rows.append(row)
+        model_registry[name] = model
         oof_store[name] = oof_s
-        test_store[name] = test_s
 
-    # ==================== 2. TUNED MODELS (LATEST) ====================
+    # ==================== 2. TUNED MODELS (CV ONLY) ====================
     print("\n" + "=" * 95)
-    print("STAGE 2: TUNED MODELS (LATEST FINAL PARAMS)")
+    print("STAGE 2: TUNED MODELS (LATEST FINAL PARAMS, CV ONLY)")
     print("=" * 95)
 
     tuned_for_dr = []
@@ -447,29 +524,29 @@ def main():
         tuned_models.append(("LightGBM Tuned", build_final_lgbm()))
 
     for name, model in tuned_models:
-        row, oof_s, test_s = evaluate_model(
-            "2. Tuned", name, model, X_train, y_train, X_test, y_test, splits
+        row, oof_s = evaluate_model_cv(
+            "2. Tuned", name, model, X_train, y_train, groups_train, splits
         )
         all_rows.append(row)
+        model_registry[name] = model
         oof_store[name] = oof_s
-        test_store[name] = test_s
 
-    # ==================== 3. PCA & LDA COMBINATIONS ====================
+    # ==================== 3. PCA & LDA COMBINATIONS (CV ONLY) ====================
     print("\n" + "=" * 95)
-    print("STAGE 3: PCA & LDA COMBINATIONS (ON ALL TUNED MODELS)")
+    print("STAGE 3: PCA & LDA COMBINATIONS (NUM-PCA, FULL-PCA, LDA, GROUP-OOF-LDA, CV ONLY)")
     print("=" * 95)
 
     for base_name, base_pipe in tuned_for_dr:
         print(f"\n--- {base_name} ---")
         for dr_name, dr_pipe in add_dr_variants(base_name, base_pipe):
-            row, oof_s, test_s = evaluate_model(
-                "3. PCA/LDA", dr_name, dr_pipe, X_train, y_train, X_test, y_test, splits
+            row, oof_s = evaluate_model_cv(
+                "3. PCA/LDA", dr_name, dr_pipe, X_train, y_train, groups_train, splits
             )
             all_rows.append(row)
+            model_registry[dr_name] = dr_pipe
             oof_store[dr_name] = oof_s
-            test_store[dr_name] = test_s
 
-    # ==================== 4. STACKING MODELS ====================
+    # ==================== 4. STACKING MODELS (NESTED GROUP CV ONLY) ====================
     base_avail = [n for n, _ in baseline_models]
     tuned_core = [
         n for n in ["HGB Tuned", "RF Tuned + Orig+OOF-LDA", "SVM Tuned", "NN Tuned"]
@@ -491,42 +568,97 @@ def main():
 
     if stacking_configs:
         print("\n" + "=" * 95)
-        print("STAGE 4: STACKING MODELS (LEAK-FREE OOF)")
+        print("STAGE 4: STACKING MODELS (STRICT NESTED GROUP-AWARE CV ONLY)")
         print("=" * 95)
+        nested_cache = {}
         for s_name, members, cw in stacking_configs:
-            row = evaluate_stacking(
-                s_name, members, oof_store, test_store, y_train, y_test, splits, class_weight=cw
+            stacking_registry[s_name] = (members, cw)
+            row = evaluate_nested_stacking_cv(
+                s_name,
+                members,
+                model_registry,
+                nested_cache,
+                X_train,
+                y_train,
+                groups_train,
+                splits,
+                inner_n_splits=N_SPLITS,
+                class_weight=cw,
             )
             all_rows.append(row)
 
-    # ==================== 5. FINAL COMPARISON & WINNER ====================
-    results_df = pd.DataFrame(all_rows).sort_values("CV AUC", ascending=False).reset_index(drop=True)
+    # ==================== CV RANKING & MODEL SELECTION ====================
+    cv_df = pd.DataFrame(all_rows).sort_values("CV AUC", ascending=False).reset_index(drop=True)
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     tag = "_".join(sorted(selected)) if "all" not in args.models else "all_models"
-    csv_path = OUTPUT_DIR / f"{tag}_comparison.csv"
-    results_df.to_csv(csv_path, index=False)
+    cv_csv_path = OUTPUT_DIR / f"{tag}_cv_comparison.csv"
+    cv_df.to_csv(cv_csv_path, index=False)
 
-    print("\n" + "=" * 128)
-    print("FINAL COMPARISON TABLE (RANKED BY CV ROC-AUC)")
-    print("=" * 128)
-    print(results_df.round(4).to_string(index=False))
+    print("\n" + "=" * 118)
+    print("CV COMPARISON TABLE (ALL SELECTION DONE STRICTLY ON X_TRAIN CV)")
+    print("=" * 118)
+    print(cv_df.round(4).to_string(index=False))
 
-    # best model by CV ROC-AUC with gap <= 2pp
-    low_gap_df = results_df[results_df["Gap (pp)"] <= MAX_GAP_PP]
-    best = low_gap_df.iloc[0] if not low_gap_df.empty else results_df.iloc[0]
+    # select final candidates strictly from CV (best <= 2pp gap + best overall CV AUC)
+    low_gap_df = cv_df[cv_df["Gap (pp)"] <= MAX_GAP_PP]
+    best_low_gap = low_gap_df.iloc[0]["Model"] if not low_gap_df.empty else cv_df.iloc[0]["Model"]
+    best_overall = cv_df.iloc[0]["Model"]
 
+    final_candidates = [best_low_gap]
+    if best_overall != best_low_gap:
+        final_candidates.append(best_overall)
+
+    # ==================== 5. FINAL HOLDOUT EVALUATION (SELECTED ONLY) ====================
     print("\n" + "=" * 95)
-    print(f"BEST MODEL (CV ROC-AUC, GAP <= {MAX_GAP_PP:.1f}pp): {best['Model']}")
+    print("STAGE 5: FINAL HOLDOUT EVALUATION (SELECTED MODELS ONLY — HELD-OUT X_TEST)")
     print("=" * 95)
-    print(f"  Stage:       {best['Stage']}")
-    print(f"  CV ROC-AUC:  {best['CV AUC']:.4f}  (Gap: {best['Gap (pp)']:+.2f}pp)")
-    print(f"  Test AUC:    {best['Test AUC']:.4f}  |  Test PR-AUC: {best['Test PR-AUC']:.4f}")
-    print(f"  Test Acc:    {best['Test Acc']:.4f}  |  Test F1:     {best['Test F1']:.4f}")
-    print(f"  Test Prec:   {best['Test Prec']:.4f}  |  Test Rec:    {best['Test Rec']:.4f}")
-    print(f"\nSaved master table to: {csv_path}")
 
-    return results_df
+    holdout_rows = []
+    for cand_name in final_candidates:
+        cv_row = cv_df[cv_df["Model"] == cand_name].iloc[0]
+        hm = evaluate_selected_on_holdout(
+            cand_name,
+            model_registry,
+            stacking_registry,
+            oof_store,
+            X_train,
+            y_train,
+            groups_train,
+            X_test,
+            y_test,
+        )
+        holdout_rows.append({
+            "Selected Model": cand_name,
+            "Selection Rule": f"Best CV AUC (Gap <= {MAX_GAP_PP:.1f}pp)" if cand_name == best_low_gap else "Best Overall CV AUC",
+            "CV AUC": cv_row["CV AUC"],
+            "CV Gap (pp)": cv_row["Gap (pp)"],
+            "Holdout AUC": hm["AUC"],
+            "Holdout PR-AUC": hm["PR-AUC"],
+            "Holdout Acc": hm["Acc"],
+            "Holdout Prec": hm["Prec"],
+            "Holdout Rec": hm["Rec"],
+            "Holdout F1": hm["F1"],
+            "TN": hm["TN"],
+            "FP": hm["FP"],
+            "FN": hm["FN"],
+            "TP": hm["TP"],
+        })
+        print(
+            f"  {cand_name:34s} | CV AUC={cv_row['CV AUC']:.4f} (Gap={cv_row['Gap (pp)']:+.2f}pp) | "
+            f"Holdout AUC={hm['AUC']:.4f} | PR-AUC={hm['PR-AUC']:.4f} | "
+            f"Acc={hm['Acc']:.4f} | F1={hm['F1']:.4f} | CM=[{hm['TN']},{hm['FP']};{hm['FN']},{hm['TP']}]"
+        )
+
+    holdout_df = pd.DataFrame(holdout_rows)
+    holdout_csv_path = OUTPUT_DIR / f"{tag}_final_holdout.csv"
+    holdout_df.to_csv(holdout_csv_path, index=False)
+
+    print(f"\nSaved CV table:       {cv_csv_path}")
+    print(f"Saved Holdout table:  {holdout_csv_path}")
+    print(f"Saved PCA analysis:   {OUTPUT_DIR / 'pca_numerical_explained_variance.csv'}")
+    print(f"Saved PCA plot:       {OUTPUT_DIR / 'pca_numerical_explained_variance.png'}")
+
+    return cv_df, holdout_df
 
 
 if __name__ == "__main__":
