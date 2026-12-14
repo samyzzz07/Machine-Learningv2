@@ -17,6 +17,8 @@ SRC_ROOT = REPO_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
+from hotel_booking.leakage.audit import run_leakage_checks  # noqa: E402
+from hotel_booking.leakage.report import write_leakage_report  # noqa: E402
 from hotel_booking.regression.dataset_v2 import (  # noqa: E402
     V2_METADATA_PATH,
     V2_TEST_PATH,
@@ -31,6 +33,15 @@ from hotel_booking.regression.models_v2.cv_utils import (  # noqa: E402
     load_v2_train_xy,
     save_cv_summary,
     verify_v2_split_integrity,
+)
+from hotel_booking.regression.models_v2.ensembles import (  # noqa: E402
+    L1SimplexBlender,
+    MedianVotingRegressor,
+    OOFStackingRegressor,
+    ShrunkL1SimplexBlender,
+    TrimmedMeanVotingRegressor,
+    WeightedAverageRegressor,
+    write_holdout_diagnostics,
 )
 from hotel_booking.regression.models_v2.hgbr_tuned import (  # noqa: E402
     HGBR_TUNED_PARAMS,
@@ -102,6 +113,69 @@ def predict_final_adr(X: pd.DataFrame, fitted_model: V2FinalEnsemble) -> np.ndar
     return predict_adr_with_zero_rule(X, fitted_model)
 
 
+def build_v2_ensemble(
+    strategy: str = "equal",
+    *,
+    estimators: list[tuple[str, Any]] | None = None,
+    weights: list[float] | np.ndarray | None = None,
+    trim_count: int = 1,
+    shrinkage: float = 0.25,
+    min_oof_rows: int = 60,
+    cv_mode: str = "kfold",
+    n_splits: int = 4,
+    grouping_mode: str = "v2",
+    min_train_checkout_days: int = 0,
+    seed: int = 42,
+) -> Any:
+    """Construct an ensemble/blender over *estimators* (or target V2 tuned trio)."""
+    if estimators is None:
+        if strategy == "equal":
+            return V2FinalEnsemble()
+        estimators = [
+            ("hgbr", build_hgbr_tuned_pipeline()),
+            ("catboost", build_catboost_tuned_pipeline()),
+            ("lightgbm", build_lightgbm_tuned_pipeline()),
+        ]
+    if strategy == "equal":
+        return WeightedAverageRegressor(estimators=estimators, weights=None)
+    if strategy == "weighted":
+        return WeightedAverageRegressor(estimators=estimators, weights=weights)
+    if strategy == "median":
+        return MedianVotingRegressor(estimators=estimators)
+    if strategy == "trimmed_mean":
+        return TrimmedMeanVotingRegressor(estimators=estimators, trim_count=trim_count)
+    if strategy == "stacking":
+        return OOFStackingRegressor(
+            estimators=estimators,
+            cv_mode=cv_mode,
+            n_splits=n_splits,
+            grouping_mode=grouping_mode,
+            min_train_checkout_days=min_train_checkout_days,
+            seed=seed,
+        )
+    if strategy == "l1_blend":
+        return L1SimplexBlender(
+            estimators=estimators,
+            cv_mode=cv_mode,
+            n_splits=n_splits,
+            grouping_mode=grouping_mode,
+            min_train_checkout_days=min_train_checkout_days,
+            seed=seed,
+        )
+    if strategy == "shrunk_l1_blend":
+        return ShrunkL1SimplexBlender(
+            estimators=estimators,
+            shrinkage=shrinkage,
+            min_oof_rows=min_oof_rows,
+            cv_mode=cv_mode,
+            n_splits=n_splits,
+            grouping_mode=grouping_mode,
+            min_train_checkout_days=min_train_checkout_days,
+            seed=seed,
+        )
+    raise ValueError(f"Unsupported ensemble strategy {strategy!r}.")
+
+
 def _regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
     errors = y_pred - y_true
     abs_errors = np.abs(errors)
@@ -125,6 +199,12 @@ def evaluate_final_test_once(
     output_path: Path | None = FINAL_TEST_OUTPUT_PATH,
     predictions_output_path: Path | None = FINAL_TEST_PREDICTIONS_PATH,
     metadata_path: Path = V2_METADATA_PATH,
+    split_mode: str = "v2",
+    grouping_mode: str = "v2",
+    feature_contract: str = "v2",
+    leakage_mode: str = "warn",
+    leakage_report_dir: Path | None = None,
+    write_diagnostics: bool = False,
 ) -> dict[str, Any]:
     """Fit the locked 3-model ensemble on all train rows and evaluate ONCE on the test split."""
     t0 = time.perf_counter()
@@ -140,6 +220,20 @@ def evaluate_final_test_once(
     X_train, y_train = load_v2_train_xy(train_path, metadata_path=metadata_path)
     test_df = pd.read_csv(test_path)
     X_test, y_test = extract_v2_xy(test_df)
+
+    leakage_audit = run_leakage_checks(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        feature_contract=feature_contract,
+        split_mode=split_mode,
+        grouping_mode=grouping_mode,
+        enforce_mode=leakage_mode,
+        check_untrimmed_test=True,
+    )
+    if leakage_report_dir is not None:
+        write_leakage_report(leakage_audit, leakage_report_dir)
 
     y_train_arr = y_train.to_numpy(dtype=float)
     y_test_arr = y_test.to_numpy(dtype=float)
@@ -257,8 +351,19 @@ def evaluate_final_test_once(
         "individual_models_train": indiv_train,
         "individual_models_test": indiv_test_paid,
         "individual_models_test_all_hybrid": indiv_test_all,
+        "leakage_audit": leakage_audit,
         "total_seconds": round(time.perf_counter() - t0, 2),
     }
+    if write_diagnostics and (leakage_report_dir is not None or output_path is not None):
+        diag_dir = (
+            Path(leakage_report_dir)
+            if leakage_report_dir is not None
+            else Path(output_path).parent
+        )
+        diag_paths = write_holdout_diagnostics(
+            "v2_final_ensemble", ensemble, X_test, y_test, diag_dir
+        )
+        report["diagnostics_paths"] = {k: str(v) for k, v in diag_paths.items()}
     if output_path is not None:
         save_cv_summary(report, output_path)
     if predictions_output_path is not None:

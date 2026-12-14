@@ -38,9 +38,15 @@ import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, RobustScaler, StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
+from hotel_booking.leakage.guards import (
+    REGRESSION_LEAKAGE_COLUMNS,
+    QuantileClipper,
+    arrival_dates_from_features,
+)
 from models.shared.preprocessing.regression import FORBIDDEN, TARGET
 
 TIMELINE_ANCHOR = pd.Timestamp("2015-07-01")
@@ -97,6 +103,7 @@ V2_CATEGORICAL_FEATURES = [
     "BookingMonth",
 ]
 V2_FOLD_COLUMNS = ["Agent"]
+V2_TREND_FEATURES = ["ArrivalDaysSinceStart", "BookingDaysSinceStart"]
 
 
 def get_v2_feature_names() -> tuple[list[str], list[str], list[str]]:
@@ -445,6 +452,367 @@ def build_v2_ohe_preprocessor(min_frequency: int | None = 10) -> V2OHEPreprocess
     return V2OHEPreprocessor(min_frequency=min_frequency)
 
 
+class SourceContractTabularPreprocessor(BaseEstimator, TransformerMixin):
+    """Fold-local preprocessor supporting ``--feature-contract source`` frames.
+
+    Accepts raw or cleaned booking-time H2 frames (dropping ``DepositType``
+    and post-booking leakage columns) and emits ``native_cat``, ``catboost``,
+    ``ohe``, or ``scaled_ohe`` representations cleanly inside CV folds.
+    """
+
+    def __init__(
+        self,
+        output_kind: str = "native_cat",
+        min_frequency: int | None = 10,
+        clip_quantile: float | None = None,
+    ) -> None:
+        self.output_kind = output_kind
+        self.min_frequency = min_frequency
+        self.clip_quantile = clip_quantile
+
+    def _prepare_frame(self, X: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+        frame = X.copy() if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+        forbidden = sorted(set(frame.columns) & set(REGRESSION_LEAKAGE_COLUMNS))
+        if forbidden:
+            raise ValueError(f"Leakage columns found in source-contract input: {forbidden}")
+
+        arrival = arrival_dates_from_features(frame)
+        if arrival is None:
+            raise ValueError(
+                "Source-contract input must include 'date' or ArrivalDateYear/Month/DayOfMonth."
+            )
+
+        out = frame.drop(
+            columns=[
+                c
+                for c in (
+                    "date",
+                    "ArrivalDateYear",
+                    "ArrivalDateMonth",
+                    "ArrivalDateDayOfMonth",
+                    "ArrivalDateWeekNumber",
+                    "Company",
+                )
+                if c in frame.columns
+            ]
+        ).copy()
+
+        raw_num_cols: list[str] = []
+        raw_cat_cols: list[str] = []
+        for col in out.columns:
+            if col in ("Agent", "IsRepeatedGuest"):
+                raw_cat_cols.append(col)
+                continue
+            if pd.api.types.is_numeric_dtype(out[col]):
+                raw_num_cols.append(col)
+                out[col] = pd.to_numeric(out[col], errors="coerce")
+            else:
+                raw_cat_cols.append(col)
+                text = out[col].astype("string").str.strip()
+                text = text.mask(text.str.upper().isin(["", "NULL"]))
+                out[col] = text.fillna("Unknown")
+
+        if "Agent" in out.columns:
+            agent_raw = out["Agent"].astype("string").str.strip()
+            agent_nums = pd.to_numeric(agent_raw, errors="coerce")
+            formatted_agent = agent_nums.round().astype("Int64").astype("string")
+            resolved_agent = agent_raw.where(agent_nums.isna(), formatted_agent)
+            out["Agent"] = (
+                resolved_agent.mask(resolved_agent.isin(["0", "", "NULL", "nan", "None"]))
+                .fillna("No agent")
+            )
+        if "IsRepeatedGuest" in out.columns:
+            rep_raw = out["IsRepeatedGuest"].astype("string").str.strip()
+            rep_nums = pd.to_numeric(rep_raw, errors="coerce")
+            formatted_rep = rep_nums.round().astype("Int64").astype("string")
+            resolved_rep = rep_raw.where(rep_nums.isna(), formatted_rep)
+            out["IsRepeatedGuest"] = (
+                resolved_rep.mask(resolved_rep.isin(["", "NULL", "nan", "None"]))
+                .fillna("Unknown")
+            )
+
+        cal = add_arrival_calendar_and_timeline(arrival)
+        merged = pd.concat([out, cal], axis=1)
+        return merged, pd.DataFrame(
+            {"arrival": arrival, "lead": out.get("LeadTime", pd.Series(0.0, index=out.index))}
+        )
+
+    def fit(
+        self, X: pd.DataFrame, y: Any = None
+    ) -> SourceContractTabularPreprocessor:
+        del y
+        merged, meta = self._prepare_frame(X)
+        cal_cats = ["ArrivalDateMonth", "ArrivalDayOfWeek"]
+        raw_cats = [
+            c
+            for c in merged.columns
+            if not pd.api.types.is_numeric_dtype(merged[c]) and c not in cal_cats
+        ]
+        self.raw_num_cols_ = [c for c in merged.columns if pd.api.types.is_numeric_dtype(merged[c])]
+        self.cat_cols_ = cal_cats + raw_cats + ["BookingMonth"]
+
+        self.imputer_ = SimpleImputer(strategy="median", keep_empty_features=True)
+        imputed = self.imputer_.fit_transform(merged[self.raw_num_cols_].to_numpy(dtype=float))
+        num_df, cat_df = self._build_tables(merged, meta, imputed)
+        self.num_cols_ = list(num_df.columns)
+        self.ordered_cols_ = self.num_cols_ + self.cat_cols_
+
+        if self.output_kind == "native_cat":
+            self.categories_: dict[str, list[str]] = {}
+            self.cat_dtypes_: dict[str, pd.CategoricalDtype] = {}
+            for col in self.cat_cols_:
+                clean = cat_df[col].astype("string").fillna("Unknown")
+                uniq = sorted(str(v) for v in clean.unique().tolist())
+                self.categories_[col] = uniq
+                self.cat_dtypes_[col] = pd.CategoricalDtype(categories=uniq, ordered=False)
+        elif self.output_kind in ("ohe", "scaled_ohe"):
+            trend_cols = [c for c in V2_TREND_FEATURES if c in self.num_cols_]
+            other_nums = [c for c in self.num_cols_ if c not in trend_cols]
+            sparse_out = self.output_kind == "ohe"
+            if self.output_kind == "scaled_ohe":
+                other_steps: list[tuple[str, Any]] = []
+                if self.clip_quantile is not None:
+                    other_steps.append(
+                        (
+                            "clip",
+                            QuantileClipper(
+                                lower=float(self.clip_quantile),
+                                upper=1.0 - float(self.clip_quantile),
+                            ),
+                        )
+                    )
+                other_steps.append(("scaler", RobustScaler()))
+                num_transformers: list[tuple[str, Any, list[str]]] = [
+                    ("trend", StandardScaler(), trend_cols),
+                    ("num", Pipeline(other_steps), other_nums),
+                ]
+            else:
+                num_transformers = [("num", "passthrough", self.num_cols_)]
+
+            cat_clean = self._object_cat_frame(cat_df)
+            full_df = pd.concat([num_df, cat_clean], axis=1)[self.ordered_cols_]
+            ohe_kwargs: dict[str, Any] = {
+                "sparse_output": sparse_out,
+                "handle_unknown": (
+                    "infrequent_if_exist" if self.min_frequency is not None else "ignore"
+                ),
+            }
+            if self.min_frequency is not None:
+                ohe_kwargs["min_frequency"] = self.min_frequency
+            self.encoder_ = ColumnTransformer(
+                [
+                    *num_transformers,
+                    ("cat", OneHotEncoder(**ohe_kwargs), self.cat_cols_),
+                ]
+            )
+            self.encoder_.fit(full_df)
+        elif self.output_kind != "catboost":
+            raise ValueError(f"Unsupported output_kind {self.output_kind!r}")
+        return self
+
+    def _build_tables(
+        self,
+        merged: pd.DataFrame,
+        meta: pd.DataFrame,
+        imputed: np.ndarray,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        num_all = pd.DataFrame(imputed, columns=self.raw_num_cols_, index=merged.index)
+        weekend = num_all.get("StaysInWeekendNights", pd.Series(0.0, index=merged.index))
+        week = num_all.get("StaysInWeekNights", pd.Series(0.0, index=merged.index))
+        adults = num_all.get("Adults", pd.Series(0.0, index=merged.index))
+        children = num_all.get("Children", pd.Series(0.0, index=merged.index))
+        babies = num_all.get("Babies", pd.Series(0.0, index=merged.index))
+        lead = num_all.get("LeadTime", pd.Series(0.0, index=merged.index))
+
+        num_all["TotalNights"] = weekend + week
+        num_all["TotalGuests"] = adults + children + babies
+        booking = add_booking_date_features(meta["arrival"], lead)
+        num_all["BookingDaysSinceStart"] = booking["BookingDaysSinceStart"].to_numpy(dtype=float)
+
+        base_cats = [c for c in self.cat_cols_ if c != "BookingMonth"]
+        cat_df = pd.concat([merged[base_cats], booking[["BookingMonth"]]], axis=1)[self.cat_cols_]
+        return num_all, cat_df
+
+    def _object_cat_frame(self, cat_df: pd.DataFrame) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                col: pd.Series(
+                    [str(v) for v in cat_df[col].astype("string").fillna("Unknown").to_list()],
+                    index=cat_df.index,
+                    dtype=object,
+                )
+                for col in self.cat_cols_
+            },
+            index=cat_df.index,
+        )
+
+    def transform(self, X: pd.DataFrame) -> Any:
+        check_is_fitted(self, ["imputer_", "ordered_cols_"])
+        merged, meta = self._prepare_frame(X)
+        imputed = self.imputer_.transform(merged[self.raw_num_cols_].to_numpy(dtype=float))
+        num_df, cat_df = self._build_tables(merged, meta, imputed)
+        if self.output_kind == "native_cat":
+            cat_data: dict[str, pd.Series] = {}
+            for col in self.cat_cols_:
+                clean = cat_df[col].astype("string").fillna("Unknown")
+                masked = clean.where(clean.isin(self.categories_[col]), pd.NA)
+                cat_data[col] = masked.astype(self.cat_dtypes_[col])
+            return pd.concat([num_df, pd.DataFrame(cat_data, index=merged.index)], axis=1)[
+                self.ordered_cols_
+            ]
+        if self.output_kind == "catboost":
+            cat_clean = self._object_cat_frame(cat_df)
+            return pd.concat([num_df, cat_clean], axis=1)[self.ordered_cols_]
+        cat_clean = self._object_cat_frame(cat_df)
+        full_df = pd.concat([num_df, cat_clean], axis=1)[self.ordered_cols_]
+        return self.encoder_.transform(full_df)
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        del input_features
+        check_is_fitted(self, "ordered_cols_")
+        if hasattr(self, "encoder_"):
+            return self.encoder_.get_feature_names_out()
+        return np.asarray(self.ordered_cols_, dtype=object)
+
+
+class V2ScaledOHEPreprocessor(_BaseV2TabularPreprocessor):
+    """Fold-local scaled dense OHE preprocessor for linear / SVR / MLP models.
+
+    Places ``ArrivalDaysSinceStart`` and ``BookingDaysSinceStart`` first via
+    ``StandardScaler`` (preserving trend conditioning without IQR blow-up),
+    scales remaining numeric features with ``RobustScaler`` (plus optional
+    fold-local ``QuantileClipper``), and dense one-hot encodes categoricals.
+    """
+
+    def __init__(
+        self,
+        min_frequency: int | None = 10,
+        clip_quantile: float | None = None,
+    ) -> None:
+        self.min_frequency = min_frequency
+        self.clip_quantile = clip_quantile
+
+    def fit(self, X: pd.DataFrame, y: Any = None) -> V2ScaledOHEPreprocessor:
+        del y
+        num_df, cat_source = self._fit_numeric_and_booking(X)
+        num_cols, cat_cols, ordered = get_v2_feature_names()
+        trend_cols = [c for c in V2_TREND_FEATURES if c in num_cols]
+        other_nums = [c for c in num_cols if c not in trend_cols]
+        fold_cats = list(V2_FOLD_COLUMNS)
+        other_cats = [c for c in cat_cols if c not in fold_cats]
+
+        cat_clean = pd.DataFrame(
+            {
+                col: pd.Series(
+                    [str(v) for v in cat_source[col].astype("string").fillna("Unknown").to_list()],
+                    index=num_df.index,
+                    dtype=object,
+                )
+                for col in cat_cols
+            },
+            index=num_df.index,
+        )
+        full_df = pd.concat([num_df, cat_clean], axis=1)[ordered]
+
+        other_num_steps: list[tuple[str, Any]] = []
+        if self.clip_quantile is not None:
+            q = float(self.clip_quantile)
+            other_num_steps.append(("clip", QuantileClipper(lower=q, upper=1.0 - q)))
+        other_num_steps.append(("scaler", RobustScaler()))
+
+        fold_handle_unknown = (
+            "infrequent_if_exist" if self.min_frequency is not None else "ignore"
+        )
+        fold_kwargs: dict[str, Any] = {
+            "handle_unknown": fold_handle_unknown,
+            "sparse_output": False,
+        }
+        if self.min_frequency is not None:
+            fold_kwargs["min_frequency"] = self.min_frequency
+
+        self.encoder_ = ColumnTransformer(
+            [
+                ("trend", StandardScaler(), trend_cols),
+                ("num", Pipeline(other_num_steps), other_nums),
+                (
+                    "cat_small",
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                    other_cats,
+                ),
+                ("cat_fold", OneHotEncoder(**fold_kwargs), fold_cats),
+            ],
+            sparse_threshold=0.0,
+        )
+        self.encoder_.fit(full_df)
+        return self
+
+    def transform(self, X: pd.DataFrame) -> np.ndarray:
+        check_is_fitted(self, ["imputer_", "encoder_"])
+        df, dates = prepare_v2_base_frame(X)
+        num_df, cat_source = self._build_v2_tables(df, dates)
+        _, cat_cols, ordered = get_v2_feature_names()
+
+        cat_clean = pd.DataFrame(
+            {
+                col: pd.Series(
+                    [str(v) for v in cat_source[col].astype("string").fillna("Unknown").to_list()],
+                    index=df.index,
+                    dtype=object,
+                )
+                for col in cat_cols
+            },
+            index=df.index,
+        )
+        full_df = pd.concat([num_df, cat_clean], axis=1)[ordered]
+        return np.asarray(self.encoder_.transform(full_df), dtype=float)
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        del input_features
+        check_is_fitted(self, "encoder_")
+        return self.encoder_.get_feature_names_out()
+
+
+def build_v2_scaled_ohe_preprocessor(
+    min_frequency: int | None = 10,
+    clip_quantile: float | None = None,
+) -> V2ScaledOHEPreprocessor:
+    """Return an unfitted fold-local scaled dense OHE preprocessor for linear / SVR / MLP models."""
+    return V2ScaledOHEPreprocessor(
+        min_frequency=min_frequency,
+        clip_quantile=clip_quantile,
+    )
+
+
+def build_preprocessor_for_contract(
+    output_kind: str,
+    *,
+    feature_contract: str = "v2",
+    min_frequency: int | None = 10,
+    clip_quantile: float | None = None,
+) -> Any:
+    """Factory selecting strict V2 or source-contract preprocessor for *output_kind*."""
+    if feature_contract == "v2":
+        if output_kind == "native_cat":
+            return build_v2_native_categorical_preprocessor()
+        if output_kind == "catboost":
+            return build_v2_catboost_preprocessor()
+        if output_kind == "ohe":
+            return build_v2_ohe_preprocessor(min_frequency=min_frequency)
+        if output_kind == "scaled_ohe":
+            return build_v2_scaled_ohe_preprocessor(
+                min_frequency=min_frequency,
+                clip_quantile=clip_quantile,
+            )
+        raise ValueError(f"Unknown output_kind {output_kind!r}")
+    if feature_contract == "source":
+        return SourceContractTabularPreprocessor(
+            output_kind=output_kind,
+            min_frequency=min_frequency,
+            clip_quantile=clip_quantile,
+        )
+    raise ValueError(f"Unsupported feature_contract {feature_contract!r}")
+
+
 __all__ = [
     "DAY_OF_YEAR_PERIOD",
     "TIMELINE_ANCHOR",
@@ -452,15 +820,20 @@ __all__ = [
     "V2_FOLD_COLUMNS",
     "V2_NUMERIC_FEATURES",
     "V2_REQUIRED_RAW_COLUMNS",
+    "V2_TREND_FEATURES",
     "WEEK_CYCLE_PERIOD",
+    "SourceContractTabularPreprocessor",
     "V2CatBoostPreprocessor",
     "V2NativeCategoricalPreprocessor",
     "V2OHEPreprocessor",
+    "V2ScaledOHEPreprocessor",
     "add_arrival_calendar_and_timeline",
     "add_booking_date_features",
+    "build_preprocessor_for_contract",
     "build_v2_catboost_preprocessor",
     "build_v2_native_categorical_preprocessor",
     "build_v2_ohe_preprocessor",
+    "build_v2_scaled_ohe_preprocessor",
     "extract_v2_xy",
     "get_v2_feature_names",
     "is_zero_adr_business_rule",
