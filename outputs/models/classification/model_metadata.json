@@ -1,0 +1,53 @@
+{
+    "model_name": "HGB + RF + NN Stacking",
+    "base_models": [
+        "HGB",
+        "RF",
+        "NN"
+    ],
+    "meta_model": "Logistic Regression",
+    "meta_scaler": "StandardScaler",
+    "number_of_features": 25,
+    "features": [
+        "LeadTime",
+        "StaysInWeekendNights",
+        "StaysInWeekNights",
+        "Adults",
+        "Children",
+        "Babies",
+        "Meal",
+        "Country",
+        "MarketSegment",
+        "DistributionChannel",
+        "IsRepeatedGuest",
+        "PreviousCancellations",
+        "PreviousBookingsNotCanceled",
+        "ReservedRoomType",
+        "DepositType",
+        "Agent",
+        "CustomerType",
+        "ADR",
+        "TotalOfSpecialRequests",
+        "has_agent",
+        "total_guests",
+        "total_nights",
+        "has_children",
+        "is_prev_canceller",
+        "arrival_days"
+    ],
+    "training_samples": 42440,
+    "reserved_test_samples": 10610,
+    "threshold": 0.5,
+    "device": "cpu",
+    "random_state": 42,
+    "standardized_coefficients": {
+        "HGB": 1.149817531353141,
+        "RF": 0.3191941540007396,
+        "NN": 0.42858471871372106
+    },
+    "raw_score_coefficients": {
+        "HGB": 3.6977618185061294,
+        "RF": 1.116287405774665,
+        "NN": 1.3510861552393125
+    }
+}

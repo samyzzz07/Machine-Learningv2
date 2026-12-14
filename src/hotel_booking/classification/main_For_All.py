@@ -599,7 +599,8 @@ def main():
     print("=" * 118)
     print(cv_df.round(4).to_string(index=False))
 
-    # select final candidates strictly from CV (best <= 2pp gap + best overall CV AUC)
+    # select final candidates stric
+    # tly from CV (best <= 2pp gap + best overall CV AUC)
     low_gap_df = cv_df[cv_df["Gap (pp)"] <= MAX_GAP_PP]
     best_low_gap = low_gap_df.iloc[0]["Model"] if not low_gap_df.empty else cv_df.iloc[0]["Model"]
     best_overall = cv_df.iloc[0]["Model"]
