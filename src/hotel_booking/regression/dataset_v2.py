@@ -35,6 +35,15 @@ from typing import Any
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from hotel_booking.leakage.audit import compute_split_audit, run_leakage_checks
+from hotel_booking.leakage.guards import (
+    VALID_FEATURE_CONTRACTS,
+    VALID_GROUPING_MODES,
+    select_features_for_contract,
+    split_source_chronological,
+)
+from hotel_booking.leakage.report import write_leakage_report, write_split_audit_reports
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -300,6 +309,10 @@ def build_v2_zero_leakage_splits(
     test_indices: list[int],
     *,
     iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
+    grouping_mode: str = "v2",
+    feature_contract: str = "v2",
+    leakage_mode: str = "strict",
+    leakage_report_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     """Build strictly leak-free V2 train/test splits anchored on locked holdout indices.
 
@@ -312,6 +325,10 @@ def build_v2_zero_leakage_splits(
         3. Computes Tukey's ``3.0 x IQR`` fence strictly on train paid rows only.
         4. Collapses identical booking-time profiles by averaging ``ADR`` strictly on train.
     """
+    if feature_contract not in VALID_FEATURE_CONTRACTS:
+        raise ValueError(f"Unsupported feature_contract {feature_contract!r}")
+    if grouping_mode not in VALID_GROUPING_MODES:
+        raise ValueError(f"Unsupported grouping_mode {grouping_mode!r}")
     if not set(train_indices).isdisjoint(set(test_indices)):
         raise ValueError("train_indices and test_indices must be strictly disjoint.")
 
@@ -338,6 +355,22 @@ def build_v2_zero_leakage_splits(
     if overlap != 0:
         raise RuntimeError(f"Expected 0 overlapping profiles across train/test, got {overlap}.")
 
+    X_tr_check = train_df.drop(columns=[TARGET])
+    X_te_check = test_df.drop(columns=[TARGET])
+    leakage_audit = run_leakage_checks(
+        X_tr_check,
+        X_te_check,
+        train_df[TARGET],
+        test_df[TARGET],
+        feature_contract="v2",
+        split_mode="v2",
+        grouping_mode=grouping_mode,
+        enforce_mode=leakage_mode,
+        check_untrimmed_test=True,
+    )
+    if leakage_report_dir is not None:
+        write_leakage_report(leakage_audit, leakage_report_dir)
+
     test_adr = pd.to_numeric(test_df[TARGET], errors="raise").astype(float)
     upper_fence = float(train_summary["iqr_upper_bound"])
     summary: dict[str, Any] = {
@@ -359,8 +392,100 @@ def build_v2_zero_leakage_splits(
             "adr_max": round(float(test_adr.max()), 4),
         },
         "train_test_profile_overlap": overlap,
+        "leakage_audit": leakage_audit,
     }
     return train_df, test_df, summary
+
+
+def _clean_for_source_split(input_df: pd.DataFrame) -> pd.DataFrame:
+    """Clean raw or pre-cleaned H2 input preserving source booking-time columns."""
+    prepared, _ = _prepare_cleaned_input(input_df)
+    for col in prepared.columns:
+        if pd.api.types.is_object_dtype(prepared[col]) or pd.api.types.is_string_dtype(
+            prepared[col]
+        ):
+            prepared[col] = prepared[col].astype("string").str.strip()
+    return prepared.reset_index(drop=True)
+
+
+def build_source_chronological_splits(
+    input_df: pd.DataFrame,
+    *,
+    test_size: float = 0.2,
+    seed: int = 42,
+    grouping_mode: str = "source",
+    feature_contract: str = "source",
+    drop_zero_adr: bool = True,
+    n_splits: int = 4,
+    min_train_checkout_days: int = 365,
+    leakage_mode: str = "strict",
+    leakage_report_dir: Path | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, dict[str, Any]]:
+    """Run source's split-first chronological booking-date + checkout-embargo split.
+
+    Triggered explicitly via ``--split-mode source``. Preserves source booking-time
+    features under ``feature_contract="source"`` (with ``DepositType`` removed)
+    or projects onto the V2 15-column schema under ``feature_contract="v2"``.
+    """
+    if feature_contract not in VALID_FEATURE_CONTRACTS:
+        raise ValueError(f"Unsupported feature_contract {feature_contract!r}")
+    if grouping_mode not in VALID_GROUPING_MODES:
+        raise ValueError(f"Unsupported grouping_mode {grouping_mode!r}")
+
+    cleaned = _clean_for_source_split(input_df)
+    y_all = pd.to_numeric(cleaned[TARGET], errors="raise").astype(float)
+    keep = y_all.notna()
+    if drop_zero_adr:
+        keep &= y_all > 0.0
+    cleaned = cleaned.loc[keep].reset_index(drop=True)
+    y = y_all.loc[keep].reset_index(drop=True).rename(TARGET)
+
+    X = select_features_for_contract(
+        cleaned, feature_contract=feature_contract, task="regression"
+    )
+    train_idx, test_idx, split_meta = split_source_chronological(
+        X, y, test_size=test_size, seed=seed, grouping_mode=grouping_mode
+    )
+    X_train = X.iloc[train_idx].copy()
+    X_test = X.iloc[test_idx].copy()
+    y_train = y.iloc[train_idx].copy()
+    y_test = y.iloc[test_idx].copy()
+
+    leakage_audit = run_leakage_checks(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        feature_contract=feature_contract,
+        split_mode="source",
+        grouping_mode=grouping_mode,
+        enforce_mode=leakage_mode,
+        check_untrimmed_test=True,
+    )
+    split_audit = compute_split_audit(
+        X,
+        X_train,
+        X_test,
+        n_splits=n_splits,
+        min_train_checkout_days=min_train_checkout_days,
+        grouping_mode=grouping_mode,
+        split_mode="source",
+    )
+    if leakage_report_dir is not None:
+        write_leakage_report(leakage_audit, leakage_report_dir)
+        write_split_audit_reports(split_audit, leakage_report_dir)
+
+    return (
+        X_train.reset_index(drop=True),
+        X_test.reset_index(drop=True),
+        y_train.reset_index(drop=True),
+        y_test.reset_index(drop=True),
+        {
+            "split_meta": split_meta,
+            "leakage_audit": leakage_audit,
+            "split_audit": split_audit,
+        },
+    )
 
 
 def build_and_save_v2_dataset(

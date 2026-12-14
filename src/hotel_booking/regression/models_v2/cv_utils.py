@@ -18,8 +18,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import KFold
 
+from hotel_booking.leakage.audit import run_leakage_checks
+from hotel_booking.leakage.guards import (
+    assert_disjoint_splits,
+    booking_dates_from_features,
+    checkout_dates_from_features,
+    get_cv_splitter,
+    near_duplicate_groups,
+)
+from hotel_booking.leakage.report import write_leakage_report
 from hotel_booking.regression.dataset_v2 import (
     V2_METADATA_PATH,
     V2_TRAIN_PATH,
@@ -102,9 +110,56 @@ def run_v2_cv(
     model_params: dict[str, Any] | None = None,
     n_splits: int = DEFAULT_CV_FOLDS,
     random_state: int = DEFAULT_RANDOM_STATE,
+    cv_mode: str = "kfold",
+    grouping_mode: str = "v2",
+    feature_contract: str = "v2",
+    split_mode: str = "v2",
+    enforce_leakage: str = "warn",
+    min_train_checkout_days: int = 365,
+    leakage_report_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Run strict fold-local KFold CV and log Train RMSE, Val RMSE, Gap, MAE, and R²."""
-    kf = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    """Run strict fold-local CV (``kfold``, ``group_kfold``, or ``forward_chaining``)."""
+    groups = near_duplicate_groups(X, grouping_mode=grouping_mode)
+    book_dates = booking_dates_from_features(X)
+    chk_dates = checkout_dates_from_features(X)
+
+    if cv_mode == "forward_chaining":
+        splitter = get_cv_splitter(
+            "forward_chaining",
+            n_splits=n_splits,
+            dates=book_dates,
+            checkout_dates=chk_dates,
+            min_train_checkout_days=min_train_checkout_days,
+            seed=random_state,
+        )
+        fold_splits = list(splitter.split(X, y, groups))
+        splitter_name = "ForwardChainingSplit"
+    elif cv_mode == "group_kfold":
+        k_eff = min(n_splits, max(2, int(len(np.unique(groups)))))
+        splitter = get_cv_splitter("group_kfold", n_splits=k_eff, seed=random_state)
+        fold_splits = list(splitter.split(X, y, groups))
+        splitter_name = "GroupKFold"
+    else:
+        splitter = get_cv_splitter("kfold", n_splits=n_splits, seed=random_state)
+        fold_splits = list(splitter.split(X))
+        splitter_name = "KFold"
+
+    leakage_audit = run_leakage_checks(
+        X,
+        X.iloc[:0],
+        y,
+        None,
+        folds=fold_splits,
+        feature_contract=feature_contract,
+        split_mode=split_mode,
+        grouping_mode=grouping_mode,
+        cv_mode=cv_mode,
+        enforce_mode=enforce_leakage,
+        check_untrimmed_test=False,
+    )
+    if leakage_report_dir is not None:
+        write_leakage_report(leakage_audit, leakage_report_dir)
+
     y_arr = y.to_numpy(dtype=float)
 
     train_rmses: list[float] = []
@@ -114,7 +169,14 @@ def run_v2_cv(
     fold_seconds: list[float] = []
 
     t_total = time.perf_counter()
-    for tr_idx, val_idx in kf.split(X):
+    for tr_idx, val_idx in fold_splits:
+        if cv_mode in ("group_kfold", "forward_chaining"):
+            assert_disjoint_splits(
+                groups[tr_idx],
+                groups[val_idx],
+                label_a="cv_train_fold",
+                label_b="cv_val_fold",
+            )
         t_fold = time.perf_counter()
         pipe = pipeline_factory()
         X_tr, y_tr = X.iloc[tr_idx], y.iloc[tr_idx]
@@ -130,6 +192,7 @@ def run_v2_cv(
         val_r2s.append(float(r2_score(y_val, val_preds)))
         fold_seconds.append(round(time.perf_counter() - t_fold, 3))
 
+    eff_folds = max(len(val_rmses), 1)
     total_seconds = round(time.perf_counter() - t_total, 2)
     train_rmse_mean = float(np.mean(train_rmses))
     val_rmse_mean = float(np.mean(val_rmses))
@@ -140,9 +203,11 @@ def run_v2_cv(
         "stage": "baseline_untuned",
         "params": dict(model_params or {}),
         "cv_protocol": {
-            "splitter": "KFold",
-            "n_splits": n_splits,
-            "shuffle": True,
+            "splitter": splitter_name,
+            "cv_mode": cv_mode,
+            "grouping_mode": grouping_mode,
+            "n_splits": len(fold_splits),
+            "shuffle": cv_mode == "kfold",
             "random_state": random_state,
             "n_train_rows": len(X),
             "test_set_accessed": False,
@@ -150,12 +215,12 @@ def run_v2_cv(
         "metrics": {
             "train_rmse_mean": train_rmse_mean,
             "val_rmse_mean": val_rmse_mean,
-            "val_rmse_std": float(np.std(val_rmses, ddof=1)) if n_splits > 1 else 0.0,
+            "val_rmse_std": float(np.std(val_rmses, ddof=1)) if eff_folds > 1 else 0.0,
             "overfit_gap_rmse": val_rmse_mean - train_rmse_mean,
             "val_mae_mean": float(np.mean(val_maes)),
-            "val_mae_std": float(np.std(val_maes, ddof=1)) if n_splits > 1 else 0.0,
+            "val_mae_std": float(np.std(val_maes, ddof=1)) if eff_folds > 1 else 0.0,
             "val_r2_mean": float(np.mean(val_r2s)),
-            "val_r2_std": float(np.std(val_r2s, ddof=1)) if n_splits > 1 else 0.0,
+            "val_r2_std": float(np.std(val_r2s, ddof=1)) if eff_folds > 1 else 0.0,
             "total_seconds": total_seconds,
         },
         "folds": {
@@ -165,6 +230,7 @@ def run_v2_cv(
             "val_r2": val_r2s,
             "seconds": fold_seconds,
         },
+        "leakage_audit": leakage_audit,
     }
 
 
