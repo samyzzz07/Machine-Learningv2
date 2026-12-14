@@ -1,14 +1,17 @@
 
 import argparse
+
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
+
 from .preprocessing import preprocess_new_bookings
-from pathlib import Path
 
 from .nested_stacking_experiments import (
     ROOT,
-    get_scores
+    get_scores,
 )
 
 
@@ -21,7 +24,7 @@ MODEL_PATH = (
 )
 
 
-# ==================== PREDICTOR CLASS ====================
+# ==================== PREDICTOR ====================
 
 class HotelCancellationPredictor:
 
@@ -37,6 +40,8 @@ class HotelCancellationPredictor:
 
         self.bundle = joblib.load(model_path)
 
+        self.model_name = self.bundle["model_name"]
+
         self.base_models = self.bundle["base_models"]
 
         self.meta_model = self.bundle["meta_model"]
@@ -49,8 +54,12 @@ class HotelCancellationPredictor:
 
         print("Final stacking model loaded successfully.")
 
+        print("Model:", self.model_name)
 
-    # ==================== VALIDATE INPUT ====================
+        print("Members:", " + ".join(self.members))
+
+
+    # ==================== INPUT VALIDATION ====================
 
     def validate_input(self, data):
 
@@ -68,35 +77,37 @@ class HotelCancellationPredictor:
 
             raise ValueError("Input data is empty.")
 
+        data = data.copy()
+
+        data.columns = data.columns.str.strip()
+
         if data.columns.duplicated().any():
 
             raise ValueError(
-                "Input contains duplicate column names."
+                "Input contains duplicate columns."
             )
-        
+
+        # Handle cleaned booking records.
+
         if "date" in data.columns:
-             data = preprocess_new_bookings(data)
-             
-        missing_features = [
-            
+
+            data = preprocess_new_bookings(data)
+
+        missing = [
             feature
-
             for feature in self.features
-
             if feature not in data.columns
         ]
 
-        if missing_features:
+        if missing:
 
             raise ValueError(
-                f"Missing features: {missing_features}"
+                f"Missing features: {missing}"
             )
 
-        # Preserve the original training feature order.
+        # Preserve the feature order used in training.
 
-        X = data[self.features].copy()
-
-        return X
+        return data[self.features].copy()
 
 
     # ==================== PREDICT ====================
@@ -107,65 +118,64 @@ class HotelCancellationPredictor:
 
         base_scores = {}
 
-        # Generate predictions from each saved model.
+        # Predict using all saved base classifiers.
 
         for name in self.members:
 
             base_scores[name] = get_scores(
                 self.base_models[name],
-                X
+                X,
             )
 
-        # Construct the meta-model input.
+        # Preserve the exact meta-model feature order.
 
         meta_X = np.column_stack([
-
             base_scores[name]
-
             for name in self.members
         ])
 
-        # Generate final stacking probabilities.
-
         final_scores = get_scores(
             self.meta_model,
-            meta_X
+            meta_X,
         )
-
-        # Convert scores into predicted classes.
 
         predictions = (
             final_scores >= self.threshold
         ).astype(int)
 
-        # Create prediction results.
+        results = pd.DataFrame(index=X.index)
 
-        results = pd.DataFrame({
+        # Dynamically generate classifier score columns.
 
-            "HGB_probability": base_scores["HGB"],
+        for name in self.members:
 
-            "RF_probability": base_scores["RF"],
+            model = self.base_models[name]
 
-            "NN_probability": base_scores["NN"],
-
-            "cancellation_probability": final_scores,
-
-            "cancellation_percentage": (
-                final_scores * 100
-            ),
-
-            "prediction": predictions,
-
-            "prediction_label": np.where(
-
-                predictions == 1,
-
-                "Canceled",
-
-                "Not canceled"
+            suffix = (
+                "probability"
+                if hasattr(model, "predict_proba")
+                else "score"
             )
 
-        }, index=X.index)
+            results[f"{name}_{suffix}"] = (
+                base_scores[name]
+            )
+
+        results["cancellation_probability"] = (
+            final_scores
+        )
+
+        results["cancellation_percentage"] = (
+            final_scores * 100
+        )
+
+        results["prediction"] = predictions
+
+        results["prediction_label"] = np.where(
+            predictions == 1,
+            "Canceled",
+            "Not canceled",
+        )
 
         return results
 
@@ -175,37 +185,29 @@ class HotelCancellationPredictor:
 def main():
 
     parser = argparse.ArgumentParser(
-
         description="Hotel booking cancellation prediction"
     )
 
     parser.add_argument(
-
         "--input",
-
         required=True,
-
-        help="Path to processed input CSV"
+        help="Path to input CSV",
     )
 
     parser.add_argument(
-
         "--output",
-
         default="predictions.csv",
-
-        help="Path to save prediction results"
     )
 
     parser.add_argument(
+        "--model",
+        default=str(MODEL_PATH),
+    )
 
+    parser.add_argument(
         "--limit",
-
         type=int,
-
         default=None,
-
-        help="Maximum number of bookings to predict"
     )
 
     args = parser.parse_args()
@@ -214,11 +216,9 @@ def main():
 
         parser.error("--limit must be positive.")
 
-    # Load saved model.
-
-    predictor = HotelCancellationPredictor()
-
-    # Read hotel booking data.
+    predictor = HotelCancellationPredictor(
+        args.model
+    )
 
     data = pd.read_csv(args.input)
 
@@ -226,34 +226,30 @@ def main():
 
         data = data.head(args.limit)
 
-    # Predict cancellation.
-
     results = predictor.predict(data)
-
-    # Combine input and predictions.
 
     output = pd.concat(
         [data, results],
-        axis=1
+        axis=1,
     )
 
     output_path = Path(args.output)
 
     output_path.parent.mkdir(
         parents=True,
-        exist_ok=True
+        exist_ok=True,
     )
 
     output.to_csv(
         output_path,
-        index=False
+        index=False,
     )
 
-    print("\n" + "=" * 80)
+    print("\n" + "=" * 90)
 
     print("PREDICTION RESULTS")
 
-    print("=" * 80)
+    print("=" * 90)
 
     print(
         results.round(4).to_string(index=False)
@@ -263,12 +259,12 @@ def main():
 
     print(
         "Predicted cancellations:",
-        int(results["prediction"].sum())
+        int(results["prediction"].sum()),
     )
 
     print(
         "Predicted non-cancellations:",
-        int((results["prediction"] == 0).sum())
+        int((results["prediction"] == 0).sum()),
     )
 
     print("\nResults saved to:", output_path)

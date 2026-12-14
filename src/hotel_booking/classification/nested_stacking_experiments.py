@@ -59,7 +59,7 @@ INNER_FOLDS = 3
 
 RANDOM_STATE = 42
 
-MAX_GAP = 0.015
+MAX_GAP = 0.02
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 

@@ -12,8 +12,15 @@ from .main_For_All import (
     add_dr_variants,
     evaluate_model_cv,
     build_final_rf,
+    build_final_nn,
     MakeClassificationCSV,
-    ADDITIO?>    87il/= CONFIGURATION ====================
+    ADDITIONAL_FEATURES,
+    split_data,
+    StratifiedGroupKFold,
+)
+
+
+# ==================== CONFIGURATION ====================
 
 OUTPUT_DIR = ROOT / "outputs/results/remaining_pca_lda"
 
@@ -191,8 +198,8 @@ def main():
     results = pd.DataFrame(rows)
 
     results = results.sort_values(
-        ["Base Model", "CV AUC"],
-        ascending=[True, False]
+        ["Base Model", "CV AUC", "Gap (pp)"],
+        ascending=[True, False, True]
     )
 
     results.to_csv(
@@ -243,9 +250,12 @@ def main():
             print("No accepted configuration.")
             continue
 
+        # Select highest validation ROC-AUC.
+        # In case of a tie, select the smaller gap.
+
         best = accepted.sort_values(
-            "CV AUC",
-            ascending=False
+            ["CV AUC", "Gap (pp)"],
+            ascending=[False, True]
         ).iloc[0]
 
         best_rows.append(best.to_dict())
