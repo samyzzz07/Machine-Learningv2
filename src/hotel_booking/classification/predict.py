@@ -3,7 +3,7 @@ import argparse
 import joblib
 import numpy as np
 import pandas as pd
-
+from .preprocessing import preprocess_new_bookings
 from pathlib import Path
 
 from .nested_stacking_experiments import (
@@ -73,9 +73,12 @@ class HotelCancellationPredictor:
             raise ValueError(
                 "Input contains duplicate column names."
             )
-
+        
+        if "date" in data.columns:
+             data = preprocess_new_bookings(data)
+             
         missing_features = [
-
+            
             feature
 
             for feature in self.features
