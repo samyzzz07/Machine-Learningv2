@@ -44,7 +44,7 @@ outputs/results/*
 !outputs/results/.gitkeep
 
 # # Generated trained models and backups
-# outputs/models/
+outputs/models/
 
 # Redundant source archives
 /src.zip
