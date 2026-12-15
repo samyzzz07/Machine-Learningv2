@@ -1,0 +1,46 @@
+{
+    "experiment": "Experiment 6 - 12 Features",
+    "feature_count": 12,
+    "selected_features": [
+        "Agent",
+        "Country",
+        "TotalOfSpecialRequests",
+        "CustomerType",
+        "LeadTime",
+        "arrival_days",
+        "is_prev_canceller",
+        "MarketSegment",
+        "DepositType",
+        "PreviousBookingsNotCanceled",
+        "total_nights",
+        "ADR"
+    ],
+    "removed_features": [
+        "StaysInWeekNights",
+        "DistributionChannel",
+        "ReservedRoomType",
+        "Children",
+        "total_guests",
+        "IsRepeatedGuest",
+        "PreviousCancellations",
+        "Meal",
+        "Adults",
+        "StaysInWeekendNights",
+        "has_children",
+        "Babies",
+        "has_agent"
+    ],
+    "validation_roc_auc": 0.866433045570219,
+    "generalization_gap": 0.01194189589419048,
+    "hidden_layers": [
+        128,
+        64,
+        32
+    ],
+    "dropout": 0.6,
+    "weight_decay": 0.01,
+    "epochs": 12,
+    "learning_rate": 0.001,
+    "batch_size": 512,
+    "class_weight": "balanced"
+}

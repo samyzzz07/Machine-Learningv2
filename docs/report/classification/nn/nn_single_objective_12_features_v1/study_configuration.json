@@ -1,0 +1,165 @@
+{
+    "fingerprint": "a325b552457e2fd311772b30a1c462a8e369ffeffa20e73a4f6c51645dce7c93",
+    "configuration": {
+        "study_name": "balanced_nn_12_features_v1",
+        "dataset_hash": "c5d3fed97f0ca851f5053cfd7093b7c23567050a97578af22043df019241f07b",
+        "training_hash": "e0ebf138acb621c4a7ca46b064d411f6f17011b6c0e552063112389bbcd3c771",
+        "fold_hash": "4e839b21d645fe869a82901e489c4272b7d156d3d241bb89e68e1689382c0c27",
+        "source_hash": "55112b45d31776027956655aa01ab9944df1110781c4eb311c88cbbcd89d4252",
+        "dataset_shape": [
+            53050,
+            26
+        ],
+        "dataset_columns": [
+            "IsCanceled",
+            "LeadTime",
+            "StaysInWeekendNights",
+            "StaysInWeekNights",
+            "Adults",
+            "Children",
+            "Babies",
+            "Meal",
+            "Country",
+            "MarketSegment",
+            "DistributionChannel",
+            "IsRepeatedGuest",
+            "PreviousCancellations",
+            "PreviousBookingsNotCanceled",
+            "ReservedRoomType",
+            "DepositType",
+            "Agent",
+            "CustomerType",
+            "ADR",
+            "TotalOfSpecialRequests",
+            "has_agent",
+            "total_guests",
+            "total_nights",
+            "has_children",
+            "is_prev_canceller",
+            "arrival_days"
+        ],
+        "dataset_dtypes": {
+            "IsCanceled": "int64",
+            "LeadTime": "int64",
+            "StaysInWeekendNights": "int64",
+            "StaysInWeekNights": "int64",
+            "Adults": "int64",
+            "Children": "int64",
+            "Babies": "int64",
+            "Meal": "str",
+            "Country": "str",
+            "MarketSegment": "str",
+            "DistributionChannel": "str",
+            "IsRepeatedGuest": "int64",
+            "PreviousCancellations": "int64",
+            "PreviousBookingsNotCanceled": "int64",
+            "ReservedRoomType": "str",
+            "DepositType": "str",
+            "Agent": "int64",
+            "CustomerType": "str",
+            "ADR": "float64",
+            "TotalOfSpecialRequests": "int64",
+            "has_agent": "int64",
+            "total_guests": "int64",
+            "total_nights": "int64",
+            "has_children": "int64",
+            "is_prev_canceller": "int64",
+            "arrival_days": "int64"
+        },
+        "group_features": [
+            "LeadTime",
+            "StaysInWeekendNights",
+            "StaysInWeekNights",
+            "Adults",
+            "Children",
+            "Babies",
+            "Meal",
+            "Country",
+            "MarketSegment",
+            "DistributionChannel",
+            "IsRepeatedGuest",
+            "PreviousCancellations",
+            "PreviousBookingsNotCanceled",
+            "ReservedRoomType",
+            "Agent",
+            "CustomerType",
+            "has_agent",
+            "total_guests",
+            "total_nights",
+            "has_children",
+            "is_prev_canceller",
+            "arrival_days"
+        ],
+        "selected_features": [
+            "Agent",
+            "Country",
+            "TotalOfSpecialRequests",
+            "CustomerType",
+            "LeadTime",
+            "arrival_days",
+            "is_prev_canceller",
+            "MarketSegment",
+            "DepositType",
+            "PreviousBookingsNotCanceled",
+            "total_nights",
+            "ADR"
+        ],
+        "baseline_parameters": {
+            "hidden_layers": [
+                128,
+                64,
+                32
+            ],
+            "dropout": 0.6,
+            "weight_decay": 0.01,
+            "learning_rate": 0.001,
+            "batch_size": 512,
+            "epochs": 12
+        },
+        "fixed_parameters": {
+            "class_weight": "balanced"
+        },
+        "architectures": {
+            "32": [
+                32
+            ],
+            "64": [
+                64
+            ],
+            "128": [
+                128
+            ],
+            "64_32": [
+                64,
+                32
+            ],
+            "128_64": [
+                128,
+                64
+            ],
+            "128_64_32": [
+                128,
+                64,
+                32
+            ],
+            "256_128_64": [
+                256,
+                128,
+                64
+            ],
+            "256_128_64_32": [
+                256,
+                128,
+                64,
+                32
+            ]
+        },
+        "cv_folds": 3,
+        "objective": "maximize_validation_roc_auc",
+        "maximum_gap": 0.015,
+        "random_state": 42,
+        "device": "cuda",
+        "torch_version": "2.14.1+cu130",
+        "optuna_version": "5.1.0"
+    }
+}

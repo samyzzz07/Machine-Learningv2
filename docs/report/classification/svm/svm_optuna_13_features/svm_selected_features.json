@@ -1,0 +1,15 @@
+[
+    "Agent",
+    "Country",
+    "TotalOfSpecialRequests",
+    "CustomerType",
+    "LeadTime",
+    "arrival_days",
+    "PreviousCancellations",
+    "total_nights",
+    "StaysInWeekNights",
+    "MarketSegment",
+    "ADR",
+    "DepositType",
+    "PreviousBookingsNotCanceled"
+]
