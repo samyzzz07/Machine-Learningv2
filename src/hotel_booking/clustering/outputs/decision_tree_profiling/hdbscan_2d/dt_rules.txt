@@ -1,0 +1,22 @@
+|--- HasSpecialReq <= 0.50
+|   |--- HasWeekend <= 0.50
+|   |   |--- TotalNights <= 3.50
+|   |   |   |--- class: 3
+|   |   |--- TotalNights >  3.50
+|   |   |   |--- class: 2
+|   |--- HasWeekend >  0.50
+|   |   |--- TotalNights <= 1.50
+|   |   |   |--- class: 3
+|   |   |--- TotalNights >  1.50
+|   |   |   |--- class: 2
+|--- HasSpecialReq >  0.50
+|   |--- HasWeekend <= 0.50
+|   |   |--- TotalNights <= 3.50
+|   |   |   |--- class: 0
+|   |   |--- TotalNights >  3.50
+|   |   |   |--- class: 0
+|   |--- HasWeekend >  0.50
+|   |   |--- TotalNights <= 1.50
+|   |   |   |--- class: 0
+|   |   |--- TotalNights >  1.50
+|   |   |   |--- class: 1

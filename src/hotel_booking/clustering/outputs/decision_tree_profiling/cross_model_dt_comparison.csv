@@ -3,5 +3,10 @@ hdbscan_continuous,HDBSCAN (Continuous FAMD),Continuous_FAMD,model,8,26,3,37135,
 gmm,GMM (Optuna 4D),4D_Trial_A,model,4,4,8,37135,10610,3,3,8,0.955,0.9582,0.9587,0.955,0.0036,0.9371,0.9317,0.92,0.9111,95.5,HasSpecialReq,HasWeekend
 hdbscan_trial_a,HDBSCAN (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9337,0.9645,0.9399,0.9337,0.0061,0.9138,0.9172,0.8909,0.8855,93.37,HasSpecialReq,HasWeekend
 kmeans,K-Means (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9336,0.9491,0.938,0.9336,0.0045,0.9142,0.9097,0.8752,0.8589,93.36,HasWeekend,HasSpecialReq
+hdbscan_2d,HDBSCAN (2D PCA),2D_PCA,model,4,4,4,37135,10610,3,3,8,0.9266,0.9637,0.9282,0.9266,0.0016,0.9264,0.9264,0.8191,0.8195,92.66,HasSpecialReq,HasWeekend
 agglomerative,Agglomerative (Optuna 4D),4D_Trial_A,model,4,4,6,37135,10610,3,3,8,0.9221,0.961,0.9277,0.9221,0.0057,0.8996,0.8969,0.8567,0.8497,92.21,HasWeekend,HasSpecialReq
 emeans,E-Means (Optuna 4D),4D_Trial_A,model,4,4,7,37135,10610,3,3,8,0.914,0.955,0.9179,0.914,0.0038,0.86,0.8589,0.8682,0.8528,91.4,HasWeekend,HasSpecialReq
+kmeans_2d,K-Means (2D PCA),2D_PCA,model,4,4,5,37135,10610,3,3,8,0.888,0.9369,0.8875,0.888,-0.0006,0.8726,0.8647,0.7695,0.774,88.8,HasSpecialReq,TotalNights
+agglomerative_2d,Agglomerative (2D PCA),2D_PCA,model,4,4,5,37135,10610,3,3,8,0.8874,0.9232,0.8863,0.8874,-0.0011,0.8732,0.8656,0.7673,0.7722,88.74,HasSpecialReq,TotalNights
+gmm_2d,GMM (2D PCA),2D_PCA,model,4,4,5,37135,10610,3,3,8,0.8843,0.9353,0.8872,0.8843,0.003,0.8663,0.8586,0.7634,0.7669,88.43,HasSpecialReq,HasWeekend
+emeans_2d,E-Means (2D PCA),2D_PCA,model,4,4,5,37135,10610,3,3,8,0.8841,0.9338,0.8877,0.8841,0.0036,0.8656,0.8569,0.7652,0.7705,88.41,HasSpecialReq,HasWeekend

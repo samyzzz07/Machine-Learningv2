@@ -1,0 +1,22 @@
+|--- HasSpecialReq <= 0.50
+|   |--- HasWeekend <= 0.50
+|   |   |--- LeadTime <= 16.50
+|   |   |   |--- class: 1
+|   |   |--- LeadTime >  16.50
+|   |   |   |--- class: 3
+|   |--- HasWeekend >  0.50
+|   |   |--- TotalNights <= 2.50
+|   |   |   |--- class: 3
+|   |   |--- TotalNights >  2.50
+|   |   |   |--- class: 4
+|--- HasSpecialReq >  0.50
+|   |--- HasWeekend <= 0.50
+|   |   |--- TotalNights <= 3.50
+|   |   |   |--- class: 2
+|   |   |--- TotalNights >  3.50
+|   |   |   |--- class: 0
+|   |--- HasWeekend >  0.50
+|   |   |--- TotalNights <= 1.50
+|   |   |   |--- class: 2
+|   |   |--- TotalNights >  1.50
+|   |   |   |--- class: 0

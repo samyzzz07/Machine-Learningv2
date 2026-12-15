@@ -1,0 +1,9 @@
+leaf_id,predicted_cluster,predicted_label,train_n,train_purity_pct,val_n,val_share_pct,val_purity_pct,ADR_mean_posthoc,ADR_median_posthoc,EstRevenue_mean_posthoc,CancelRate_pct_posthoc,rule
+10,0,C0,6887,98.56,1942,18.3,99.02,114.93,112.63,221.48,19.52,HasSpecialReq == 1 AND HasWeekend == 0 AND TotalNights <= 3.50
+11,0,C0,1124,50.62,324,3.05,53.09,113.31,107.0,468.82,25.0,HasSpecialReq == 1 AND HasWeekend == 0 AND TotalNights > 3.50
+13,0,C0,755,96.29,214,2.02,97.66,115.12,110.4,115.12,16.36,HasSpecialReq == 1 AND HasWeekend == 1 AND TotalNights <= 1.50
+7,1,C1,7780,91.47,2259,21.29,91.01,107.31,99.0,488.09,43.38,HasSpecialReq == 0 AND HasWeekend == 1 AND TotalNights > 2.50
+3,2,C2,2960,90.37,829,7.81,88.3,105.71,95.0,167.9,17.85,HasSpecialReq == 0 AND HasWeekend == 0 AND LeadTime <= 15.50
+14,3,C3,10036,92.6,2873,27.08,91.92,116.71,112.5,478.86,22.52,HasSpecialReq == 1 AND HasWeekend == 1 AND TotalNights > 1.50
+4,4,C4,5191,81.37,1498,14.12,80.64,107.71,100.0,247.44,46.86,HasSpecialReq == 0 AND HasWeekend == 0 AND LeadTime > 15.50
+6,4,C4,2402,64.78,671,6.32,65.72,107.17,98.0,174.81,34.43,HasSpecialReq == 0 AND HasWeekend == 1 AND TotalNights <= 2.50

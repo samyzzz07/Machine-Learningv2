@@ -994,7 +994,8 @@ def _plot_cross_model_comparison(
     out_path: Path,
 ) -> None:
     """Create a 2-panel cross-model comparison chart: fidelity bars + depth curves."""
-    fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.8), dpi=170)
+    fig_h = max(6.2, 0.72 * len(comp_df) + 2.0)
+    fig, axes = plt.subplots(1, 2, figsize=(15.5, fig_h), dpi=170)
 
     # Left panel: Grouped bar chart of Val Accuracy, Val Macro-F1, Val ARI
     plot_df = comp_df.sort_values("val_accuracy", ascending=True)
@@ -1010,9 +1011,9 @@ def _plot_cross_model_comparison(
         for r in plot_df.itertuples()
     ]
     axes[0].set_yticks(y_pos)
-    axes[0].set_yticklabels(labels, fontsize=9)
+    axes[0].set_yticklabels(labels, fontsize=8.5)
     axes[0].set_xlabel("Validation Score (%)")
-    axes[0].set_xlim(0, 110)
+    axes[0].set_xlim(0, 112)
     axes[0].set_title("Surrogate Tree Validation Fidelity by Model", fontweight="bold", pad=24)
     axes[0].grid(axis="x", linestyle="--", alpha=0.35)
     axes[0].legend(
@@ -1026,21 +1027,37 @@ def _plot_cross_model_comparison(
     for i, r in enumerate(plot_df.itertuples()):
         axes[0].text(100.0 * r.val_accuracy + 1.0, i + h, f"{100.0 * r.val_accuracy:.1f}%", va="center", fontsize=8)
 
-    # Right panel: Depth vs. Val Fidelity curves overlaid across models
-    for r in comp_df.itertuples():
+    # Right panel: Depth vs. Val Fidelity curves overlaid across models (solid=main, dashed=2D PCA)
+    cmap = plt.get_cmap("tab10")
+    family_colors = {
+        "kmeans": cmap(0),
+        "agglomerative": cmap(4),
+        "gmm": cmap(1),
+        "hdbscan_trial_a": cmap(2),
+        "hdbscan_2d": cmap(2),
+        "hdbscan_continuous": cmap(9),
+        "emeans": cmap(5),
+    }
+    for idx_r, r in enumerate(comp_df.itertuples()):
         sw = all_sweeps[r.model]
+        is_2d = str(r.model).endswith("_2d")
+        base_family = str(r.model).removesuffix("_2d")
+        color = family_colors.get(str(r.model), family_colors.get(base_family, cmap(idx_r % 10)))
         axes[1].plot(
             sw["max_depth"],
             100.0 * sw["val_accuracy"],
-            marker="o",
-            linewidth=2.0,
+            marker="^" if is_2d else "o",
+            linestyle="--" if is_2d else "-",
+            linewidth=1.9 if is_2d else 2.2,
+            alpha=0.88,
+            color=color,
             label=f"{r.display_name} (k={int(r.n_clusters)})",
         )
     axes[1].set_xlabel("Decision Tree max_depth")
     axes[1].set_ylabel("Validation Surrogate Fidelity (Acc %)")
-    axes[1].set_title("Interpretability vs. Fidelity Trade-Off Across Models", fontweight="bold")
+    axes[1].set_title("Interpretability vs. Fidelity Trade-Off (Solid = Main, Dashed = 2D PCA)", fontweight="bold")
     axes[1].grid(True, linestyle="--", alpha=0.35)
-    axes[1].legend(loc="lower right", fontsize=8)
+    axes[1].legend(loc="lower right", fontsize=7.8, ncol=1 if len(comp_df) <= 7 else 2)
 
     fig.suptitle("Cross-Model Decision Tree Surrogate Validation Comparison", fontsize=13, fontweight="bold")
     fig.tight_layout()
@@ -1131,7 +1148,7 @@ def run_all_decision_tree_profiles(
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    specs = _resolve_requested_models(models or ["main"])
+    specs = _resolve_requested_models(models or ["all"])
     _, (df_train, df_val, _), feature_groups = load_phase1_data(data_path)
     fallback_features = list(feature_groups.all_features)
 
@@ -1215,8 +1232,8 @@ def main() -> None:
     parser.add_argument(
         "--models",
         nargs="+",
-        default=["main"],
-        help="Models to profile: 'main' (6 Optuna models), '2d', 'all', or specific keys "
+        default=["all"],
+        help="Models to profile: 'all' (6 main + 5 2D PCA models, default), 'main', '2d', or specific keys "
         f"({', '.join(MODEL_REGISTRY.keys())}).",
     )
     parser.add_argument(
