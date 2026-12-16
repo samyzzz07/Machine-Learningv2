@@ -13,31 +13,10 @@ from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_err
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from hotel_booking.leakage.audit import compute_split_audit, run_leakage_checks
-from hotel_booking.leakage.guards import (
-    group_holdout_indices,
-    near_duplicate_groups,
-    select_features_for_contract,
+from hotel_booking.clustering.run_representativeness import (
+    add_representativeness_arguments,
+    run_from_args,
 )
-from hotel_booking.leakage.report import write_leakage_report, write_split_audit_reports
-from hotel_booking.regression.dataset_v2 import (
-    _clean_for_source_split,
-    build_source_chronological_splits,
-    build_v2_zero_leakage_splits,
-)
-from hotel_booking.regression.models_v2.cv_utils import run_v2_cv
-from hotel_booking.regression.models_v2.dual_model_search import (
-    build_pipeline_from_registry,
-    get_model_registry,
-)
-from hotel_booking.regression.models_v2.ensembles import (
-    choose_promotion,
-    select_diverse_ensemble_pool,
-    write_holdout_diagnostics,
-)
-from hotel_booking.regression.models_v2.final_ensemble import build_v2_ensemble
-from hotel_booking.regression.models_v2.wrappers import RecencyWeightedPipeline
-from hotel_booking.regression.preprocessing_v2 import predict_adr_with_zero_rule
 from hotel_booking.services.analysis import analyze_dataset
 
 
@@ -45,7 +24,10 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the command parser."""
     parser = argparse.ArgumentParser(
         prog="hotel-booking",
-        description="Analyze, validate, audit, and run ADR regression models on H2.",
+        description=(
+            "Analyze, validate, audit, evaluate clustering, "
+            "and run ADR regression models on the City Hotel H2 dataset."
+        ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
@@ -59,6 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
             default=Path("data/raw/H2.csv"),
             help="Path to H2 CSV (default: data/raw/H2.csv).",
         )
+
+    rep_parser = subparsers.add_parser(
+        "representativeness",
+        help="Run Nezar-inspired cluster representativeness evaluation.",
+    )
+    add_representativeness_arguments(rep_parser)
 
     audit_cmd = subparsers.add_parser(
         "leakage-audit",
@@ -134,6 +122,18 @@ def _prepare_cli_splits(
     leakage_mode: str,
     seed: int,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, dict[str, Any], dict[str, Any]]:
+    from hotel_booking.leakage.audit import compute_split_audit, run_leakage_checks
+    from hotel_booking.leakage.guards import (
+        group_holdout_indices,
+        near_duplicate_groups,
+        select_features_for_contract,
+    )
+    from hotel_booking.regression.dataset_v2 import (
+        _clean_for_source_split,
+        build_source_chronological_splits,
+        build_v2_zero_leakage_splits,
+    )
+
     if split_mode == "source":
         X_train, X_test, y_train, y_test, meta = build_source_chronological_splits(
             raw_df,
@@ -221,6 +221,11 @@ def _build_configured_pipeline(
     use_season_priors: bool,
     recency_half_life: float | None,
 ) -> Any:
+    from hotel_booking.regression.models_v2.dual_model_search import (
+        build_pipeline_from_registry,
+    )
+    from hotel_booking.regression.models_v2.wrappers import RecencyWeightedPipeline
+
     spec = registry[model_key]
     overrides: dict[str, Any] = {}
     if spec.preprocessor_kind == "raw_wrapper":
@@ -257,6 +262,8 @@ def _holdout_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]
 
 
 def _run_leakage_audit_cli(args: argparse.Namespace) -> int:
+    from hotel_booking.leakage.report import write_leakage_report, write_split_audit_reports
+
     raw_df = pd.read_csv(args.data)
     _, _, _, _, leakage_audit, split_audit = _prepare_cli_splits(
         raw_df,
@@ -276,6 +283,17 @@ def _run_leakage_audit_cli(args: argparse.Namespace) -> int:
 
 
 def _run_regression_v2_cli(args: argparse.Namespace) -> int:
+    from hotel_booking.leakage.report import write_leakage_report, write_split_audit_reports
+    from hotel_booking.regression.models_v2.cv_utils import run_v2_cv
+    from hotel_booking.regression.models_v2.dual_model_search import get_model_registry
+    from hotel_booking.regression.models_v2.ensembles import (
+        choose_promotion,
+        select_diverse_ensemble_pool,
+        write_holdout_diagnostics,
+    )
+    from hotel_booking.regression.models_v2.final_ensemble import build_v2_ensemble
+    from hotel_booking.regression.preprocessing_v2 import predict_adr_with_zero_rule
+
     eff_leakage_mode = (
         args.leakage_mode
         if args.leakage_mode is not None
@@ -315,6 +333,7 @@ def _run_regression_v2_cli(args: argparse.Namespace) -> int:
     y_test_arr = y_test.to_numpy(dtype=float)
 
     for key in selected_keys:
+
         def _factory(k: str = key) -> Any:
             return _build_configured_pipeline(
                 k,
@@ -437,6 +456,9 @@ def _run_regression_v2_cli(args: argparse.Namespace) -> int:
 def main() -> int:
     """Run a CLI command and return a process exit code."""
     args = build_parser().parse_args()
+    if args.command == "representativeness":
+        return run_from_args(args)
+
     if not args.data.is_file():
         print(f"Dataset not found: {args.data}. See data/README.md for setup instructions.")
         return 2
