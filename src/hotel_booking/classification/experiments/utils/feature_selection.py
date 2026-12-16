@@ -1,6 +1,6 @@
 import pandas as pd
 
-from .models import build_hgb, build_rf
+from ...models import build_hgb, build_rf
 from .evaluate import evaluate_cv
 
 

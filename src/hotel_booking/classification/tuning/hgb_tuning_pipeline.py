@@ -21,15 +21,15 @@ from sklearn.metrics import (
 from optuna.samplers import TPESampler
 from optuna.trial import TrialState
 
-from .preprocessing import (
+from ..preprocessing import (
     MakeClassificationCSV,
     ADDITIONAL_FEATURES
 )
 
-from .data_split import split_data
-from .models import HGB_FEATURES
+from ..data_split import split_data
+from ..models import HGB_FEATURES
 
-from .hgb_tuned import (
+from ..hgb_tuned import (
     build_tuned_hgb,
     suggest_hgb_parameters,
     HGB_BASELINE_PARAMS
@@ -38,7 +38,7 @@ from .hgb_tuned import (
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 OUTPUT_DIR = ROOT / "outputs/results/hgb_optuna_16_features"
 

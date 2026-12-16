@@ -7,16 +7,16 @@ import time
 
 from sklearn.exceptions import ConvergenceWarning
 
-from .models import SVM_FEATURES
+from ..models import SVM_FEATURES
 
-from .svm_tuned import (
+from ..svm_tuned import (
     SVM_BASELINE_PARAMS,
     SVM_TUNED_PARAMS,
     SVM_FIXED_PARAMS,
     build_tuned_svm
 )
 
-from .overfitting_analysis import SCORING
+from ..overfitting_analysis import SCORING
 from pathlib import Path
 
 import matplotlib
@@ -32,30 +32,30 @@ import sklearn
 from optuna.samplers import NSGAIISampler
 from optuna.trial import TrialState
 
-from . import feature_transformer
+from .. import feature_transformer
 
-from .preprocessing import MakeClassificationCSV
-from .data_split import split_data
+from ..preprocessing import MakeClassificationCSV
+from ..data_split import split_data
 
-from .models import (
+from ..models import (
     HGB_FEATURES,
     RF_FEATURES,
     build_selected_preprocessor
 )
 
-from .hgb_tuned import (
+from ..hgb_tuned import (
     HGB_BASELINE_PARAMS,
     HGB_TUNED_PARAMS,
     build_tuned_hgb
 )
 
-from .rf_tuned import (
+from ..rf_tuned import (
     RF_BASELINE_PARAMS,
     RF_TUNED_PARAMS,
     build_tuned_rf
 )
 
-from .overfitting_analysis import (
+from ..overfitting_analysis import (
     prepare_data,
     validate_features,
     evaluate_model,
@@ -66,7 +66,7 @@ from .overfitting_analysis import (
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 TOTAL_TRIALS = 200
 

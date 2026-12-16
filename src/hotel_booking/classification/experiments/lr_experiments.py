@@ -10,8 +10,8 @@ from ..preprocessing import (
 
 from ..data_split import split_data
 from ..models import build_lr
-from ..evaluate import evaluate_cv
-from ..feature_importance import evaluate_feature_importance
+from .utils.evaluate import evaluate_cv
+from .utils.feature_importance import evaluate_feature_importance
 
 
 # ==================== CONFIGURATION ====================

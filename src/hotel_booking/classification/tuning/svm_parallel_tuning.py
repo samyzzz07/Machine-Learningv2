@@ -33,9 +33,9 @@ from threadpoolctl import threadpool_limits
 
 from . import multiobjective_tuning as original
 
-from .svm_tuned import SVM_FIXED_PARAMS
+from ..svm_tuned import SVM_FIXED_PARAMS
 
-from .overfitting_analysis import (
+from ..overfitting_analysis import (
     SCORING,
     evaluate_model,
     prepare_data

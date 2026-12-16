@@ -14,24 +14,24 @@ import torch
 
 from optuna.trial import TrialState
 
-from . import nn_model
-from . import nn_tuned
-from . import feature_transformer
-from . import data_split
-from . import overfitting_analysis
+from .. import nn_model
+from .. import nn_tuned
+from .. import feature_transformer
+from .. import data_split
+from .. import overfitting_analysis
 
-from .models import (
+from ..models import (
     NN_FEATURES,
     build_selected_preprocessor
 )
 
-from .nn_tuned import (
+from ..nn_tuned import (
     NN_BASELINE_PARAMS,
     NN_FIXED_PARAMS,
     build_tuned_nn
 )
 
-from .overfitting_analysis import (
+from ..overfitting_analysis import (
     prepare_data,
     validate_features,
     evaluate_model
@@ -40,7 +40,7 @@ from .overfitting_analysis import (
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 OUTPUT_DIR = ROOT / (
     "outputs/results/nn_single_objective_12_features_v1"

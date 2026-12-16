@@ -4,7 +4,7 @@ from sklearn.model_selection import cross_validate
 
 from ..nn_model import build_nn
 
-from ..feature_importance import evaluate_feature_importance
+from .utils.feature_importance import evaluate_feature_importance
 
 from ..overfitting_analysis import (
     prepare_data,

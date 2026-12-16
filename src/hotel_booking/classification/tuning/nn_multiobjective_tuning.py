@@ -15,15 +15,15 @@ from optuna.trial import TrialState
 
 from . import nn_tuning_pipeline as single
 
-from .models import NN_FEATURES
+from ..models import NN_FEATURES
 
-from .nn_tuned import (
+from ..nn_tuned import (
     NN_BASELINE_PARAMS,
     NN_FIXED_PARAMS,
     build_tuned_nn
 )
 
-from .overfitting_analysis import (
+from ..overfitting_analysis import (
     prepare_data,
     validate_features,
     evaluate_model
@@ -32,7 +32,7 @@ from .overfitting_analysis import (
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 OUTPUT_DIR = ROOT / (
     "outputs/results/nn_max_gap_0p015_12_features_v1"

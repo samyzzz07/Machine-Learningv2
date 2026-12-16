@@ -1,8 +1,6 @@
 import json
 import hashlib
 import inspect
-import warnings
-
 import optuna
 import pandas as pd
 import sklearn
@@ -21,45 +19,43 @@ from sklearn.metrics import (
     f1_score
 )
 
-from sklearn.exceptions import ConvergenceWarning
-
 from optuna.samplers import TPESampler
 from optuna.trial import TrialState
 
-from .preprocessing import (
+from ..preprocessing import (
     MakeClassificationCSV,
     ADDITIONAL_FEATURES
 )
 
-from .data_split import split_data
+from ..data_split import split_data
 
-from .models import (
-    LR_FEATURES,
+from ..models import (
+    RF_FEATURES,
     build_selected_preprocessor
 )
 
-from . import feature_transformer
+from .. import feature_transformer
 
-from .lr_tuned import (
-    build_tuned_lr,
-    suggest_lr_parameters,
-    LR_BASELINE_PARAMS
+from ..rf_tuned import (
+    build_tuned_rf,
+    suggest_rf_parameters,
+    RF_BASELINE_PARAMS
 )
 
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
-OUTPUT_DIR = ROOT / "outputs/results/lr_optuna_14_features"
+OUTPUT_DIR = ROOT / "outputs/results/rf_optuna_16_features"
 
-DATABASE_PATH = OUTPUT_DIR / "lr_study.db"
+DATABASE_PATH = OUTPUT_DIR / "rf_study.db"
 
 STORAGE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
-STUDY_NAME = "balanced_lr_14_features_v1"
+STUDY_NAME = "balanced_rf_16_features_v1"
 
-TOTAL_TRIALS = 100
+TOTAL_TRIALS = 300
 
 N_SPLITS = 3
 
@@ -109,24 +105,16 @@ METRIC_COLUMNS = {
 
 def evaluate_model(model, X_train, y_train, splits):
 
-    # Detect models that fail to converge
-    with warnings.catch_warnings():
-
-        warnings.simplefilter(
-            "error",
-            ConvergenceWarning
-        )
-
-        results = cross_validate(
-            model,
-            X_train,
-            y_train,
-            cv=splits,
-            scoring=SCORING,
-            n_jobs=1,
-            return_train_score=False,
-            error_score="raise"
-        )
+    results = cross_validate(
+        model,
+        X_train,
+        y_train,
+        cv=splits,
+        scoring=SCORING,
+        n_jobs=1,
+        return_train_score=False,
+        error_score="raise"
+    )
 
     metrics = {}
 
@@ -154,7 +142,21 @@ def create_objective(X_train, y_train, splits):
     def objective(trial):
 
         # Select hyperparameters
-        params = suggest_lr_parameters(trial)
+        params = suggest_rf_parameters(trial)
+
+        # Build balanced RF
+        model = build_tuned_rf(
+            selected_features=RF_FEATURES,
+            params=params
+        )
+
+        # Cross-validation
+        metrics = evaluate_model(
+            model,
+            X_train,
+            y_train,
+            splits
+        )
 
         # Store complete model parameters
         trial.set_user_attr(
@@ -162,38 +164,7 @@ def create_objective(X_train, y_train, splits):
             params
         )
 
-        # Build balanced LR
-        model = build_tuned_lr(
-            selected_features=LR_FEATURES,
-            params=params
-        )
-
-        try:
-
-            metrics = evaluate_model(
-                model,
-                X_train,
-                y_train,
-                splits
-            )
-
-        except ConvergenceWarning:
-
-            trial.set_user_attr(
-                "converged",
-                False
-            )
-
-            raise optuna.TrialPruned(
-                "Logistic Regression failed to converge."
-            )
-
-        trial.set_user_attr(
-            "converged",
-            True
-        )
-
-        # Store all evaluation metrics
+        # Store evaluation metrics
         for name, value in metrics.items():
 
             trial.set_user_attr(
@@ -245,7 +216,7 @@ def trial_callback(study, trial):
     )
 
     print(
-        "Best optimization score:",
+        "Best optimization score so far:",
         round(study.best_value, 4)
     )
 
@@ -349,6 +320,7 @@ def compare_baseline_and_tuned(
     splits
 ):
 
+    # Find completed baseline trial
     baseline_trial = next(
         (
             trial
@@ -357,21 +329,20 @@ def compare_baseline_and_tuned(
             if trial.state == TrialState.COMPLETE
 
             and trial.user_attrs.get("model_params")
-            == LR_BASELINE_PARAMS
+            == RF_BASELINE_PARAMS
         ),
         None
     )
 
-    # Reuse the baseline trial if available
     if baseline_trial is not None:
 
         baseline_metrics = baseline_trial.user_attrs
 
     else:
 
-        baseline_model = build_tuned_lr(
-            selected_features=LR_FEATURES,
-            params=LR_BASELINE_PARAMS
+        baseline_model = build_tuned_rf(
+            selected_features=RF_FEATURES,
+            params=RF_BASELINE_PARAMS
         )
 
         baseline_metrics = evaluate_model(
@@ -386,13 +357,13 @@ def compare_baseline_and_tuned(
     comparison = []
 
     for name, metrics in [
-        ("Balanced LR Baseline", baseline_metrics),
-        ("Balanced LR Tuned", tuned_metrics)
+        ("Balanced RF Baseline", baseline_metrics),
+        ("Balanced RF Tuned", tuned_metrics)
     ]:
 
         row = {
             "Model": name,
-            "Features": len(LR_FEATURES)
+            "Features": len(RF_FEATURES)
         }
 
         for metric, display_name in METRIC_COLUMNS.items():
@@ -406,7 +377,7 @@ def compare_baseline_and_tuned(
     comparison_df = pd.DataFrame(comparison)
 
     print("\n" + "=" * 100)
-    print("BASELINE VS TUNED LOGISTIC REGRESSION")
+    print("BASELINE VS TUNED RANDOM FOREST")
     print("=" * 100)
 
     print(
@@ -415,7 +386,7 @@ def compare_baseline_and_tuned(
     )
 
     comparison_df.to_csv(
-        OUTPUT_DIR / "baseline_vs_tuned_lr.csv",
+        OUTPUT_DIR / "baseline_vs_tuned_rf.csv",
         index=False
     )
 
@@ -426,6 +397,7 @@ def compare_baseline_and_tuned(
 
 def get_study_configuration(df, group_features):
 
+    # Detect changes in the dataset
     data_hash = hashlib.sha256(
         pd.util.hash_pandas_object(
             df,
@@ -433,16 +405,14 @@ def get_study_configuration(df, group_features):
         ).values.tobytes()
     ).hexdigest()
 
-    # Detect changes in preprocessing and model code
+    # Detect changes in the preprocessing and search code
     source_code = "\n".join([
-        inspect.getsource(MakeClassificationCSV),
         inspect.getsource(feature_transformer),
         inspect.getsource(build_selected_preprocessor),
         inspect.getsource(split_data),
-        inspect.getsource(build_tuned_lr),
-        inspect.getsource(suggest_lr_parameters),
-        inspect.getsource(evaluate_model),
-        inspect.getsource(create_objective)
+        inspect.getsource(build_tuned_rf),
+        inspect.getsource(suggest_rf_parameters),
+        inspect.getsource(evaluate_model)
     ])
 
     code_hash = hashlib.sha256(
@@ -450,33 +420,19 @@ def get_study_configuration(df, group_features):
     ).hexdigest()
 
     return {
-
         "data_hash": data_hash,
-
         "code_hash": code_hash,
-
-        "features": list(LR_FEATURES),
-
+        "features": list(RF_FEATURES),
         "group_features": group_features,
-
         "columns": df.columns.tolist(),
-
         "dtypes": df.dtypes.astype(str).tolist(),
-
         "folds": N_SPLITS,
-
         "random_state": RANDOM_STATE,
-
         "metric": OPTIMIZATION_METRIC,
-
         "sklearn_version": sklearn.__version__,
-
         "optuna_version": optuna.__version__,
-
         "pandas_version": pd.__version__,
-
-        "baseline_params": LR_BASELINE_PARAMS,
-
+        "baseline_params": RF_BASELINE_PARAMS,
         "class_weight": "balanced"
     }
 
@@ -486,7 +442,7 @@ def get_study_configuration(df, group_features):
 def main():
 
     print("=" * 80)
-    print("BALANCED LOGISTIC REGRESSION - OPTUNA TUNING")
+    print("BALANCED RANDOM FOREST - OPTUNA TUNING")
     print("=" * 80)
 
     OUTPUT_DIR.mkdir(
@@ -500,10 +456,10 @@ def main():
         include_additional=True
     )
 
-    if len(LR_FEATURES) != 14:
+    if len(RF_FEATURES) != 16:
 
         raise ValueError(
-            "Expected exactly 14 LR features."
+            "Expected exactly 16 RF features."
         )
 
     if df.shape[1] != 26:
@@ -512,9 +468,18 @@ def main():
             "Expected 25 features and one target column."
         )
 
+    if (
+        "TotalOfSpecialRequests" not in df.columns
+        or "TotalOfSpecialRequests" not in RF_FEATURES
+    ):
+
+        raise ValueError(
+            "TotalOfSpecialRequests must be included."
+        )
+
     missing_features = [
         feature
-        for feature in LR_FEATURES
+        for feature in RF_FEATURES
         if feature not in df.columns
     ]
 
@@ -549,20 +514,20 @@ def main():
         group_features=group_features
     )
 
-    print("\nSelected LR features:")
+    print("\nSelected RF features:")
 
-    for feature in LR_FEATURES:
+    for feature in RF_FEATURES:
 
         print("-", feature)
 
     print(
         "\nNumber of selected features:",
-        len(LR_FEATURES)
+        len(RF_FEATURES)
     )
 
-    # Validate the model before tuning
-    build_tuned_lr(
-        selected_features=LR_FEATURES
+    # Validate model before starting Optuna
+    build_tuned_rf(
+        selected_features=RF_FEATURES
     )
 
     # ==================== CROSS-VALIDATION ====================
@@ -591,15 +556,10 @@ def main():
     # ==================== CREATE OR RESUME STUDY ====================
 
     study = optuna.create_study(
-
         study_name=STUDY_NAME,
-
         storage=STORAGE_URL,
-
         sampler=sampler,
-
         direction="maximize",
-
         load_if_exists=True
     )
 
@@ -632,10 +592,9 @@ def main():
 
     if len(study.trials) == 0:
 
-        study.enqueue_trial({
-            "solver_penalty": "lbfgs_l2",
-            "C": 1.0
-        })
+        study.enqueue_trial(
+            RF_BASELINE_PARAMS
+        )
 
     # ==================== CHECK COMPLETED TRIALS ====================
 
@@ -665,14 +624,14 @@ def main():
 
     print("CV folds:", N_SPLITS)
 
-    print("Selected features:", len(LR_FEATURES))
+    print("Selected features:", len(RF_FEATURES))
 
     print("Class balancing: Enabled")
 
     print("Optimization metric:", OPTIMIZATION_METRIC)
 
     print(
-        "Planned remaining CV trainings:",
+        "Remaining CV trainings:",
         remaining_trials * N_SPLITS
     )
 
@@ -709,18 +668,13 @@ def main():
 
     # ==================== EXTRACT RESULTS ====================
 
-    study.trials_dataframe().to_csv(
-        OUTPUT_DIR / "lr_complete_trials.csv",
-        index=False
-    )
-
     comparison = extract_results(study)
 
     if comparison.empty:
 
         print("No completed trials available.")
 
-        return study
+        return
 
     ranking_column = METRIC_COLUMNS[
         OPTIMIZATION_METRIC
@@ -734,7 +688,12 @@ def main():
     # ==================== SAVE TRIAL RESULTS ====================
 
     comparison.to_csv(
-        OUTPUT_DIR / "lr_optuna_comparison.csv",
+        OUTPUT_DIR / "rf_optuna_comparison.csv",
+        index=False
+    )
+
+    study.trials_dataframe().to_csv(
+        OUTPUT_DIR / "rf_complete_trials.csv",
         index=False
     )
 
@@ -761,7 +720,7 @@ def main():
     ]
 
     print("\n" + "=" * 70)
-    print("BEST LOGISTIC REGRESSION PARAMETERS")
+    print("BEST RANDOM FOREST PARAMETERS")
     print("=" * 70)
 
     for name, value in best_params.items():
@@ -770,14 +729,12 @@ def main():
 
     print("class_weight: balanced")
 
-    print("max_iter: 2000")
-
     print("random_state: 42")
 
     # ==================== BEST METRICS ====================
 
     print("\n" + "=" * 70)
-    print("BEST LR CROSS-VALIDATION RESULTS")
+    print("BEST RF CROSS-VALIDATION RESULTS")
     print("=" * 70)
 
     print("Best trial:", study.best_trial.number)
@@ -809,18 +766,14 @@ def main():
     # ==================== SAVE BEST PARAMETERS ====================
 
     best_parameters_output = {
-
         **best_params,
-
         "class_weight": "balanced",
-
-        "max_iter": 2000,
-
-        "random_state": RANDOM_STATE
+        "random_state": RANDOM_STATE,
+        "n_jobs": -1
     }
 
     with open(
-        OUTPUT_DIR / "best_lr_parameters.json",
+        OUTPUT_DIR / "best_rf_parameters.json",
         "w",
         encoding="utf-8"
     ) as file:
@@ -834,13 +787,13 @@ def main():
     # ==================== SAVE SELECTED FEATURES ====================
 
     with open(
-        OUTPUT_DIR / "lr_selected_features.json",
+        OUTPUT_DIR / "rf_selected_features.json",
         "w",
         encoding="utf-8"
     ) as file:
 
         json.dump(
-            LR_FEATURES,
+            RF_FEATURES,
             file,
             indent=4
         )
@@ -863,21 +816,12 @@ def main():
 
     # ==================== BASELINE VS TUNED ====================
 
-    try:
-
-        compare_baseline_and_tuned(
-            study,
-            X_train,
-            y_train,
-            splits
-        )
-
-    except ConvergenceWarning:
-
-        print(
-            "Baseline did not converge. "
-            "Baseline comparison could not be completed."
-        )
+    compare_baseline_and_tuned(
+        study,
+        X_train,
+        y_train,
+        splits
+    )
 
     # ==================== GENERATE GRAPHS ====================
 
@@ -905,16 +849,8 @@ def main():
         len(comparison)
     )
 
-    if len(comparison) < TOTAL_TRIALS:
-
-        print(
-            "Run the pipeline again to reach "
-            "the requested number of completed trials."
-        )
-
     return study
 
 
 if __name__ == "__main__":
     main()
-    

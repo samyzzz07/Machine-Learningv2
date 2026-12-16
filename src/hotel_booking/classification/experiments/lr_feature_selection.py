@@ -5,7 +5,7 @@ from ..preprocessing import (
 
 from ..data_split import split_data
 from ..models import build_lr
-from ..feature_selection import run_feature_experiments
+from .utils.feature_selection import run_feature_experiments
 
 
 # ==================== LR EXPERIMENTS ====================

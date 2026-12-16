@@ -1,10 +1,10 @@
 import pandas as pd
 
-from ..feature_importance import evaluate_feature_importance
+from .utils.feature_importance import evaluate_feature_importance
 from ..preprocessing import MakeClassificationCSV, INPUT_PATH
 from ..data_split import split_data
 from ..models import build_hgb, build_rf
-from ..evaluate import evaluate_cv
+from .utils.evaluate import evaluate_cv
 
 
 # ==================== EXPERIMENTS ====================

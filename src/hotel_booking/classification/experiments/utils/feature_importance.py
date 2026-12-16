@@ -73,7 +73,7 @@ def evaluate_feature_importance(
     plt.tight_layout()
 
     # Create output directory
-    ROOT = Path(__file__).resolve().parents[3]
+    ROOT = Path(__file__).resolve().parents[5]
 
     output_dir = ROOT / "outputs/figures/classification"
 

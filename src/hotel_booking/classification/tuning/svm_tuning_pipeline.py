@@ -28,16 +28,16 @@ from sklearn.metrics import (
     average_precision_score
 )
 
-from .models import SVM_FEATURES
+from ..models import SVM_FEATURES
 
-from .svm_tuned import (
+from ..svm_tuned import (
     SVM_BASELINE_PARAMS,
     SVM_FIXED_PARAMS,
     suggest_svm_parameters,
     build_tuned_svm
 )
 
-from .overfitting_analysis import (
+from ..overfitting_analysis import (
     prepare_data,
     validate_features
 )
@@ -45,7 +45,7 @@ from .overfitting_analysis import (
 
 # ==================== CONFIGURATION ====================
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 OUTPUT_DIR = ROOT / "outputs/results/svm_optuna_13_features"
 

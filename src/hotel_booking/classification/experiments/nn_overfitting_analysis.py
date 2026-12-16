@@ -8,9 +8,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import torch
 
-from .. import nn_tuning_pipeline as single
+from ..tuning import nn_tuning_pipeline as single
 
-from .. import nn_multiobjective_tuning as multi
+from ..tuning import nn_multiobjective_tuning as multi
 
 from ..models import NN_FEATURES
 

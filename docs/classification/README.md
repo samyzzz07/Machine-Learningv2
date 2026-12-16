@@ -39,8 +39,9 @@ All files below are relative to `src/hotel_booking/classification/`.
 |---|---|
 | Data | `preprocessing.py`, `data_split.py`, `feature_transformer.py` |
 | Models | `models.py`, `model_registry.py`, `hgb_tuned.py`, `rf_tuned.py`, `lr_tuned.py`, `svm_tuned.py`, `nn_model.py`, `nn_tuned.py`, `nn_final.py` |
-| Evaluation | `evaluate.py`, `feature_importance.py`, `feature_selection.py`, `overfitting_analysis.py` |
-| Tuning | `*_tuning_pipeline.py`, `multiobjective_tuning.py`, `nn_multiobjective_tuning.py`, `svm_parallel_tuning.py` |
+| Shared evaluation | `overfitting_analysis.py` |
+| Historical evaluation utilities | `experiments/utils/` |
+| Tuning | `tuning/` (8 hyperparameter optimization pipelines) |
 | Reduction and stacking | `pca_lda_experiments.py`, `main_For_All.py`, `nested_stacking_experiments.py`, `enhanced_stacking_experiments.py`, `stacking_pipeline.py` |
 | Official training | `main_pipeline.py` |
 | Model export | `export_models.py` |
