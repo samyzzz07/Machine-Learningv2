@@ -44,3 +44,16 @@ outputs/results/*
 !outputs/results/.gitkeep
 kmeans_model.pkl
 data/new_bookings_clustered.csv
+
+# # Generated trained models and backups
+outputs/models/
+
+# Redundant source archives
+/src.zip
+
+*.csv
+*.png
+*.pk1
+*.ipynb
+*.pkl
+*.joblib

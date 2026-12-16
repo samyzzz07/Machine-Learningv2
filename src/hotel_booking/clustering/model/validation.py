@@ -8,9 +8,8 @@ the paper's historical test-failure coverage criterion does not transfer
 directly to hotel bookings.
 """
 
-from pathlib import Path
 import sys
-from typing import Any, cast
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -26,6 +25,12 @@ if not __package__:
 from hotel_booking.clustering.config import COL_ADR, COL_CANCEL, COL_TIME, THRESHOLDS
 from hotel_booking.clustering.model.agglomerative import size_stats
 from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces, transform_future
+from hotel_booking.evaluation.representativeness import (
+    evaluate_representativeness as evaluate_representativeness,
+)
+from hotel_booking.evaluation.representativeness import (
+    select_cluster_medoids,
+)
 
 
 def spearman_condensed(X):
@@ -66,21 +71,15 @@ def agreement(partitions):
     return ari, ami
 
 
-def medoids(X, labels, metric="euclidean"):
-    result = {}
-    for c in np.unique(labels):
-        idx = np.where(labels == c)[0]
-        if len(idx) == 1:
-            result[c] = int(idx[0])
-        else:
-            distances = (
-                spearman_condensed(X[idx])
-                if metric == "spearman"
-                else pdist(X[idx], metric=cast(Any, metric))
-            )
-            D = squareform(distances)
-            result[c] = int(idx[np.argmin(D.sum(axis=1))])
-    return result
+def medoids(X, labels, metric="euclidean", *, noise_label=-1):
+    """Select one deterministic training medoid position per non-noise cluster."""
+    selection = select_cluster_medoids(
+        X,
+        labels,
+        metric=metric,
+        noise_label=noise_label,
+    )
+    return {cid: rec.train_pos for cid, rec in selection.medoids.items()}
 
 
 def spearman_medoid_assigner(X_scaled, labels):

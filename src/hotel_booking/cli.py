@@ -4,6 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from hotel_booking.clustering.run_representativeness import (
+    add_representativeness_arguments,
+    run_from_args,
+)
 from hotel_booking.services.analysis import analyze_dataset
 
 
@@ -11,7 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the command parser."""
     parser = argparse.ArgumentParser(
         prog="hotel-booking",
-        description="Analyze and validate the City Hotel H2 dataset.",
+        description="Analyze, validate, and evaluate clustering on the City Hotel H2 dataset.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
@@ -25,12 +29,20 @@ def build_parser() -> argparse.ArgumentParser:
             default=Path("data/raw/H2.csv"),
             help="Path to H2 CSV (default: data/raw/H2.csv).",
         )
+    rep_parser = subparsers.add_parser(
+        "representativeness",
+        help="Run Nezar-inspired cluster representativeness evaluation.",
+    )
+    add_representativeness_arguments(rep_parser)
     return parser
 
 
 def main() -> int:
     """Run a CLI command and return a process exit code."""
     args = build_parser().parse_args()
+    if args.command == "representativeness":
+        return run_from_args(args)
+
     if not args.data.is_file():
         print(f"Dataset not found: {args.data}. See data/README.md for setup instructions.")
         return 2

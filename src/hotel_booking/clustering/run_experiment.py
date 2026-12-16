@@ -24,7 +24,11 @@ from hotel_booking.clustering.config import (
     OUTPUT_DIR,
     SEED,
 )
-from hotel_booking.clustering.model.agglomerative import run_grid, shortlist
+from hotel_booking.clustering.model.agglomerative import (
+    nearest_centroid_assigner,
+    run_grid,
+    shortlist,
+)
 from hotel_booking.clustering.model.validation import (
     agreement,
     cluster_profile,
@@ -39,6 +43,10 @@ from hotel_booking.clustering.preprocessing.data_loader import (
 )
 from hotel_booking.clustering.preprocessing.pca_clusters import fit_pca_spaces, transform_future
 from hotel_booking.clustering.run_kmeans import run_kmeans
+from hotel_booking.clustering.run_representativeness import (
+    run_phase1_representativeness,
+    run_tight_vs_dispersed_fixture,
+)
 from hotel_booking.clustering.visualization import (
     plot_clusters_2d,
     plot_dendrogram,
@@ -46,15 +54,30 @@ from hotel_booking.clustering.visualization import (
     plot_pca_variance,
     plot_thresholds,
 )
+from hotel_booking.evaluation.representativeness import (
+    build_phase1_independent_views,
+    evaluate_representativeness,
+)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--algorithm", choices=("agglomerative", "kmeans"), default="agglomerative")
+    ap.add_argument(
+        "--algorithm",
+        choices=("agglomerative", "kmeans", "representativeness"),
+        default="agglomerative",
+    )
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--sample", type=int, default=N_SAMPLE)
     ap.add_argument("--k", type=int, default=None)
     args = ap.parse_args()
+    if args.algorithm == "representativeness":
+        if args.demo:
+            res = run_tight_vs_dispersed_fixture()
+        else:
+            res = run_phase1_representativeness()
+        print("Representativeness report:", res["report_path"].resolve())
+        return
     if args.algorithm == "kmeans":
         if args.demo:
             ap.error("K-means training requires the Phase 1 CSV.")
@@ -124,11 +147,78 @@ def main():
     ari.to_csv(OUTPUT_DIR / "partition_agreement_ari.csv")
     ami.to_csv(OUTPUT_DIR / "partition_agreement_ami.csv")
 
-    # 5. Medoids and cluster profiles
+    # 5. Medoids, cluster profiles, and held-out cluster representativeness
     prof = cluster_profile(ms, labels_raw)
     med = medoids(Xs, labels_raw)
     prof["medoid_row_in_sample"] = __import__("pandas").Series(med)
     prof.to_csv(OUTPUT_DIR / "cluster_profiles_raw_ward.csv")
+
+    if X_val is not None:
+        assign_ward = nearest_centroid_assigner(Xs, labels_raw)
+        val_labels_raw = assign_ward(X_val)
+        ind_views = build_phase1_independent_views(
+            splits.df_train.iloc[idx].reset_index(drop=True),
+            splits.df_val,
+            clustering_features=splits.feature_groups.all_features,
+        )
+        rep_res = evaluate_representativeness(
+            X_train_cluster=Xs,
+            X_eval_cluster=X_val,
+            train_labels=labels_raw,
+            eval_labels=val_labels_raw,
+            cluster_metric="euclidean",
+            sample_ids_train=idx.tolist(),
+            independent_views=ind_views,
+            assignment_rule="Agglomerative(ward) + nearest_training_centroid (euclidean)",
+            uses_nearest_medoid_assignment=False,
+            seed=SEED,
+            config_name=f"ward_raw_k{k}",
+            model_name="Agglomerative (ward)",
+            split_name="validation_20pct",
+        )
+        rep_res.summary_df.to_csv(
+            OUTPUT_DIR / "representativeness_ward_raw_summary.csv", index=False
+        )
+        rep_res.per_cluster_df.to_csv(
+            OUTPUT_DIR / "representativeness_ward_raw_per_cluster.csv", index=False
+        )
+        rep_res.baseline_df.to_csv(
+            OUTPUT_DIR / "representativeness_ward_raw_baselines.csv", index=False
+        )
+    else:
+        # Demo mode: evaluate held-out representativeness on remaining demo rows.
+        remaining = np.setdiff1d(np.arange(len(X)), idx)
+        if len(remaining) > 0:
+            assign_ward = nearest_centroid_assigner(Xs, labels_raw)
+            eval_labels_demo = assign_ward(X[remaining])
+            demo_ind = build_phase1_independent_views(
+                meta.iloc[idx].reset_index(drop=True),
+                meta.iloc[remaining].reset_index(drop=True),
+                clustering_features=("LeadTime",),
+                include_posthoc_outcomes=True,
+                include_excluded_attributes=False,
+            )
+            rep_res = evaluate_representativeness(
+                X_train_cluster=Xs,
+                X_eval_cluster=X[remaining],
+                train_labels=labels_raw,
+                eval_labels=eval_labels_demo,
+                cluster_metric="euclidean",
+                sample_ids_train=idx.tolist(),
+                independent_views=demo_ind,
+                assignment_rule="Agglomerative(ward) + nearest_training_centroid (euclidean)",
+                uses_nearest_medoid_assignment=False,
+                seed=SEED,
+                config_name=f"demo_ward_raw_k{k}",
+                model_name="Agglomerative (ward)",
+                split_name="demo_holdout",
+            )
+            rep_res.summary_df.to_csv(
+                OUTPUT_DIR / "representativeness_ward_raw_summary.csv", index=False
+            )
+            rep_res.per_cluster_df.to_csv(
+                OUTPUT_DIR / "representativeness_ward_raw_per_cluster.csv", index=False
+            )
 
     # 6. Temporal generalisation analogue, using BookingDate
     for kind in ("ward_raw", "ward_pca95", "spearman"):
