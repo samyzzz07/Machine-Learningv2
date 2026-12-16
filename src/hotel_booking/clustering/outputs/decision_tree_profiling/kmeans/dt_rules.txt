@@ -1,0 +1,22 @@
+|--- HasWeekend <= 0.50
+|   |--- HasSpecialReq <= 0.50
+|   |   |--- LeadTime <= 8.50
+|   |   |   |--- class: 4
+|   |   |--- LeadTime >  8.50
+|   |   |   |--- class: 0
+|   |--- HasSpecialReq >  0.50
+|   |   |--- LeadTime <= 4.50
+|   |   |   |--- class: 4
+|   |   |--- LeadTime >  4.50
+|   |   |   |--- class: 5
+|--- HasWeekend >  0.50
+|   |--- HasSpecialReq <= 0.50
+|   |   |--- LeadTime <= 10.50
+|   |   |   |--- class: 1
+|   |   |--- LeadTime >  10.50
+|   |   |   |--- class: 2
+|   |--- HasSpecialReq >  0.50
+|   |   |--- LeadTime <= 7.50
+|   |   |   |--- class: 1
+|   |   |--- LeadTime >  7.50
+|   |   |   |--- class: 3
