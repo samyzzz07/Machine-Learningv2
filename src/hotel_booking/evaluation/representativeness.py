@@ -126,8 +126,10 @@ class EvaluationView:
     feature_names: tuple[str, ...] = ()
 
     def metric_label(self) -> str:
-        return self.metric if isinstance(self.metric, str) else getattr(
-            self.metric, "__name__", "callable"
+        return (
+            self.metric
+            if isinstance(self.metric, str)
+            else getattr(self.metric, "__name__", "callable")
         )
 
 
@@ -273,9 +275,7 @@ def _exact_total_dissimilarities(
 
     if isinstance(metric, str) and metric.lower() in _CDIST_ALIASES:
         # Exact multiplicity compression: identical feature vectors share exact row sums.
-        unique_rows, inv, counts = np.unique(
-            X_sub, axis=0, return_inverse=True, return_counts=True
-        )
+        unique_rows, inv, counts = np.unique(X_sub, axis=0, return_inverse=True, return_counts=True)
         n_unique = len(unique_rows)
         if n_unique == 1:
             return np.zeros(m, dtype=float)
@@ -283,9 +283,7 @@ def _exact_total_dissimilarities(
         unique_totals = np.empty(n_unique, dtype=float)
         for start in range(0, n_unique, chunk_size):
             end = min(start + chunk_size, n_unique)
-            D_block = pairwise_dissimilarity(
-                unique_rows[start:end], unique_rows, metric=metric
-            )
+            D_block = pairwise_dissimilarity(unique_rows[start:end], unique_rows, metric=metric)
             # Diagonal entries (same unique vector) have zero distance.
             block_idx = np.arange(end - start)
             D_block[block_idx, start + block_idx] = 0.0
@@ -596,9 +594,7 @@ def _eval_to_subset_distances(
     if isinstance(view.metric, str) and view.metric == "precomputed":
         if view.D_eval_train is None:
             raise ValueError(f"View {view.name!r} has metric='precomputed' without D_eval_train.")
-        return np.asarray(view.D_eval_train, dtype=float)[
-            np.ix_(eval_indices, rep_train_positions)
-        ]
+        return np.asarray(view.D_eval_train, dtype=float)[np.ix_(eval_indices, rep_train_positions)]
     if view.X_eval is None or view.X_train is None:
         raise ValueError(f"View {view.name!r} requires X_train and X_eval.")
     return pairwise_dissimilarity(
@@ -867,9 +863,7 @@ def evaluate_representativeness(
     n_eval_unassigned = int(n_eval - n_eval_assigned)
     eval_assigned_frac = float(n_eval_assigned / n_eval) if n_eval > 0 else float("nan")
 
-    assigned_cols = np.array(
-        [cid_to_col[ev_labels[i]] for i in eligible_eval_idx], dtype=int
-    )
+    assigned_cols = np.array([cid_to_col[ev_labels[i]] for i in eligible_eval_idx], dtype=int)
     eligible_cluster_labels = ev_labels[eligible_eval_idx]
 
     # Build clustering-space view (always explicitly labeled within_feature_space).
@@ -890,9 +884,7 @@ def evaluate_representativeness(
 
     # Precompute cluster member indices in train for repeated random-one-per-cluster.
     tr_valid = _is_valid_label_mask(tr_labels, noise_label=noise_label)
-    train_members_by_col = [
-        np.flatnonzero(tr_valid & (tr_labels == cid)) for cid in cluster_ids
-    ]
+    train_members_by_col = [np.flatnonzero(tr_valid & (tr_labels == cid)) for cid in cluster_ids]
 
     medoid_positions = medoid_sel.train_positions
     rng = np.random.default_rng(seed)
@@ -1287,9 +1279,7 @@ def build_matched_k_comparison(summary_df: pd.DataFrame) -> pd.DataFrame:
         .rank(method="min", ascending=True)
         .astype(int)
     )
-    best_nearest = matched.groupby(group_cols)["nearest_rep_sample_weighted_mean"].transform(
-        "min"
-    )
+    best_nearest = matched.groupby(group_cols)["nearest_rep_sample_weighted_mean"].transform("min")
     matched["delta_to_best_nearest_at_k"] = (
         matched["nearest_rep_sample_weighted_mean"] - best_nearest
     )
@@ -1306,9 +1296,7 @@ def nested_cv_select_and_evaluate(
         dict[str, Any],
     ],
     *,
-    build_independent_views_fn: Callable[
-        [pd.DataFrame, pd.DataFrame], Sequence[EvaluationView]
-    ]
+    build_independent_views_fn: Callable[[pd.DataFrame, pd.DataFrame], Sequence[EvaluationView]]
     | None = None,
     outer_splits: int = 3,
     inner_splits: int = 2,

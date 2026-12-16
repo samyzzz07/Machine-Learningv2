@@ -9,8 +9,8 @@ Usage:
 """
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -18,7 +18,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import dendrogram, linkage as scipy_linkage
+from scipy.cluster.hierarchy import dendrogram
+from scipy.cluster.hierarchy import linkage as scipy_linkage
 from sklearn.decomposition import PCA
 
 if not __package__:
@@ -49,7 +50,9 @@ def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
     vals = trials_df["objective_value"].to_numpy(dtype=float)
     best_so_far = np.maximum.accumulate(vals)
     ax.plot(trials_df["trial_number"], vals, "o", alpha=0.65, label="Trial CV objective")
-    ax.plot(trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far")
+    ax.plot(
+        trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far"
+    )
     ax.set_xlabel("Trial Number")
     ax.set_ylabel("Unsupervised CV Objective (Silhouette)")
     ax.set_title("Optuna Agglomerative Optimization History")
@@ -175,8 +178,7 @@ def run_agglomerative_optuna(
     print("Loaded dataset:", df.shape)
     print("Features (Trial A):", features)
     print(
-        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, "
-        f"holdout predict: {len(df_predict)}"
+        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, holdout predict: {len(df_predict)}"
     )
 
     # 1. Baseline Agglomerative (default Ward/Euclidean, k=4, sample=1500, no connectivity)
@@ -251,9 +253,7 @@ def run_agglomerative_optuna(
                 "metric": best_params["metric"],
                 "sample_size": best_params["sample_size"],
                 "connectivity_neighbors": best_params["connectivity_neighbors"],
-                "cv_silhouette_mean": round(
-                    float(best_trial.user_attrs["cv_silhouette_mean"]), 4
-                ),
+                "cv_silhouette_mean": round(float(best_trial.user_attrs["cv_silhouette_mean"]), 4),
                 "sample_silhouette": round(tuned_eval["sample_silhouette"], 4),
                 "val_silhouette": round(tuned_eval["val_silhouette"], 4),
                 "val_davies_bouldin": round(tuned_eval["val_davies_bouldin"], 4),
@@ -317,9 +317,7 @@ def run_agglomerative_optuna(
         ),
         output_dir / "agglomerative_optuna_validation_pca.png",
     )
-    _plot_cluster_sizes(
-        tuned_eval["labels"], output_dir / "agglomerative_optuna_cluster_sizes.png"
-    )
+    _plot_cluster_sizes(tuned_eval["labels"], output_dir / "agglomerative_optuna_cluster_sizes.png")
 
     print("\n=== Best Optuna Parameters ===")
     for k_name, v_val in best_params.items():
@@ -333,7 +331,9 @@ def run_agglomerative_optuna(
     print("\n=== Baseline vs. Optuna-Tuned Agglomerative (Validation Set) ===")
     print(comparison_df.to_string(index=False))
 
-    print("\n=== Tuned Agglomerative Cluster Profiles (Validation Set; ADR & CancelRate post-hoc) ===")
+    print(
+        "\n=== Tuned Agglomerative Cluster Profiles (Validation Set; ADR & CancelRate post-hoc) ==="
+    )
     print(profiles_df.to_string(index=False))
 
     print("\nSaved separate outputs to:", output_dir.resolve())

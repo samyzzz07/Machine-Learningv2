@@ -146,9 +146,7 @@ def _transform_and_predict(
 
     X_raw = as_dense_float(bundle.preprocessor.transform(data[bundle.feature_names]))
     X_model = (
-        as_dense_float(bundle.pca_model.transform(X_raw))
-        if bundle.pca_model is not None
-        else X_raw
+        as_dense_float(bundle.pca_model.transform(X_raw)) if bundle.pca_model is not None else X_raw
     )
     labels = bundle.gmm.predict(X_model)
     probs = bundle.gmm.predict_proba(X_model)
@@ -504,9 +502,7 @@ def _build_stability_table(
                 "train_mean_prob": round(float(tr_max[tr_m].mean()), 4) if tr_m.any() else np.nan,
                 "val_mean_prob": round(float(va_max[va_m].mean()), 4) if va_m.any() else np.nan,
                 "train_LeadTime": (
-                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2)
-                    if tr_m.any()
-                    else np.nan
+                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2) if tr_m.any() else np.nan
                 ),
                 "val_LeadTime": (
                     round(float(df_val.loc[va_m, "LeadTime"].mean()), 2) if va_m.any() else np.nan
@@ -842,9 +838,7 @@ def _plot_posterior_confidence(
             val = mat[i, j]
             if val >= 0.5 or i == j:
                 txt_color = "white" if val > 55 else "black"
-                ax2.text(
-                    j, i, f"{val:.1f}", ha="center", va="center", color=txt_color, fontsize=8
-                )
+                ax2.text(j, i, f"{val:.1f}", ha="center", va="center", color=txt_color, fontsize=8)
     cbar = fig.colorbar(im, ax=ax2, shrink=0.85)
     cbar.set_label("Mean Posterior Probability (%)")
 
@@ -883,9 +877,7 @@ def _plot_2d_pca_ellipses(
         mask = labels == cid
         color = cmap(cid % 10)
         label_txt = f"C{cid}: {persona_map.get(cid, f'Cluster {cid}')}"
-        ax.scatter(
-            X_2d[mask, 0], X_2d[mask, 1], s=9, alpha=0.35, color=color, label=label_txt
-        )
+        ax.scatter(X_2d[mask, 0], X_2d[mask, 1], s=9, alpha=0.35, color=color, label=label_txt)
         # Project covariance matrix into 2D PCA plane: W @ Sigma_k @ W.T
         cov_2d = W @ covs_full[cid] @ W.T
         eigvals, eigvecs = np.linalg.eigh(cov_2d)
@@ -949,22 +941,19 @@ def _write_markdown_summary(
     out_path: Path,
 ) -> None:
     """Write a clean, human-readable Markdown persona & probabilistic profile report."""
-    merged = (
-        profile_df.merge(medoid_df, on="Cluster", how="left")
-        .merge(
-            uncertainty_df[
-                [
-                    "Cluster",
-                    "p10_max_prob",
-                    "borderline_lt60_pct",
-                    "top_overlap_cluster",
-                    "top_overlap_persona",
-                    "avg_runnerup_prob_pct",
-                ]
-            ],
-            on="Cluster",
-            how="left",
-        )
+    merged = profile_df.merge(medoid_df, on="Cluster", how="left").merge(
+        uncertainty_df[
+            [
+                "Cluster",
+                "p10_max_prob",
+                "borderline_lt60_pct",
+                "top_overlap_cluster",
+                "top_overlap_persona",
+                "avg_runnerup_prob_pct",
+            ]
+        ],
+        on="Cluster",
+        how="left",
     )
 
     lines = [

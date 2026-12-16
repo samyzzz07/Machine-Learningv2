@@ -598,9 +598,7 @@ def write_representativeness_report(
             "gain_nearest_vs_global_random_pct",
         ]
         lines.append(
-            _df_to_markdown_table(
-                matched_k_df[[c for c in mk_cols if c in matched_k_df.columns]]
-            )
+            _df_to_markdown_table(matched_k_df[[c for c in mk_cols if c in matched_k_df.columns]])
         )
         lines.append("")
 
@@ -623,11 +621,7 @@ def write_representativeness_report(
         sub_pc = sub_pc.sort_values(
             ["config_name", "view_name", "p90_distance"], ascending=[True, True, False]
         )
-        lines.append(
-            _df_to_markdown_table(
-                sub_pc[[c for c in diag_cols if c in sub_pc.columns]]
-            )
-        )
+        lines.append(_df_to_markdown_table(sub_pc[[c for c in diag_cols if c in sub_pc.columns]]))
         lines.append("")
 
     if holdout_df is not None and not holdout_df.empty:
@@ -999,17 +993,15 @@ def run_phase1_representativeness(
         valid_nm = non_medoid_within.dropna(subset=["gain_nearest_vs_global_random_pct"])
         if not valid_nm.empty:
             plot_cfg = str(
-                valid_nm.sort_values(
-                    "gain_nearest_vs_global_random_pct", ascending=False
-                ).iloc[0]["config_name"]
+                valid_nm.sort_values("gain_nearest_vs_global_random_pct", ascending=False).iloc[0][
+                    "config_name"
+                ]
             )
 
     fig_dir = output_dir / "figures"
     _plot_distance_vs_k(summary_df, fig_dir / "distance_vs_k.png")
     _plot_baseline_comparison(baseline_df, plot_cfg, fig_dir / "baseline_comparison.png")
-    _plot_per_cluster_diagnostics(
-        per_cluster_df, plot_cfg, fig_dir / "per_cluster_diagnostics.png"
-    )
+    _plot_per_cluster_diagnostics(per_cluster_df, plot_cfg, fig_dir / "per_cluster_diagnostics.png")
 
     view_descriptions: dict[str, tuple[bool, str]] = {
         "within_feature_space": (

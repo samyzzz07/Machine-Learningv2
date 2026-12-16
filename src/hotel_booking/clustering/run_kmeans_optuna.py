@@ -9,8 +9,8 @@ Usage:
 """
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -49,7 +49,9 @@ def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
     vals = trials_df["objective_value"].to_numpy(dtype=float)
     best_so_far = np.maximum.accumulate(vals)
     ax.plot(trials_df["trial_number"], vals, "o", alpha=0.65, label="Trial CV objective")
-    ax.plot(trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far")
+    ax.plot(
+        trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far"
+    )
     ax.set_xlabel("Trial Number")
     ax.set_ylabel("Unsupervised CV Objective (Silhouette)")
     ax.set_title("Optuna K-Means Optimization History")
@@ -157,15 +159,12 @@ def run_kmeans_optuna(
     print("Loaded dataset:", df.shape)
     print("Features (Trial A):", features)
     print(
-        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, "
-        f"holdout predict: {len(df_predict)}"
+        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, holdout predict: {len(df_predict)}"
     )
 
     # 1. Baseline K-Means (default parameters)
     t0 = time.perf_counter()
-    baseline_pipe = build_tuned_kmeans(
-        feature_groups, **BASELINE_KMEANS_PARAMS, random_state=seed
-    )
+    baseline_pipe = build_tuned_kmeans(feature_groups, **BASELINE_KMEANS_PARAMS, random_state=seed)
     baseline_pipe.fit(df_train[features])
     baseline_fit_sec = time.perf_counter() - t0
     baseline_eval = evaluate_kmeans_pipeline(baseline_pipe, df_val[features], seed=seed)
@@ -235,9 +234,7 @@ def run_kmeans_optuna(
                 "max_iter": best_params["max_iter"],
                 "tol": round(float(best_params["tol"]), 8),
                 "algorithm": best_params["algorithm"],
-                "cv_silhouette_mean": round(
-                    float(best_trial.user_attrs["cv_silhouette_mean"]), 4
-                ),
+                "cv_silhouette_mean": round(float(best_trial.user_attrs["cv_silhouette_mean"]), 4),
                 "val_silhouette": round(tuned_eval["val_silhouette"], 4),
                 "val_davies_bouldin": round(tuned_eval["val_davies_bouldin"], 4),
                 "val_calinski_harabasz": round(tuned_eval["val_calinski_harabasz"], 2),
@@ -296,8 +293,10 @@ def run_kmeans_optuna(
     print("\n=== Best Optuna Parameters ===")
     for k_name, v_val in best_params.items():
         print(f"  {k_name}: {v_val}")
-    print(f"  Best CV Silhouette: {best_trial.user_attrs['cv_silhouette_mean']:.4f} "
-          f"(± {best_trial.user_attrs['cv_silhouette_std']:.4f})")
+    print(
+        f"  Best CV Silhouette: {best_trial.user_attrs['cv_silhouette_mean']:.4f} "
+        f"(± {best_trial.user_attrs['cv_silhouette_std']:.4f})"
+    )
     print(f"  Total Tuning Time:  {tuning_sec:.2f}s")
 
     print("\n=== Baseline vs. Optuna-Tuned K-Means (Validation Set) ===")

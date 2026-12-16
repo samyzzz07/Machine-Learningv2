@@ -9,8 +9,8 @@ Usage:
 """
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -48,7 +48,9 @@ def _plot_optuna_history(trials_df: pd.DataFrame, out_path: Path) -> None:
     vals = trials_df["objective_value"].to_numpy(dtype=float)
     best_so_far = np.maximum.accumulate(vals)
     ax.plot(trials_df["trial_number"], vals, "o", alpha=0.65, label="Trial CV objective")
-    ax.plot(trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far")
+    ax.plot(
+        trials_df["trial_number"], best_so_far, "-", lw=2.2, color="crimson", label="Best so far"
+    )
     ax.set_xlabel("Trial Number")
     ax.set_ylabel("Unsupervised CV Objective (Silhouette)")
     ax.set_title("Optuna HDBSCAN Optimization History")
@@ -164,8 +166,7 @@ def run_hdbscan_optuna(
     print("Loaded dataset:", df.shape)
     print("Features (Trial A):", features)
     print(
-        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, "
-        f"holdout predict: {len(df_predict)}"
+        f"Splits -> train: {len(df_train)}, val: {len(df_val)}, holdout predict: {len(df_predict)}"
     )
 
     # 1. Baseline HDBSCAN (4% min_cluster_size, min_samples=15, eom, euclidean)
@@ -248,9 +249,7 @@ def run_hdbscan_optuna(
                 "alpha": round(float(best_params["alpha"]), 4),
                 "sample_size": best_params["sample_size"],
                 "sample_noise_pct": round(tuned_eval["sample_noise_pct"], 2),
-                "cv_silhouette_mean": round(
-                    float(best_trial.user_attrs["cv_silhouette_mean"]), 4
-                ),
+                "cv_silhouette_mean": round(float(best_trial.user_attrs["cv_silhouette_mean"]), 4),
                 "sample_silhouette": round(tuned_eval["sample_silhouette"], 4),
                 "val_silhouette": round(tuned_eval["val_silhouette"], 4),
                 "val_davies_bouldin": round(tuned_eval["val_davies_bouldin"], 4),

@@ -1,4 +1,3 @@
-
 import argparse
 import sys
 from pathlib import Path
@@ -20,28 +19,16 @@ from hotel_booking.clustering.visualization_hdbscan import (
     plot_metrics,
 )
 
-OUTPUT_DIR = (
-    Path(__file__).resolve().parent
-    / "outputs"
-    / "hdbscan"
-)
+OUTPUT_DIR = Path(__file__).resolve().parent / "outputs" / "hdbscan"
 
 
 def main():
 
     parser = argparse.ArgumentParser()
 
-    parser.add_argument(
-        "--sample",
-        type=int,
-        default=1500
-    )
+    parser.add_argument("--sample", type=int, default=1500)
 
-    parser.add_argument(
-        "--data",
-        type=str,
-        default=str(DATA_PATH)
-    )
+    parser.add_argument("--data", type=str, default=str(DATA_PATH))
 
     args = parser.parse_args()
 
@@ -61,11 +48,7 @@ def main():
 
     # Sample strictly from the 70% training split (never from validation or holdout)
     if args.sample > 0 and len(X_train) > args.sample:
-
-        sampled_indices = meta_train.sample(
-            n=args.sample,
-            random_state=42
-        ).index
+        sampled_indices = meta_train.sample(n=args.sample, random_state=42).index
 
         X_train_fit = X_train[sampled_indices]
     else:
@@ -78,10 +61,7 @@ def main():
     results, models = run_hdbscan_experiments(X_train_fit, X_val=X_val)
 
     # Save all experiment results
-    results.to_csv(
-        OUTPUT_DIR / "hdbscan_results.csv",
-        index=False
-    )
+    results.to_csv(OUTPUT_DIR / "hdbscan_results.csv", index=False)
 
     print("\nExperiment results:")
     print(results.to_string(index=False))
@@ -94,23 +74,15 @@ def main():
     ].dropna(subset=["silhouette"])
 
     if valid_results.empty:
-        valid_results = results[
-            results["n_clusters"] >= 2
-        ].dropna(subset=["silhouette"])
+        valid_results = results[results["n_clusters"] >= 2].dropna(subset=["silhouette"])
 
     if valid_results.empty:
         print("No valid clustering solution was found.")
         return
 
-    best = valid_results.sort_values(
-        "silhouette",
-        ascending=False
-    ).iloc[0]
+    best = valid_results.sort_values("silhouette", ascending=False).iloc[0]
 
-    best_key = (
-        int(best["min_cluster_size"]),
-        int(best["min_samples"])
-    )
+    best_key = (int(best["min_cluster_size"]), int(best["min_samples"]))
 
     best_model = models[best_key]["model"]
     best_labels = models[best_key]["val_labels"]
@@ -121,36 +93,32 @@ def main():
             "model": best_model,
             "preprocessor": splits.preprocessor,
             "min_cluster_size": best_key[0],
-            "min_samples": best_key[1]
+            "min_samples": best_key[1],
         },
-        OUTPUT_DIR / "best_hdbscan_model.pkl"
+        OUTPUT_DIR / "best_hdbscan_model.pkl",
     )
 
     # Save validation bookings with their cluster labels
     df_val["HDBSCAN_Cluster"] = best_labels
 
-    df_val.to_csv(
-        OUTPUT_DIR / "hdbscan_clustered.csv",
-        index=False
-    )
+    df_val.to_csv(OUTPUT_DIR / "hdbscan_clustered.csv", index=False)
 
     # Create cluster profiles using validation metadata
     profile_data = meta_val.copy()
     profile_data["HDBSCAN_Cluster"] = best_labels
 
-    profile = profile_data.groupby(
-        "HDBSCAN_Cluster"
-    ).agg(
-        booking_count=("LeadTime", "size"),
-        mean_lead_time=("LeadTime", "mean"),
-        mean_ADR=(COL_ADR, "mean"),
-        cancellation_rate=(COL_CANCEL, "mean")
-    ).reset_index()
-
-    profile.to_csv(
-        OUTPUT_DIR / "hdbscan_cluster_profiles.csv",
-        index=False
+    profile = (
+        profile_data.groupby("HDBSCAN_Cluster")
+        .agg(
+            booking_count=("LeadTime", "size"),
+            mean_lead_time=("LeadTime", "mean"),
+            mean_ADR=(COL_ADR, "mean"),
+            cancellation_rate=(COL_CANCEL, "mean"),
+        )
+        .reset_index()
     )
+
+    profile.to_csv(OUTPUT_DIR / "hdbscan_cluster_profiles.csv", index=False)
 
     print("\nSelected model:")
     print("min_cluster_size:", best_key[0])

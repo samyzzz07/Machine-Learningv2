@@ -38,9 +38,9 @@ def _synthetic_phase1_df(n: int = 240, seed: int = 17) -> pd.DataFrame:
 
     return pd.DataFrame(
         {
-            "LeadTime": np.clip(
-                np.round(lead_centers[group] + rng.normal(0, 4, n)), 0, 400
-            ).astype(int),
+            "LeadTime": np.clip(np.round(lead_centers[group] + rng.normal(0, 4, n)), 0, 400).astype(
+                int
+            ),
             "StaysInWeekendNights": np.clip(
                 np.round(wknd_centers[group] + rng.normal(0, 0.3, n)), 0, 4
             ).astype(int),
@@ -294,9 +294,7 @@ def test_phase1_independent_views_drop_overlapping_features(tmp_path) -> None:
     _, (df_tr, df_va, _), fg = load_phase1_data(csv_path, use_adr=False, cat_mode="none")
     views_default = {
         v.name: v
-        for v in build_phase1_independent_views(
-            df_tr, df_va, clustering_features=fg.all_features
-        )
+        for v in build_phase1_independent_views(df_tr, df_va, clustering_features=fg.all_features)
     }
     assert "independent_posthoc_outcomes" in views_default
     assert set(views_default["independent_posthoc_outcomes"].feature_names) == {"ADR", "IsCanceled"}

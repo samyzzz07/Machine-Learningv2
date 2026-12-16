@@ -266,9 +266,7 @@ def tune_kmeans_with_optuna(
             "objective_value": t.value,
             **t.params,
             **t.user_attrs,
-            "duration_sec": (
-                None if t.duration is None else round(t.duration.total_seconds(), 4)
-            ),
+            "duration_sec": (None if t.duration is None else round(t.duration.total_seconds(), 4)),
         }
         records.append(row)
 

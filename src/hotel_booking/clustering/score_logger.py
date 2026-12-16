@@ -7,8 +7,8 @@ Usage:
     python src/hotel_booking/clustering/score_logger.py
 """
 
-from datetime import datetime
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +50,7 @@ def _clean_number(value: Any, digits: int = 4) -> float | None:
         return None
     try:
         num = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if not np.isfinite(num):
         return None
@@ -352,8 +352,12 @@ def sync_all_model_scores(
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Sync clustering model scores into logs/raghads.csv.")
-    parser.add_argument("--reset", action="store_true", help="Rebuild logs/raghads.csv from scratch.")
+    parser = argparse.ArgumentParser(
+        description="Sync clustering model scores into logs/raghads.csv."
+    )
+    parser.add_argument(
+        "--reset", action="store_true", help="Rebuild logs/raghads.csv from scratch."
+    )
     parser.add_argument("--output", type=Path, default=RAGHADS_CSV_PATH)
     args = parser.parse_args()
 

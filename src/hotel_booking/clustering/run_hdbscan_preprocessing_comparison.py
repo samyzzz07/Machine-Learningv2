@@ -8,11 +8,11 @@ saves separate outputs under outputs/hdbscan_continuous/, and appends scores to 
 Usage:
     python src/hotel_booking/clustering/run_hdbscan_preprocessing_comparison.py
     python src/hotel_booking/clustering/run_hdbscan_preprocessing_comparison.py --trials 40 --cv 3
-okay """
+okay"""
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 import joblib
@@ -23,7 +23,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import optuna
 import pandas as pd
-from scipy.spatial.distance import cdist
 from sklearn.cluster import HDBSCAN
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
@@ -226,9 +225,7 @@ def _fit_and_score(
     )
     cancel_spread = (
         round(
-            float(
-                prof["CancelRate_pct_posthoc"].max() - prof["CancelRate_pct_posthoc"].min()
-            ),
+            float(prof["CancelRate_pct_posthoc"].max() - prof["CancelRate_pct_posthoc"].min()),
             2,
         )
         if len(prof) >= 2 and "CancelRate_pct_posthoc" in prof.columns
@@ -365,10 +362,7 @@ def _tune_pipeline_with_optuna(
 
     best = study.best_trial
     trials_df = pd.DataFrame(
-        [
-            {"trial": t.number, "value": t.value, **t.params, **t.user_attrs}
-            for t in study.trials
-        ]
+        [{"trial": t.number, "value": t.value, **t.params, **t.user_attrs} for t in study.trials]
     )
     return (
         dict(study.best_params),
@@ -437,7 +431,9 @@ def main() -> None:
         params=BASELINE_HDBSCAN_CFG,
     )
 
-    print(f"2/4 Tuning Old Pipeline (Trial A) — Optuna ({args.trials} trials, {args.cv}-fold CV)...")
+    print(
+        f"2/4 Tuning Old Pipeline (Trial A) — Optuna ({args.trials} trials, {args.cv}-fold CV)..."
+    )
     old_best_p, old_cv_m, old_cv_s, old_t_sec, old_trials = _tune_pipeline_with_optuna(
         prep_builder=old_builder,
         features=fg.all_features,
@@ -469,7 +465,9 @@ def main() -> None:
         params=BASELINE_HDBSCAN_CFG,
     )
 
-    print(f"4/4 Tuning New Pipeline (Continuous FAMD + PCA3) — Optuna ({args.trials} trials, {args.cv}-fold CV)...")
+    print(
+        f"4/4 Tuning New Pipeline (Continuous FAMD + PCA3) — Optuna ({args.trials} trials, {args.cv}-fold CV)..."
+    )
     new_best_p, new_cv_m, new_cv_s, new_t_sec, new_trials = _tune_pipeline_with_optuna(
         prep_builder=new_builder,
         features=HDBSCAN_ALL_FEATURES,

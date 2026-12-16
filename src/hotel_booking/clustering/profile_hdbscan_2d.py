@@ -12,8 +12,8 @@ Usage:
 """
 
 import argparse
-from pathlib import Path
 import time
+from pathlib import Path
 from typing import Any
 
 import joblib
@@ -162,7 +162,9 @@ def _build_numeric_profile(df_eval: pd.DataFrame, labels: np.ndarray) -> pd.Data
     for col in ("MarketSegment", "Meal", "ReservedRoomType", "CustomerType"):
         if col in d.columns:
             top_cat = d.groupby("Cluster")[col].agg(
-                lambda s: f"{s.value_counts().index[0]} ({100.0 * s.value_counts(normalize=True).iloc[0]:.0f}%)"
+                lambda s: (
+                    f"{s.value_counts().index[0]} ({100.0 * s.value_counts(normalize=True).iloc[0]:.0f}%)"
+                )
             )
             agg[f"Top_{col}"] = top_cat
 
@@ -327,8 +329,7 @@ def _plot_zscore_heatmap(profile_df: pd.DataFrame, out_path: Path) -> None:
     z = (mat - mat.mean(axis=0)) / np.where(mat.std(axis=0) > 0, mat.std(axis=0), 1.0)
 
     row_labels = [
-        f"C{int(r.Cluster)}: {r.Persona} ({r.share_pct:.1f}%)"
-        for r in profile_df.itertuples()
+        f"C{int(r.Cluster)}: {r.Persona} ({r.share_pct:.1f}%)" for r in profile_df.itertuples()
     ]
     col_labels = [lbl for _, lbl in cols]
 
@@ -344,7 +345,9 @@ def _plot_zscore_heatmap(profile_df: pd.DataFrame, out_path: Path) -> None:
             raw_val = mat[i, j]
             txt = f"{raw_val:.1f}" if abs(raw_val) >= 10 else f"{raw_val:.2f}"
             color = "white" if abs(z[i, j]) > 1.15 else "black"
-            ax.text(j, i, txt, ha="center", va="center", color=color, fontsize=8.5, fontweight="bold")
+            ax.text(
+                j, i, txt, ha="center", va="center", color=color, fontsize=8.5, fontweight="bold"
+            )
 
     ax.set_title("2D PCA HDBSCAN Cluster Profile Heatmap (Colors = Z-Score, Numbers = Means)")
     cbar = fig.colorbar(im, ax=ax, shrink=0.85)
@@ -370,9 +373,18 @@ def _plot_posthoc_outcomes(
         for v in vals
     ]
     bars = ax.bar(x, vals, color=colors, edgecolor="black", alpha=0.88)
-    ax.axhline(overall_cancel, ls="--", color="black", lw=1.5, label=f"Overall Avg ({overall_cancel:.1f}%)")
+    ax.axhline(
+        overall_cancel, ls="--", color="black", lw=1.5, label=f"Overall Avg ({overall_cancel:.1f}%)"
+    )
     for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.8, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.5)
+        ax.text(
+            b.get_x() + b.get_width() / 2,
+            v + 0.8,
+            f"{v:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+        )
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=22, ha="right", fontsize=8)
     ax.set_ylabel("Cancellation Rate (%)")
@@ -384,9 +396,18 @@ def _plot_posthoc_outcomes(
     ax = axes[1]
     adrs = profile_df["ADR_mean_posthoc"].to_numpy()
     bars = ax.bar(x, adrs, color="mediumpurple", edgecolor="black", alpha=0.88)
-    ax.axhline(overall_adr, ls="--", color="crimson", lw=1.5, label=f"Overall Avg (€{overall_adr:.1f})")
+    ax.axhline(
+        overall_adr, ls="--", color="crimson", lw=1.5, label=f"Overall Avg (€{overall_adr:.1f})"
+    )
     for b, v in zip(bars, adrs):
-        ax.text(b.get_x() + b.get_width() / 2, v + 1.2, f"€{v:.1f}", ha="center", va="bottom", fontsize=8.5)
+        ax.text(
+            b.get_x() + b.get_width() / 2,
+            v + 1.2,
+            f"€{v:.1f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+        )
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=22, ha="right", fontsize=8)
     ax.set_ylabel("Mean ADR (€)")
@@ -415,7 +436,9 @@ def _plot_numeric_boxplots(
     ]
     for ax, (col, title, ymax) in zip(axes, specs):
         data = [d.loc[d["Cluster"] == c, col].dropna().to_numpy() for c in cluster_ids]
-        ax.boxplot(data, tick_labels=[f"C{c}" for c in cluster_ids], showfliers=False, patch_artist=True)
+        ax.boxplot(
+            data, tick_labels=[f"C{c}" for c in cluster_ids], showfliers=False, patch_artist=True
+        )
         ax.set_title(title)
         ax.set_xlabel("Cluster")
         ax.set_ylim(bottom=0, top=ymax)
@@ -429,7 +452,9 @@ def _plot_numeric_boxplots(
 
 def _plot_categorical_composition(cat_tables: dict[str, pd.DataFrame], out_path: Path) -> None:
     """Stacked 100% bar charts for MarketSegment, Meal, ReservedRoomType, CustomerType."""
-    plot_cols = [c for c in ("MarketSegment", "Meal", "ReservedRoomType", "CustomerType") if c in cat_tables]
+    plot_cols = [
+        c for c in ("MarketSegment", "Meal", "ReservedRoomType", "CustomerType") if c in cat_tables
+    ]
     fig, axes = plt.subplots(2, 2, figsize=(14, 9))
     for ax, col in zip(axes.ravel(), plot_cols):
         ct = cat_tables[col].copy()
@@ -439,7 +464,9 @@ def _plot_categorical_composition(cat_tables: dict[str, pd.DataFrame], out_path:
             other_cols = [c for c in ct.columns if c not in top_cats]
             plot_df["Other"] = ct[other_cols].sum(axis=1)
         plot_df.index = [f"C{c}" for c in plot_df.index]
-        plot_df.plot(kind="bar", stacked=True, ax=ax, colormap="Set2", edgecolor="black", linewidth=0.4)
+        plot_df.plot(
+            kind="bar", stacked=True, ax=ax, colormap="Set2", edgecolor="black", linewidth=0.4
+        )
         ax.set_title(f"{col} Breakdown by 2D HDBSCAN Cluster (%)")
         ax.set_ylabel("Share (%)")
         ax.set_xlabel("Cluster")
@@ -457,8 +484,22 @@ def _plot_train_val_stability(stability_df: pd.DataFrame, tv_drift: float, out_p
     x = np.arange(len(stability_df))
     w = 0.36
     fig, ax = plt.subplots(figsize=(10, 4.8))
-    ax.bar(x - w / 2, stability_df["train_share_pct"], width=w, label="Train (70%)", color="steelblue", edgecolor="black")
-    ax.bar(x + w / 2, stability_df["val_share_pct"], width=w, label="Validation (20%)", color="mediumpurple", edgecolor="black")
+    ax.bar(
+        x - w / 2,
+        stability_df["train_share_pct"],
+        width=w,
+        label="Train (70%)",
+        color="steelblue",
+        edgecolor="black",
+    )
+    ax.bar(
+        x + w / 2,
+        stability_df["val_share_pct"],
+        width=w,
+        label="Validation (20%)",
+        color="mediumpurple",
+        edgecolor="black",
+    )
     ax.set_xticks(x)
     ax.set_xticklabels(
         [f"C{int(r.Cluster)}\n{r.Persona}" for r in stability_df.itertuples()],
@@ -467,7 +508,9 @@ def _plot_train_val_stability(stability_df: pd.DataFrame, tv_drift: float, out_p
         fontsize=8.5,
     )
     ax.set_ylabel("Cluster Share (%)")
-    ax.set_title(f"2D PCA HDBSCAN Share Stability: Train vs. Validation (TV Drift = {tv_drift:.4f})")
+    ax.set_title(
+        f"2D PCA HDBSCAN Share Stability: Train vs. Validation (TV Drift = {tv_drift:.4f})"
+    )
     ax.legend()
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
@@ -518,7 +561,9 @@ def _write_markdown_summary(
             ]
         )
 
-    lines.extend(["## Training Sample: Noise (-1) vs. Clustered Bookings", "", *_md_table(noise_df), ""])
+    lines.extend(
+        ["## Training Sample: Noise (-1) vs. Clustered Bookings", "", *_md_table(noise_df), ""]
+    )
     lines.extend(["## Train vs. Validation Share Stability", "", *_md_table(stability_df), ""])
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -590,12 +635,16 @@ def run_hdbscan_2d_profiling(
     hdb_step: HDBSCANCentroidModel = pipe.named_steps["hdbscan"]
 
     val_sil_2d = float(
-        silhouette_score(X_val_2d, val_labels, sample_size=min(3000, len(X_val_2d)), random_state=seed)
+        silhouette_score(
+            X_val_2d, val_labels, sample_size=min(3000, len(X_val_2d)), random_state=seed
+        )
     )
     val_db_2d = float(davies_bouldin_score(X_val_2d, val_labels))
     val_ch_2d = float(calinski_harabasz_score(X_val_2d, val_labels))
     val_sil_4d_ref = float(
-        silhouette_score(X_val_4d, val_labels, sample_size=min(3000, len(X_val_4d)), random_state=seed)
+        silhouette_score(
+            X_val_4d, val_labels, sample_size=min(3000, len(X_val_4d)), random_state=seed
+        )
     )
 
     profile_df = _build_numeric_profile(df_val, val_labels)
@@ -666,7 +715,9 @@ def run_hdbscan_2d_profiling(
     _plot_posthoc_outcomes(
         profile_df, overall_adr, overall_cancel, fig_dir / "02_posthoc_cancel_and_adr.png"
     )
-    _plot_numeric_boxplots(df_val, val_labels, cluster_ids, fig_dir / "03_numeric_distributions.png")
+    _plot_numeric_boxplots(
+        df_val, val_labels, cluster_ids, fig_dir / "03_numeric_distributions.png"
+    )
     _plot_categorical_composition(cat_tables, fig_dir / "04_categorical_composition.png")
     _plot_train_val_stability(stability_df, tv_drift, fig_dir / "05_train_vs_val_shares.png")
 

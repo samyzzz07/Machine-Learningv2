@@ -394,9 +394,7 @@ def _build_stability_table(
                 "train_mean_prob": round(float(tr_max[tr_m].mean()), 4) if tr_m.any() else np.nan,
                 "val_mean_prob": round(float(va_max[va_m].mean()), 4) if va_m.any() else np.nan,
                 "train_LeadTime": (
-                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2)
-                    if tr_m.any()
-                    else np.nan
+                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2) if tr_m.any() else np.nan
                 ),
                 "val_LeadTime": (
                     round(float(df_val.loc[va_m, "LeadTime"].mean()), 2) if va_m.any() else np.nan
@@ -830,21 +828,18 @@ def _write_markdown_summary(
     out_path: Path,
 ) -> None:
     """Write a clean Markdown persona & probabilistic report for the 2D PCA GMM model."""
-    merged = (
-        profile_df.merge(medoid_df, on="Cluster", how="left")
-        .merge(
-            uncertainty_df[
-                [
-                    "Cluster",
-                    "p10_max_prob",
-                    "top_overlap_cluster",
-                    "top_overlap_persona",
-                    "avg_runnerup_prob_pct",
-                ]
-            ],
-            on="Cluster",
-            how="left",
-        )
+    merged = profile_df.merge(medoid_df, on="Cluster", how="left").merge(
+        uncertainty_df[
+            [
+                "Cluster",
+                "p10_max_prob",
+                "top_overlap_cluster",
+                "top_overlap_persona",
+                "avg_runnerup_prob_pct",
+            ]
+        ],
+        on="Cluster",
+        how="left",
     )
     lines = [
         "# 2D PCA Gaussian Mixture Model (GMM) — Cluster Profile Report",

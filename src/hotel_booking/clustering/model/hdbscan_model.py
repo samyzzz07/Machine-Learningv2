@@ -1,4 +1,3 @@
-
 import numpy as np
 import pandas as pd
 from scipy.spatial.distance import cdist
@@ -44,10 +43,7 @@ def run_hdbscan_experiments(
     for min_size in min_cluster_sizes:
         for min_samples in min_samples_values:
             effective_min_samples = min(int(min_samples), int(min_size))
-            print(
-                f"Testing min_cluster_size={min_size}, "
-                f"min_samples={effective_min_samples}"
-            )
+            print(f"Testing min_cluster_size={min_size}, min_samples={effective_min_samples}")
 
             model = HDBSCAN(
                 min_cluster_size=int(min_size),

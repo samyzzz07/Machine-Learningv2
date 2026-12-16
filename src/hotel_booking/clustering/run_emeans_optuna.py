@@ -23,7 +23,6 @@ from hotel_booking.clustering.model.emeans_optuna import (
     tune_emeans_with_optuna,
 )
 from hotel_booking.clustering.preprocessing.data_loader import load_phase1_data
-from hotel_booking.clustering.score_logger import log_model_score
 from hotel_booking.clustering.run_emeans import (
     _clustered_rows,
     _plot_selected,
@@ -32,6 +31,7 @@ from hotel_booking.clustering.run_emeans import (
     _supplementary_data,
     _valid_metric_labels,
 )
+from hotel_booking.clustering.score_logger import log_model_score
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs" / "emeans_optuna"
 BASELINE_K = 6

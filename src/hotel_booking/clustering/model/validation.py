@@ -138,6 +138,7 @@ def temporal_generalisation(
             Z = transform_future(A, pca_models)[space]
             d = ((Z[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
             return ids[np.argmin(d, axis=1)]
+
         assign_future = assign_ward
     elif kind == "spearman":
         scaler = MinMaxScaler().fit(Xfit)
@@ -148,6 +149,7 @@ def temporal_generalisation(
 
         def assign_spearman(A):
             return assign_medoid(scaler.transform(A))
+
         assign_future = assign_spearman
     else:
         raise ValueError("kind must be ward_raw, ward_pca95, or spearman")

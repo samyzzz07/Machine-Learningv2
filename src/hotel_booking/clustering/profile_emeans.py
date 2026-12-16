@@ -146,9 +146,7 @@ def _transform_and_score(
     """Transform bookings and compute E-Means labels, squared losses, and prediction latency."""
     X_raw = as_dense_float(bundle.preprocessor.transform(df))
     X_model = (
-        as_dense_float(bundle.pca_model.transform(X_raw))
-        if bundle.pca_model is not None
-        else X_raw
+        as_dense_float(bundle.pca_model.transform(X_raw)) if bundle.pca_model is not None else X_raw
     )
     t0 = time.perf_counter()
     labels, sq_losses = bundle.emeans.predict_with_loss(X_model)
@@ -481,9 +479,7 @@ def _build_stability_table(
                 else np.nan,
                 "val_mse_loss": round(float(val_losses[va_m].mean()), 4) if va_m.any() else np.nan,
                 "train_LeadTime": (
-                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2)
-                    if tr_m.any()
-                    else np.nan
+                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2) if tr_m.any() else np.nan
                 ),
                 "val_LeadTime": (
                     round(float(df_val.loc[va_m, "LeadTime"].mean()), 2) if va_m.any() else np.nan
@@ -915,23 +911,20 @@ def _write_markdown_summary(
     out_path: Path,
 ) -> None:
     """Write a clean, human-readable Markdown persona & E-Means diagnostic report."""
-    merged = (
-        profile_df.merge(medoid_df, on="Cluster", how="left")
-        .merge(
-            geom_df[
-                [
-                    "Cluster",
-                    "sq_loss_p90",
-                    "top_runnerup_cluster",
-                    "top_runnerup_persona",
-                    "top_runnerup_share_pct",
-                    "closest_centroid_id",
-                    "closest_centroid_dist",
-                ]
-            ],
-            on="Cluster",
-            how="left",
-        )
+    merged = profile_df.merge(medoid_df, on="Cluster", how="left").merge(
+        geom_df[
+            [
+                "Cluster",
+                "sq_loss_p90",
+                "top_runnerup_cluster",
+                "top_runnerup_persona",
+                "top_runnerup_share_pct",
+                "closest_centroid_id",
+                "closest_centroid_dist",
+            ]
+        ],
+        on="Cluster",
+        how="left",
     )
 
     lines = [

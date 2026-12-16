@@ -38,8 +38,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -233,7 +233,9 @@ def _infer_pipeline_used_features(pipeline: Pipeline, fallback: list[str]) -> li
     return list(fallback)
 
 
-def _predict_with_pipeline(pipeline: Pipeline, df: pd.DataFrame, feature_names: list[str]) -> np.ndarray:
+def _predict_with_pipeline(
+    pipeline: Pipeline, df: pd.DataFrame, feature_names: list[str]
+) -> np.ndarray:
     """Call pipeline.predict with the exact columns its preprocessor expects."""
     pre = pipeline.named_steps.get("preprocessor")
     if pre is not None and hasattr(pre, "feature_names_in_"):
@@ -255,13 +257,21 @@ def load_model_predictions(
 
     saved = joblib.load(spec.model_path)
 
-    tr_df = engineer_hdbscan_continuous_features(df_train) if spec.needs_continuous_features else df_train
-    va_df = engineer_hdbscan_continuous_features(df_val) if spec.needs_continuous_features else df_val
+    tr_df = (
+        engineer_hdbscan_continuous_features(df_train)
+        if spec.needs_continuous_features
+        else df_train
+    )
+    va_df = (
+        engineer_hdbscan_continuous_features(df_val) if spec.needs_continuous_features else df_val
+    )
 
     if isinstance(saved, Pipeline):
         pipeline = saved
         feature_names = _infer_pipeline_used_features(pipeline, fallback_features)
-        feature_space = "2D_PCA" if "pca" in pipeline.named_steps else f"{len(feature_names)}D_Trial_A"
+        feature_space = (
+            "2D_PCA" if "pca" in pipeline.named_steps else f"{len(feature_names)}D_Trial_A"
+        )
         train_labels = _predict_with_pipeline(pipeline, tr_df, feature_names)
         val_labels = _predict_with_pipeline(pipeline, va_df, feature_names)
     elif isinstance(saved, dict) and "pipeline" in saved:
@@ -478,7 +488,9 @@ def _extract_leaf_rules_table(
                 "ADR_mean_posthoc": round(adr_mean, 2) if np.isfinite(adr_mean) else np.nan,
                 "ADR_median_posthoc": round(adr_median, 2) if np.isfinite(adr_median) else np.nan,
                 "EstRevenue_mean_posthoc": round(est_rev, 2) if np.isfinite(est_rev) else np.nan,
-                "CancelRate_pct_posthoc": round(cancel_pct, 2) if np.isfinite(cancel_pct) else np.nan,
+                "CancelRate_pct_posthoc": round(cancel_pct, 2)
+                if np.isfinite(cancel_pct)
+                else np.nan,
                 "rule": " AND ".join(conds) if conds else "(root)",
             }
         )
@@ -567,11 +579,21 @@ def _plot_depth_vs_fidelity(
     """Plot surrogate fidelity & partition agreement across max_depth values."""
     fig, ax = plt.subplots(figsize=(8.5, 5.0), dpi=160)
     depths = sweep_df["max_depth"]
-    ax.plot(depths, 100.0 * sweep_df["train_accuracy"], "o--", label="Train Fidelity (Acc %)", alpha=0.8)
-    ax.plot(depths, 100.0 * sweep_df["val_accuracy"], "s-", linewidth=2.2, label="Val Fidelity (Acc %)")
+    ax.plot(
+        depths, 100.0 * sweep_df["train_accuracy"], "o--", label="Train Fidelity (Acc %)", alpha=0.8
+    )
+    ax.plot(
+        depths, 100.0 * sweep_df["val_accuracy"], "s-", linewidth=2.2, label="Val Fidelity (Acc %)"
+    )
     ax.plot(depths, 100.0 * sweep_df["val_macro_f1"], "^-", linewidth=2.0, label="Val Macro-F1 (%)")
     ax.plot(depths, 100.0 * sweep_df["val_ari"], "d:", linewidth=1.8, label="Val ARI (%)")
-    ax.axvline(report_depth, color="#d62728", linestyle="--", alpha=0.75, label=f"Selected depth={report_depth}")
+    ax.axvline(
+        report_depth,
+        color="#d62728",
+        linestyle="--",
+        alpha=0.75,
+        label=f"Selected depth={report_depth}",
+    )
 
     for _, row in sweep_df.iterrows():
         ax.annotate(
@@ -586,7 +608,9 @@ def _plot_depth_vs_fidelity(
     ax.set_xlabel("Decision Tree max_depth")
     ax.set_ylabel("Score (%)")
     ax.set_xticks(depths.tolist())
-    ax.set_ylim(max(0.0, 100.0 * min(sweep_df["val_ari"].min(), sweep_df["val_macro_f1"].min()) - 8), 103)
+    ax.set_ylim(
+        max(0.0, 100.0 * min(sweep_df["val_ari"].min(), sweep_df["val_macro_f1"].min()) - 8), 103
+    )
     ax.grid(True, linestyle="--", alpha=0.35)
     ax.legend(loc="lower right", frameon=True)
     ax.set_title(title, fontsize=12, fontweight="bold")
@@ -651,7 +675,9 @@ def _plot_feature_importance(
     plot_df = imp_df.head(top_n).iloc[::-1]
     y_pos = np.arange(len(plot_df))
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, max(4.2, 0.45 * len(plot_df) + 1.8)), dpi=160, sharey=True)
+    fig, axes = plt.subplots(
+        1, 2, figsize=(11.5, max(4.2, 0.45 * len(plot_df) + 1.8)), dpi=160, sharey=True
+    )
 
     axes[0].barh(y_pos, 100.0 * plot_df["gini_importance"], color="#1f77b4", alpha=0.88)
     axes[0].set_yticks(y_pos)
@@ -922,8 +948,12 @@ def run_decision_tree_profiling(
         "report_depth": int(chosen_depth),
         "actual_depth": int(sel_row["actual_depth"]),
         "n_leaves": int(sel_row["n_leaves"]),
-        "depth3_val_accuracy": float(d3_row.iloc[0]["val_accuracy"]) if not d3_row.empty else np.nan,
-        "depth4_val_accuracy": float(d4_row.iloc[0]["val_accuracy"]) if not d4_row.empty else np.nan,
+        "depth3_val_accuracy": float(d3_row.iloc[0]["val_accuracy"])
+        if not d3_row.empty
+        else np.nan,
+        "depth4_val_accuracy": float(d4_row.iloc[0]["val_accuracy"])
+        if not d4_row.empty
+        else np.nan,
         "train_accuracy": float(sel_row["train_accuracy"]),
         "val_accuracy": float(sel_row["val_accuracy"]),
         "fidelity_gap": float(sel_row["fidelity_gap"]),
@@ -1002,9 +1032,19 @@ def _plot_cross_model_comparison(
     y_pos = np.arange(len(plot_df))
     h = 0.26
 
-    axes[0].barh(y_pos + h, 100.0 * plot_df["val_accuracy"], height=h, label="Val Fidelity (Acc %)", color="#1f77b4")
-    axes[0].barh(y_pos, 100.0 * plot_df["val_macro_f1"], height=h, label="Val Macro-F1 (%)", color="#2ca02c")
-    axes[0].barh(y_pos - h, 100.0 * plot_df["val_ari"], height=h, label="Val ARI (%)", color="#ff7f0e")
+    axes[0].barh(
+        y_pos + h,
+        100.0 * plot_df["val_accuracy"],
+        height=h,
+        label="Val Fidelity (Acc %)",
+        color="#1f77b4",
+    )
+    axes[0].barh(
+        y_pos, 100.0 * plot_df["val_macro_f1"], height=h, label="Val Macro-F1 (%)", color="#2ca02c"
+    )
+    axes[0].barh(
+        y_pos - h, 100.0 * plot_df["val_ari"], height=h, label="Val ARI (%)", color="#ff7f0e"
+    )
 
     labels = [
         f"{r.display_name}\n(k={int(r.n_clusters)}, d={int(r.report_depth)})"
@@ -1025,7 +1065,13 @@ def _plot_cross_model_comparison(
     )
 
     for i, r in enumerate(plot_df.itertuples()):
-        axes[0].text(100.0 * r.val_accuracy + 1.0, i + h, f"{100.0 * r.val_accuracy:.1f}%", va="center", fontsize=8)
+        axes[0].text(
+            100.0 * r.val_accuracy + 1.0,
+            i + h,
+            f"{100.0 * r.val_accuracy:.1f}%",
+            va="center",
+            fontsize=8,
+        )
 
     # Right panel: Depth vs. Val Fidelity curves overlaid across models (solid=main, dashed=2D PCA)
     cmap = plt.get_cmap("tab10")
@@ -1055,11 +1101,15 @@ def _plot_cross_model_comparison(
         )
     axes[1].set_xlabel("Decision Tree max_depth")
     axes[1].set_ylabel("Validation Surrogate Fidelity (Acc %)")
-    axes[1].set_title("Interpretability vs. Fidelity Trade-Off (Solid = Main, Dashed = 2D PCA)", fontweight="bold")
+    axes[1].set_title(
+        "Interpretability vs. Fidelity Trade-Off (Solid = Main, Dashed = 2D PCA)", fontweight="bold"
+    )
     axes[1].grid(True, linestyle="--", alpha=0.35)
     axes[1].legend(loc="lower right", fontsize=7.8, ncol=1 if len(comp_df) <= 7 else 2)
 
-    fig.suptitle("Cross-Model Decision Tree Surrogate Validation Comparison", fontsize=13, fontweight="bold")
+    fig.suptitle(
+        "Cross-Model Decision Tree Surrogate Validation Comparison", fontsize=13, fontweight="bold"
+    )
     fig.tight_layout()
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
@@ -1086,7 +1136,9 @@ def _write_cross_model_markdown(
         "top_feature_1",
         "top_feature_2",
     ]
-    ranked = comp_df.sort_values(["val_accuracy", "val_macro_f1"], ascending=False).reset_index(drop=True)
+    ranked = comp_df.sort_values(["val_accuracy", "val_macro_f1"], ascending=False).reset_index(
+        drop=True
+    )
     best = ranked.iloc[0]
 
     lines = [
@@ -1200,9 +1252,11 @@ def run_all_decision_tree_profiles(
         print("No models were profiled.")
         return pd.DataFrame()
 
-    comp_df = pd.DataFrame(summaries).sort_values(
-        ["val_accuracy", "val_macro_f1"], ascending=False
-    ).reset_index(drop=True)
+    comp_df = (
+        pd.DataFrame(summaries)
+        .sort_values(["val_accuracy", "val_macro_f1"], ascending=False)
+        .reset_index(drop=True)
+    )
 
     comp_df.to_csv(output_dir / "cross_model_dt_comparison.csv", index=False)
     _plot_cross_model_comparison(comp_df, all_sweeps, output_dir / "cross_model_dt_comparison.png")

@@ -385,9 +385,7 @@ def _build_stability_table(
                 else np.nan,
                 "val_mse_loss": round(float(val_losses[va_m].mean()), 4) if va_m.any() else np.nan,
                 "train_LeadTime": (
-                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2)
-                    if tr_m.any()
-                    else np.nan
+                    round(float(df_train.loc[tr_m, "LeadTime"].mean()), 2) if tr_m.any() else np.nan
                 ),
                 "val_LeadTime": (
                     round(float(df_val.loc[va_m, "LeadTime"].mean()), 2) if va_m.any() else np.nan
@@ -841,22 +839,19 @@ def _write_markdown_summary(
     out_path: Path,
 ) -> None:
     """Write a clean Markdown persona & diagnostic report for the 2D PCA E-Means model."""
-    merged = (
-        profile_df.merge(medoid_df, on="Cluster", how="left")
-        .merge(
-            geom_df[
-                [
-                    "Cluster",
-                    "sq_loss_p90",
-                    "top_runnerup_cluster",
-                    "top_runnerup_persona",
-                    "top_runnerup_share_pct",
-                    "closest_centroid_dist",
-                ]
-            ],
-            on="Cluster",
-            how="left",
-        )
+    merged = profile_df.merge(medoid_df, on="Cluster", how="left").merge(
+        geom_df[
+            [
+                "Cluster",
+                "sq_loss_p90",
+                "top_runnerup_cluster",
+                "top_runnerup_persona",
+                "top_runnerup_share_pct",
+                "closest_centroid_dist",
+            ]
+        ],
+        on="Cluster",
+        how="left",
     )
     lines = [
         "# 2D PCA E-Means Clustering — Cluster Profile Report",
