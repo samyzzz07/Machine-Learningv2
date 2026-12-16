@@ -50,6 +50,9 @@ extend-exclude = ["*.ipynb"]
 select = ["E", "F", "I"]
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["hotel_booking", "models"]
+
 [tool.ruff.lint.per-file-ignores]
 "src/hotel_booking/classification/**/*.py" = ["E402"]
 "src/hotel_booking/classification_try2/**/*.py" = ["E402"]

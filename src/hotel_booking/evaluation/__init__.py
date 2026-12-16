@@ -1,6 +1,4 @@
 # Shim module re-exporting from models.shared.evaluation
-from models.shared.evaluation import *  # noqa: F401, F403
-
 from hotel_booking.evaluation.representativeness import (
     EvaluationView,
     MedoidRecord,
@@ -16,6 +14,7 @@ from hotel_booking.evaluation.representativeness import (
     pairwise_dissimilarity,
     select_cluster_medoids,
 )
+from models.shared.evaluation import *  # noqa: F401, F403
 
 __all__ = [
     "EvaluationView",
