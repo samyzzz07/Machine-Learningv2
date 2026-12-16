@@ -1,5 +1,0 @@
-feature,gini_importance,val_perm_importance_acc,val_perm_std_acc,val_perm_importance_macro_f1
-HasSpecialReq,0.35877,0.4458,0.00811,0.43775
-TotalNights,0.22993,0.27856,0.00396,0.31595
-HasWeekend,0.4113,0.24464,0.00804,0.26248
-LeadTime,0.0,0.0,0.0,0.0
