@@ -1,7 +1,6 @@
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
 
-
 # ==================== FEATURE GROUPS ====================
 
 NUMERICAL_FEATURES = [
@@ -23,7 +22,7 @@ NUMERICAL_FEATURES = [
     "prev_cancel_ratio",
 ]
 
-# High-cardinality categories , encoded with scikit-learn TargetEncoder 
+# High-cardinality categories , encoded with scikit-learn TargetEncoder
 HIGH_CARD_CATEGORICALS = [
     "Country",
     "Agent",
@@ -52,6 +51,7 @@ BINARY_FEATURES = [
 
 # ==================== PREPROCESSOR (TRY 2) ====================
 
+
 def build_preprocessor_try2(include_additional=True, scale_numeric=False):
     """
     Simple, leak-free ColumnTransformer using only built-in scikit-learn encoders:
@@ -64,12 +64,14 @@ def build_preprocessor_try2(include_additional=True, scale_numeric=False):
     low_cat = LOW_CARD_CATEGORICALS.copy()
 
     if include_additional:
-        numerical.extend([
-            "ADR",
-            "TotalOfSpecialRequests",
-            "adr_per_person",
-            "total_revenue",
-        ])
+        numerical.extend(
+            [
+                "ADR",
+                "TotalOfSpecialRequests",
+                "adr_per_person",
+                "total_revenue",
+            ]
+        )
         low_cat.append("DepositType")
 
     num_transformer = StandardScaler() if scale_numeric else "passthrough"

@@ -1,5 +1,5 @@
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import RobustScaler, StandardScaler, OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 NUMERICAL_FEATURES = [
     "LeadTime",
@@ -12,7 +12,7 @@ NUMERICAL_FEATURES = [
     "PreviousBookingsNotCanceled",
     "total_guests",
     "total_nights",
-    "arrival_days"
+    "arrival_days",
 ]
 
 CATEGORICAL_FEATURES = [
@@ -22,15 +22,10 @@ CATEGORICAL_FEATURES = [
     "DistributionChannel",
     "ReservedRoomType",
     "Agent",
-    "CustomerType"
+    "CustomerType",
 ]
 
-BINARY_FEATURES = [
-    "IsRepeatedGuest",
-    "has_agent",
-    "has_children",
-    "is_prev_canceller"
-]
+BINARY_FEATURES = ["IsRepeatedGuest", "has_agent", "has_children", "is_prev_canceller"]
 
 
 def build_preprocessor(include_additional=False):
@@ -40,37 +35,23 @@ def build_preprocessor(include_additional=False):
     binary = BINARY_FEATURES.copy()
 
     if include_additional:
-
-        numerical.extend([
-            "ADR",
-            "TotalOfSpecialRequests"
-        ])
+        numerical.extend(["ADR", "TotalOfSpecialRequests"])
 
         categorical.append("DepositType")
 
     preprocessor = ColumnTransformer(
         transformers=[
-            (
-                "numerical",
-                StandardScaler(),
-                numerical
-            ),
+            ("numerical", StandardScaler(), numerical),
             (
                 "categorical",
                 OneHotEncoder(
-                    handle_unknown="infrequent_if_exist",
-                    min_frequency=10,
-                    sparse_output=False
+                    handle_unknown="infrequent_if_exist", min_frequency=10, sparse_output=False
                 ),
-                categorical
+                categorical,
             ),
-            (
-                "binary",
-                "passthrough",
-                binary
-            )
+            ("binary", "passthrough", binary),
         ],
-        remainder="drop"
+        remainder="drop",
     )
 
     return preprocessor

@@ -71,8 +71,14 @@ def main():
     X = df.drop(columns=["IsCanceled"])
     y = df["IsCanceled"]
 
-    X_train, X_test = X.iloc[train_idx].reset_index(drop=True), X.iloc[test_idx].reset_index(drop=True)
-    y_train, y_test = y.iloc[train_idx].reset_index(drop=True), y.iloc[test_idx].reset_index(drop=True)
+    X_train, X_test = (
+        X.iloc[train_idx].reset_index(drop=True),
+        X.iloc[test_idx].reset_index(drop=True),
+    )
+    y_train, y_test = (
+        y.iloc[train_idx].reset_index(drop=True),
+        y.iloc[test_idx].reset_index(drop=True),
+    )
     groups_train = groups.iloc[train_idx].reset_index(drop=True)
 
     cv3 = get_cv_splits(X_train, y_train, groups_train, n_splits=3)
@@ -97,7 +103,7 @@ def main():
             "BASE-01",
             "Original RF (main_pipeline.py)",
             "RobustScaler + OHE(min_freq=10)",
-            f"RF_FEATURES (13)",
+            "RF_FEATURES (13)",
             ORIG_RF_FEATURES,
             RandomForestClassifier(
                 n_estimators=100,
@@ -163,10 +169,12 @@ def main():
 
     rows = []
     for exp_id, model_label, prep_label, feat_label, sel_feats, clf, hp_str in experiments:
-        pipe = Pipeline([
-            ("preprocessor", build_original_preprocessor(sel_feats)),
-            ("classifier", clf),
-        ])
+        pipe = Pipeline(
+            [
+                ("preprocessor", build_original_preprocessor(sel_feats)),
+                ("classifier", clf),
+            ]
+        )
         cv3_res = evaluate_cv_oof(pipe, X_train, y_train, cv3)
         cv5_res = evaluate_cv_oof(pipe, X_train, y_train, cv5)
         test_res, _, _ = evaluate_on_test(pipe, X_train, y_train, X_test, y_test)

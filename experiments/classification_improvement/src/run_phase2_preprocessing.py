@@ -49,25 +49,127 @@ def main():
     y = cleaned_df["IsCanceled"]
     y_train = y.iloc[train_idx].reset_index(drop=True)
     groups_train = groups.iloc[train_idx].reset_index(drop=True)
-    cv5 = get_cv_splits(cleaned_df.iloc[train_idx].reset_index(drop=True), y_train, groups_train, n_splits=5)
+    cv5 = get_cv_splits(
+        cleaned_df.iloc[train_idx].reset_index(drop=True), y_train, groups_train, n_splits=5
+    )
 
     # Controlled experiment matrix (one hypothesis changed at a time)
     configs = [
         # 1. Feature tier comparisons (with OHE baseline encoding)
-        ("PREP-01", "tier_a", False, True, False, "ohe", "none", 10, "Tier A (no Deposit, no FE) + OHE"),
-        ("PREP-02", "tier_a", True, True, False, "ohe", "none", 10, "Tier A (+Deposit, no FE) + OHE"),
-        ("PREP-03", "tier_a", True, True, True, "ohe", "none", 10, "Tier A (+Deposit +FE) + OHE(min_freq=10)"),
-        ("PREP-04", "tier_a", True, False, True, "ohe", "none", 10, "Tier A (+Deposit +FE, NO arrival_days) + OHE"),
+        (
+            "PREP-01",
+            "tier_a",
+            False,
+            True,
+            False,
+            "ohe",
+            "none",
+            10,
+            "Tier A (no Deposit, no FE) + OHE",
+        ),
+        (
+            "PREP-02",
+            "tier_a",
+            True,
+            True,
+            False,
+            "ohe",
+            "none",
+            10,
+            "Tier A (+Deposit, no FE) + OHE",
+        ),
+        (
+            "PREP-03",
+            "tier_a",
+            True,
+            True,
+            True,
+            "ohe",
+            "none",
+            10,
+            "Tier A (+Deposit +FE) + OHE(min_freq=10)",
+        ),
+        (
+            "PREP-04",
+            "tier_a",
+            True,
+            False,
+            True,
+            "ohe",
+            "none",
+            10,
+            "Tier A (+Deposit +FE, NO arrival_days) + OHE",
+        ),
         # 2. Encoding comparisons on Tier A (+Deposit +FE)
         ("PREP-05", "tier_a", True, True, True, "ohe", "none", 25, "Tier A + OHE(min_freq=25)"),
-        ("PREP-06", "tier_a", True, True, True, "target_ohe", "none", 10, "Tier A + TargetEnc(high-card) + OHE(low-card)"),
-        ("PREP-07", "tier_a", True, True, True, "freq_ohe", "none", 10, "Tier A + FreqEnc(high-card) + OHE(low-card)"),
-        ("PREP-08", "tier_a", True, True, True, "target_freq_ohe", "none", 10, "Tier A + Target+FreqEnc(high-card) + OHE(low-card)"),
-        ("PREP-09", "tier_a", True, True, True, "ordinal", "none", 10, "Tier A + OrdinalEnc(all cats)"),
+        (
+            "PREP-06",
+            "tier_a",
+            True,
+            True,
+            True,
+            "target_ohe",
+            "none",
+            10,
+            "Tier A + TargetEnc(high-card) + OHE(low-card)",
+        ),
+        (
+            "PREP-07",
+            "tier_a",
+            True,
+            True,
+            True,
+            "freq_ohe",
+            "none",
+            10,
+            "Tier A + FreqEnc(high-card) + OHE(low-card)",
+        ),
+        (
+            "PREP-08",
+            "tier_a",
+            True,
+            True,
+            True,
+            "target_freq_ohe",
+            "none",
+            10,
+            "Tier A + Target+FreqEnc(high-card) + OHE(low-card)",
+        ),
+        (
+            "PREP-09",
+            "tier_a",
+            True,
+            True,
+            True,
+            "ordinal",
+            "none",
+            10,
+            "Tier A + OrdinalEnc(all cats)",
+        ),
         # 3. Scaling check on best encoding
-        ("PREP-10", "tier_a", True, True, True, "target_freq_ohe", "robust", 10, "Tier A + Target+FreqEnc + RobustScaler"),
+        (
+            "PREP-10",
+            "tier_a",
+            True,
+            True,
+            True,
+            "target_freq_ohe",
+            "robust",
+            10,
+            "Tier A + Target+FreqEnc + RobustScaler",
+        ),
         # 4. Tier B (+ TotalOfSpecialRequests) sensitivity comparison
-        ("PREP-11", "tier_b", True, True, True, "target_freq_ohe", "none", 10, "Tier B (+SpecialRequests) + Target+FreqEnc + OHE"),
+        (
+            "PREP-11",
+            "tier_b",
+            True,
+            True,
+            True,
+            "target_freq_ohe",
+            "none",
+            10,
+            "Tier B (+SpecialRequests) + Target+FreqEnc + OHE",
+        ),
     ]
 
     rows = []

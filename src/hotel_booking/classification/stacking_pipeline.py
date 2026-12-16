@@ -75,7 +75,6 @@ from hotel_booking.classification.preprocessing import (
 )
 from hotel_booking.classification.rf_tuned import build_final_rf
 
-
 # ==================== CONFIGURATION ====================
 
 RESULTS_DIR = ROOT / "outputs/results/stacking"
@@ -87,6 +86,7 @@ RANDOM_STATE = 42
 
 
 # ==================== BASE MODEL SETS ====================
+
 
 def get_baseline_models():
     return {
@@ -105,6 +105,7 @@ def get_tuned_models():
 
 
 # ==================== HELPERS ====================
+
 
 def get_scores_and_preds(model, X):
     if hasattr(model, "predict_proba"):
@@ -135,21 +136,24 @@ def compute_metrics(y_true, scores, preds=None):
 
 
 def build_meta_model(class_weight="balanced"):
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        (
-            "clf",
-            LogisticRegression(
-                C=1.0,
-                class_weight=class_weight,
-                max_iter=1000,
-                random_state=RANDOM_STATE,
+    return Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "clf",
+                LogisticRegression(
+                    C=1.0,
+                    class_weight=class_weight,
+                    max_iter=1000,
+                    random_state=RANDOM_STATE,
+                ),
             ),
-        ),
-    ])
+        ]
+    )
 
 
 # ==================== REUSABLE STACKING WRAPPER ====================
+
 
 class SimpleStackingModel:
     """Saveable wrapper holding fitted base models + fitted meta-model."""
@@ -176,6 +180,7 @@ class SimpleStackingModel:
 
 
 # ==================== NESTED GROUP-AWARE STACKING CV ====================
+
 
 def run_nested_balanced_stacking(
     suite_name, base_models, X_train, y_train, groups_train, X_test, y_test, outer_splits
@@ -289,7 +294,9 @@ def run_nested_balanced_stacking(
     coefs = final_meta.named_steps["clf"].coef_[0]
     weights = {n: round(float(w), 4) for n, w in zip(model_names, coefs)}
     elapsed = time.perf_counter() - t_start
-    print(f"\n[{suite_name}] Final Meta-Model Weights (scaled): {weights} | Total time: {elapsed:.1f}s")
+    print(
+        f"\n[{suite_name}] Final Meta-Model Weights (scaled): {weights} | Total time: {elapsed:.1f}s"
+    )
 
     # Collect comparison rows
     rows = []
@@ -297,33 +304,37 @@ def run_nested_balanced_stacking(
         tr_auc = float(np.mean(base_train_aucs[name]))
         cv_auc = float(np.mean(base_val_aucs[name]))
         test_m = compute_metrics(y_test, base_test_scores[name], base_test_preds[name])
-        rows.append({
-            "Suite": suite_name,
-            "Model": f"Base: {name}",
-            "Train AUC": tr_auc,
-            "Nested CV AUC": cv_auc,
-            "Gap (pp)": (tr_auc - cv_auc) * 100.0,
-            "Test ROC-AUC": test_m["ROC-AUC"],
-            "Test PR-AUC": test_m["PR-AUC"],
-            "Test Acc": test_m["Accuracy"],
-            "Test Prec": test_m["Precision"],
-            "Test Rec": test_m["Recall"],
-            "Test F1": test_m["F1"],
-        })
+        rows.append(
+            {
+                "Suite": suite_name,
+                "Model": f"Base: {name}",
+                "Train AUC": tr_auc,
+                "Nested CV AUC": cv_auc,
+                "Gap (pp)": (tr_auc - cv_auc) * 100.0,
+                "Test ROC-AUC": test_m["ROC-AUC"],
+                "Test PR-AUC": test_m["PR-AUC"],
+                "Test Acc": test_m["Accuracy"],
+                "Test Prec": test_m["Precision"],
+                "Test Rec": test_m["Recall"],
+                "Test F1": test_m["F1"],
+            }
+        )
 
-    rows.append({
-        "Suite": suite_name,
-        "Model": f"Stacking: {suite_name}",
-        "Train AUC": stack_cv_m["Train AUC"],
-        "Nested CV AUC": stack_cv_m["Val AUC Mean"],
-        "Gap (pp)": stack_cv_m["Gap (pp)"],
-        "Test ROC-AUC": stack_test_m["ROC-AUC"],
-        "Test PR-AUC": stack_test_m["PR-AUC"],
-        "Test Acc": stack_test_m["Accuracy"],
-        "Test Prec": stack_test_m["Precision"],
-        "Test Rec": stack_test_m["Recall"],
-        "Test F1": stack_test_m["F1"],
-    })
+    rows.append(
+        {
+            "Suite": suite_name,
+            "Model": f"Stacking: {suite_name}",
+            "Train AUC": stack_cv_m["Train AUC"],
+            "Nested CV AUC": stack_cv_m["Val AUC Mean"],
+            "Gap (pp)": stack_cv_m["Gap (pp)"],
+            "Test ROC-AUC": stack_test_m["ROC-AUC"],
+            "Test PR-AUC": stack_test_m["PR-AUC"],
+            "Test Acc": stack_test_m["Accuracy"],
+            "Test Prec": stack_test_m["Precision"],
+            "Test Rec": stack_test_m["Recall"],
+            "Test F1": stack_test_m["F1"],
+        }
+    )
 
     return {
         "suite": suite_name,
@@ -336,6 +347,7 @@ def run_nested_balanced_stacking(
 
 
 # ==================== MENU CHOICE ====================
+
 
 def ask_user_mode():
     print("\nChoose Balanced Stacking Mode (Nested Group-Aware CV):")
@@ -355,6 +367,7 @@ def ask_user_mode():
 
 
 # ==================== MAIN ====================
+
 
 def main():
     parser = argparse.ArgumentParser(description="Nested Group-Aware Balanced Stacking")
@@ -376,16 +389,13 @@ def main():
     # Load dataset & exact original split
     df = MakeClassificationCSV(include_additional=True)
     group_features = [
-        col for col in df.columns
-        if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
+        col for col in df.columns if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
     ]
     X_train, X_test, y_train, y_test, groups_train, groups_test = split_data(
         df, group_features=group_features
     )
 
-    outer_cv = StratifiedGroupKFold(
-        n_splits=OUTER_SPLITS, shuffle=True, random_state=RANDOM_STATE
-    )
+    outer_cv = StratifiedGroupKFold(n_splits=OUTER_SPLITS, shuffle=True, random_state=RANDOM_STATE)
     outer_splits = list(outer_cv.split(X_train, y_train, groups_train))
 
     suites = []
@@ -394,7 +404,12 @@ def main():
             run_nested_balanced_stacking(
                 "Baseline Balanced",
                 get_baseline_models(),
-                X_train, y_train, groups_train, X_test, y_test, outer_splits,
+                X_train,
+                y_train,
+                groups_train,
+                X_test,
+                y_test,
+                outer_splits,
             )
         )
     if mode in ("tuned", "both"):
@@ -402,12 +417,19 @@ def main():
             run_nested_balanced_stacking(
                 "Tuned Balanced",
                 get_tuned_models(),
-                X_train, y_train, groups_train, X_test, y_test, outer_splits,
+                X_train,
+                y_train,
+                groups_train,
+                X_test,
+                y_test,
+                outer_splits,
             )
         )
 
     all_rows = [row for s in suites for row in s["rows"]]
-    results_df = pd.DataFrame(all_rows).sort_values("Nested CV AUC", ascending=False).reset_index(drop=True)
+    results_df = (
+        pd.DataFrame(all_rows).sort_values("Nested CV AUC", ascending=False).reset_index(drop=True)
+    )
 
     print("\n" + "=" * 120)
     print("FINAL COMPARISON TABLE (RANKED BY STRICT NESTED CV ROC-AUC)")
@@ -422,11 +444,15 @@ def main():
     print(f"SELECTED BEST STACKING MODEL (BY NESTED CV ROC-AUC): {best_suite['suite']}")
     print("=" * 80)
     print(f"  Train AUC:      {cm_cv['Train AUC']:.4f}")
-    print(f"  Nested CV AUC:  {cm_cv['Val AUC Mean']:.4f}  (End-to-End Gap: {cm_cv['Gap (pp)']:+.2f}pp)")
+    print(
+        f"  Nested CV AUC:  {cm_cv['Val AUC Mean']:.4f}  (End-to-End Gap: {cm_cv['Gap (pp)']:+.2f}pp)"
+    )
     print(f"  Test ROC-AUC:   {tm['ROC-AUC']:.4f}")
     print(f"  Test PR-AUC:    {tm['PR-AUC']:.4f}")
     print(f"  Test Acc:       {tm['Accuracy']:.4f}")
-    print(f"  Test Prec:      {tm['Precision']:.4f}  |  Test Rec: {tm['Recall']:.4f}  |  Test F1: {tm['F1']:.4f}")
+    print(
+        f"  Test Prec:      {tm['Precision']:.4f}  |  Test Rec: {tm['Recall']:.4f}  |  Test F1: {tm['F1']:.4f}"
+    )
     print(f"  Confusion Matrix -> TN={tm['TN']}, FP={tm['FP']}, FN={tm['FN']}, TP={tm['TP']}")
     print(f"  Meta Weights:   {best_suite['weights']}")
 
@@ -462,7 +488,9 @@ def main():
 
     print(f"\nSaved comparison CSV:  {csv_path}")
     print(f"Saved summary JSON:    {json_path}")
-    print(f"Saved best model:      {best_model_path} (verified reload Test ROC-AUC = {reloaded_auc:.4f})")
+    print(
+        f"Saved best model:      {best_model_path} (verified reload Test ROC-AUC = {reloaded_auc:.4f})"
+    )
 
 
 if __name__ == "__main__":

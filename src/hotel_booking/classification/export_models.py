@@ -3,26 +3,26 @@
 Does not run cross-validation, tuning, feature selection or stack training.
 Uses the original grouped training split. Saved artifacts are resumable.
 """
+
 import argparse
 import hashlib
 import json
-from pathlib import Path
-import time
 import platform
+import time
 from importlib.metadata import version
+from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 import sklearn
 import torch
 
-from .main_pipeline import prepare_data, MODEL_PATH, MODEL_NAME, MEMBERS
-from .model_registry import build_baseline_models, build_tuned_models
 from .main_For_All import add_dr_variants, build_final_lgbm
+from .main_pipeline import MEMBERS, MODEL_NAME, MODEL_PATH, prepare_data
+from .model_registry import build_baseline_models, build_tuned_models
+from .nested_stacking_experiments import get_scores
 from .pca_lda_experiments import fit_pipeline_with_groups
 from .preprocessing import INPUT_PATH
-from .nested_stacking_experiments import get_scores
 
 ROOT = MODEL_PATH.parent / "individual"
 FAMILIES = ("HGB", "RF", "LR", "SVM", "NN")
@@ -67,15 +67,31 @@ def configs(device, include_lightgbm):
 
 def provenance(device, reuse):
     source = Path(__file__).resolve().parent
-    names = ["export_models.py", "models.py", "model_registry.py", "preprocessing.py",
-             "data_split.py", "feature_transformer.py", "hgb_tuned.py", "rf_tuned.py",
-             "lr_tuned.py", "svm_tuned.py", "nn_model.py", "nn_tuned.py", "nn_final.py",
-             "main_For_All.py", "pca_lda_experiments.py", "main_pipeline.py"]
+    names = [
+        "export_models.py",
+        "models.py",
+        "model_registry.py",
+        "preprocessing.py",
+        "data_split.py",
+        "feature_transformer.py",
+        "hgb_tuned.py",
+        "rf_tuned.py",
+        "lr_tuned.py",
+        "svm_tuned.py",
+        "nn_model.py",
+        "nn_tuned.py",
+        "nn_final.py",
+        "main_For_All.py",
+        "pca_lda_experiments.py",
+        "main_pipeline.py",
+    ]
     return {
         "training_data_sha256": sha256(INPUT_PATH),
         "sources_sha256": {name: sha256(source / name) for name in names},
-        "versions": {name: version(name) for name in
-                     ("scikit-learn", "numpy", "pandas", "scipy", "joblib", "torch", "lightgbm")},
+        "versions": {
+            name: version(name)
+            for name in ("scikit-learn", "numpy", "pandas", "scipy", "joblib", "torch", "lightgbm")
+        },
         "python": platform.python_version(),
         "device": device,
         "reused_stack_sha256": sha256(MODEL_PATH) if reuse else None,
@@ -88,10 +104,15 @@ def main():
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     parser.add_argument("--families", nargs="+", choices=[*FAMILIES, "LGBM"])
     parser.add_argument("--include-lightgbm", action="store_true")
-    parser.add_argument("--reuse-final-members", action="store_true",
-                        help="Use five members from the trusted Exp10 artifact made with the same training dataset and configuration.")
+    parser.add_argument(
+        "--reuse-final-members",
+        action="store_true",
+        help="Use five members from the trusted Exp10 artifact made with the same training dataset and configuration.",
+    )
     args = parser.parse_args()
-    device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
+    device = (
+        ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
+    )
     if device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA is unavailable; use --device cpu or install compatible CUDA PyTorch.")
     if args.families and "LGBM" in args.families and not args.include_lightgbm:
@@ -105,8 +126,11 @@ def main():
     features = X.columns.tolist()
     smoke = X.iloc[:10]
     stack = joblib.load(MODEL_PATH)
-    if (stack["model_name"] != MODEL_NAME or list(stack["members"]) != list(MEMBERS)
-            or list(stack["features"]) != features):
+    if (
+        stack["model_name"] != MODEL_NAME
+        or list(stack["members"]) != list(MEMBERS)
+        or list(stack["features"]) != features
+    ):
         raise ValueError("Official stack name, members or feature schema do not match.")
     # Reuse only when the user explicitly confirms common training provenance.
     origin = provenance(device, args.reuse_final_members)
@@ -121,7 +145,9 @@ def main():
         if path.exists():
             previous = joblib.load(path)
             if previous.get("fingerprint") != fingerprint or previous.get("model_id") != model_id:
-                raise RuntimeError(f"Existing artifact differs: {path}. Back up and move the individual directory before changing source/data/options.")
+                raise RuntimeError(
+                    f"Existing artifact differs: {path}. Back up and move the individual directory before changing source/data/options."
+                )
             get_scores(previous["pipeline"], smoke)
             print(f"SKIPPED (verified existing): {model_id}", flush=True)
             del previous
@@ -136,12 +162,21 @@ def main():
             for params in (old, new):
                 params.pop("device", None)
                 params.pop("verbose", None)
+
             def input_columns(pipe):
-                return [(name, list(cols)) for name, _, cols in
-                        pipe.named_steps["preprocessor"].transformers]
-            if (old != new or list(fitted.named_steps) != list(candidate.named_steps)
-                    or input_columns(fitted) != input_columns(candidate)):
-                raise RuntimeError(f"Saved member configuration differs for {model_id}; export without reuse instead.")
+                return [
+                    (name, list(cols))
+                    for name, _, cols in pipe.named_steps["preprocessor"].transformers
+                ]
+
+            if (
+                old != new
+                or list(fitted.named_steps) != list(candidate.named_steps)
+                or input_columns(fitted) != input_columns(candidate)
+            ):
+                raise RuntimeError(
+                    f"Saved member configuration differs for {model_id}; export without reuse instead."
+                )
             method = "reused_official_exp10_member"
         else:
             print(f"FITTING: {model_id}", flush=True)
@@ -152,10 +187,18 @@ def main():
         score_kind = "probability" if hasattr(fitted, "predict_proba") else "decision_score"
         threshold = 0.5 if score_kind == "probability" else 0.0
         before = get_scores(fitted, smoke)
-        artifact = {"model_id": model_id, "pipeline": fitted, "features": features,
-                    "score_kind": score_kind, "threshold": threshold,
-                    "positive_class": 1, "training_samples": len(X),
-                    "method": method, "provenance": origin, "fingerprint": fingerprint}
+        artifact = {
+            "model_id": model_id,
+            "pipeline": fitted,
+            "features": features,
+            "score_kind": score_kind,
+            "threshold": threshold,
+            "positive_class": 1,
+            "training_samples": len(X),
+            "method": method,
+            "provenance": origin,
+            "fingerprint": fingerprint,
+        }
         path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(".tmp")
         joblib.dump(artifact, temp, compress=3)
@@ -164,16 +207,27 @@ def main():
         np.testing.assert_allclose(before, after, rtol=1e-5, atol=1e-6)
         np.testing.assert_array_equal(before >= threshold, after >= threshold)
         temp.replace(path)
-        print(f"SAVED + RELOAD VERIFIED: {model_id} | {time.perf_counter()-started:.1f}s", flush=True)
+        print(
+            f"SAVED + RELOAD VERIFIED: {model_id} | {time.perf_counter() - started:.1f}s",
+            flush=True,
+        )
         del restored, artifact, fitted
-    entries = [{"model_id": p.relative_to(ROOT).with_suffix("").as_posix(),
-                "path": p.relative_to(ROOT.parent).as_posix(),
-                "bytes": p.stat().st_size, "sha256": sha256(p)}
-               for p in sorted(ROOT.rglob("*.joblib"))]
+    entries = [
+        {
+            "model_id": p.relative_to(ROOT).with_suffix("").as_posix(),
+            "path": p.relative_to(ROOT.parent).as_posix(),
+            "bytes": p.stat().st_size,
+            "sha256": sha256(p),
+        }
+        for p in sorted(ROOT.rglob("*.joblib"))
+    ]
     # Keep Exp10 separate and untouched. This index makes the package auditable.
-    manifest = {"official_stack": {"path": MODEL_PATH.name, "sha256": sha256(MODEL_PATH)},
-                "individual_count": len(entries), "models": entries,
-                "provenance": origin}
+    manifest = {
+        "official_stack": {"path": MODEL_PATH.name, "sha256": sha256(MODEL_PATH)},
+        "individual_count": len(entries),
+        "models": entries,
+        "provenance": origin,
+    }
     tmp_manifest = ROOT / "manifest.tmp"
     tmp_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     tmp_manifest.replace(ROOT / "manifest.json")

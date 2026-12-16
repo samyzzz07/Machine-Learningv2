@@ -3,15 +3,8 @@ import time
 from sklearn.model_selection import cross_validate
 
 from ..nn_model import build_nn
-
+from ..overfitting_analysis import SCORING, prepare_data, validate_features
 from .utils.feature_importance import evaluate_feature_importance
-
-from ..overfitting_analysis import (
-    prepare_data,
-    validate_features,
-    SCORING
-)
-
 
 # ==================== CONFIGURATION ====================
 
@@ -32,6 +25,7 @@ DEVICE = "cuda"
 
 # ==================== MAIN PIPELINE ====================
 
+
 def main():
 
     start_time = time.perf_counter()
@@ -42,20 +36,12 @@ def main():
 
     # ==================== DATA PREPARATION ====================
 
-    (
-        df,
-        group_features,
-        X_train,
-        y_train,
-        splits
-    ) = prepare_data()
+    (df, group_features, X_train, y_train, splits) = prepare_data()
 
     all_features = X_train.columns.tolist()
 
     if len(all_features) != 25:
-        raise ValueError(
-            "Expected exactly 25 features."
-        )
+        raise ValueError("Expected exactly 25 features.")
 
     print("\nNumber of features:", len(all_features))
 
@@ -84,13 +70,10 @@ def main():
         epochs=EPOCHS,
         dropout=DROPOUT,
         device=DEVICE,
-        verbose=True
+        verbose=True,
     )
 
-    validate_features(
-        model,
-        all_features
-    )
+    validate_features(model, all_features)
 
     # ==================== CROSS-VALIDATION ====================
 
@@ -108,22 +91,16 @@ def main():
         return_estimator=True,
         n_jobs=1,
         error_score="raise",
-        verbose=2
+        verbose=2,
     )
 
-    cv_results["validation_indices"] = [
-        val_idx for _, val_idx in splits
-    ]
+    cv_results["validation_indices"] = [val_idx for _, val_idx in splits]
 
     # ==================== VERIFY PERFORMANCE ====================
 
-    train_auc = cv_results[
-        "train_roc_auc"
-    ].mean()
+    train_auc = cv_results["train_roc_auc"].mean()
 
-    val_auc = cv_results[
-        "test_roc_auc"
-    ].mean()
+    val_auc = cv_results["test_roc_auc"].mean()
 
     gap = abs(train_auc - val_auc)
 
@@ -131,35 +108,21 @@ def main():
     print("MODEL PERFORMANCE VERIFICATION")
     print("=" * 90)
 
-    print(
-        f"Training ROC-AUC: {train_auc:.4%}"
-    )
+    print(f"Training ROC-AUC: {train_auc:.4%}")
 
-    print(
-        f"Validation ROC-AUC: {val_auc:.4%}"
-    )
+    print(f"Validation ROC-AUC: {val_auc:.4%}")
 
-    print(
-        f"Generalization gap: {gap * 100:.4f} pp"
-    )
+    print(f"Generalization gap: {gap * 100:.4f} pp")
 
-    print(
-        f"Average training time: "
-        f"{cv_results['fit_time'].mean():.4f} seconds"
-    )
+    print(f"Average training time: {cv_results['fit_time'].mean():.4f} seconds")
 
     if gap <= 0.015:
-
         print("Generalization constraint: PASSED")
 
     else:
-
         print("Generalization constraint: FAILED")
 
-        print(
-            "Warning: The retrained model exceeded "
-            "the previously observed gap constraint."
-        )
+        print("Warning: The retrained model exceeded the previously observed gap constraint.")
 
     # ==================== PERMUTATION IMPORTANCE ====================
 
@@ -168,10 +131,7 @@ def main():
     print("=" * 90)
 
     importance_df = evaluate_feature_importance(
-        cv_results,
-        X_train,
-        y_train,
-        model_name="Neural Network"
+        cv_results, X_train, y_train, model_name="Neural Network"
     )
 
     # ==================== EXECUTION SUMMARY ====================
@@ -182,17 +142,12 @@ def main():
     print("EXECUTION SUMMARY")
     print("=" * 90)
 
-    print(
-        f"Total execution time: {duration:.2f} seconds"
-    )
+    print(f"Total execution time: {duration:.2f} seconds")
 
-    print(
-        f"Total execution time: {duration / 60:.2f} minutes"
-    )
+    print(f"Total execution time: {duration / 60:.2f} minutes")
 
     return importance_df
 
 
 if __name__ == "__main__":
-
     main()

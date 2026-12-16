@@ -115,12 +115,23 @@ def main():
     wide["LDA delta vs original"] = wide["LDA"] - wide["Original"]
     wide["Best representation"] = wide[["Original", "PCA", "LDA"]].idxmax(axis=1)
     wide["Best ROC-AUC"] = wide[["Original", "PCA", "LDA"]].max(axis=1)
-    wide.sort_values("Best ROC-AUC", ascending=False).to_csv(
-        out_dir / "pca_lda_differences.csv"
-    )
+    wide.sort_values("Best ROC-AUC", ascending=False).to_csv(out_dir / "pca_lda_differences.csv")
 
     print("\nROC-AUC change relative to original representation:")
-    print(wide[["Original", "PCA", "PCA delta vs original", "LDA", "LDA delta vs original", "Best representation"]].round(4).to_string())
+    print(
+        wide[
+            [
+                "Original",
+                "PCA",
+                "PCA delta vs original",
+                "LDA",
+                "LDA delta vs original",
+                "Best representation",
+            ]
+        ]
+        .round(4)
+        .to_string()
+    )
     print(f"\nSaved full results and differences to: {out_dir}")
 
 

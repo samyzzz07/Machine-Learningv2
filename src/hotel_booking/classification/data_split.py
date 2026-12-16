@@ -12,22 +12,12 @@ def split_data(df, group_features=None):
         group_features = list(X.columns)
 
     # Group identical feature records
-    groups = X.groupby(
-        group_features,
-        sort=False,
-        dropna=False
-    ).ngroup()
+    groups = X.groupby(group_features, sort=False, dropna=False).ngroup()
 
     # Split dataset into approximately 80% and 20%
-    splitter = StratifiedGroupKFold(
-        n_splits=5,
-        shuffle=True,
-        random_state=42
-    )
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
 
-    train_idx, test_idx = next(
-        splitter.split(X, y, groups)
-    )
+    train_idx, test_idx = next(splitter.split(X, y, groups))
 
     # Split features
     X_train = X.iloc[train_idx]
@@ -60,8 +50,4 @@ def split_data(df, group_features=None):
 
     print("\nOverlapping groups:", len(overlap))
 
-    return (
-        X_train, X_test,
-        y_train, y_test,
-        groups_train, groups_test
-    )
+    return (X_train, X_test, y_train, y_test, groups_train, groups_test)

@@ -1,10 +1,9 @@
 """Read-only dataset loading and Company recovery (exact alignment with H2_cleaned.csv)."""
 
 import calendar
-import numpy as np
-import pandas as pd
 
-from config import RAW_H2_PATH, CLEANED_H2_PATH, CLASSIFICATION_H2_PATH
+import pandas as pd
+from config import CLASSIFICATION_H2_PATH, CLEANED_H2_PATH, RAW_H2_PATH
 
 
 def load_baseline_classification_df() -> pd.DataFrame:
@@ -40,11 +39,24 @@ def load_cleaned_with_company() -> pd.DataFrame:
             raw[col] = vals
 
     numeric_cols = [
-        "IsCanceled", "LeadTime", "ArrivalDateYear", "ArrivalDateWeekNumber",
-        "ArrivalDateDayOfMonth", "StaysInWeekendNights", "StaysInWeekNights",
-        "Adults", "Children", "Babies", "IsRepeatedGuest", "PreviousCancellations",
-        "PreviousBookingsNotCanceled", "BookingChanges", "DaysInWaitingList",
-        "ADR", "RequiredCarParkingSpaces", "TotalOfSpecialRequests",
+        "IsCanceled",
+        "LeadTime",
+        "ArrivalDateYear",
+        "ArrivalDateWeekNumber",
+        "ArrivalDateDayOfMonth",
+        "StaysInWeekendNights",
+        "StaysInWeekNights",
+        "Adults",
+        "Children",
+        "Babies",
+        "IsRepeatedGuest",
+        "PreviousCancellations",
+        "PreviousBookingsNotCanceled",
+        "BookingChanges",
+        "DaysInWaitingList",
+        "ADR",
+        "RequiredCarParkingSpaces",
+        "TotalOfSpecialRequests",
     ]
     for col in numeric_cols:
         raw[col] = pd.to_numeric(raw[col], errors="raise")
@@ -79,9 +91,7 @@ def load_cleaned_with_company() -> pd.DataFrame:
     dedup_mask = ~raw_filtered.duplicated(subset=dedup_cols, keep="first")
     aligned = raw_filtered.loc[dedup_mask].reset_index(drop=True)
 
-    assert len(aligned) == len(cleaned), (
-        f"Alignment mismatch: {len(aligned)} vs {len(cleaned)}"
-    )
+    assert len(aligned) == len(cleaned), f"Alignment mismatch: {len(aligned)} vs {len(cleaned)}"
     assert (aligned["IsCanceled"].values == cleaned["IsCanceled"].values).all(), (
         "Target alignment mismatch!"
     )

@@ -70,6 +70,7 @@ from hotel_booking.classification.svm_tuned import build_final_svm
 # optional torch import for NN
 try:
     import torch
+
     from hotel_booking.classification.nn_final import build_final_nn
     from hotel_booking.classification.nn_tuned import (
         NN_BASELINE_PARAMS,
@@ -94,6 +95,7 @@ MAX_GAP_PP = 2.0
 
 # ==================== EXTRA MODEL BUILDERS ====================
 
+
 def build_final_lgbm():
     preprocessor = build_selected_preprocessor(HGB_FEATURES)
     model = LGBMClassifier(
@@ -110,13 +112,16 @@ def build_final_lgbm():
         n_jobs=-1,
         verbose=-1,
     )
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("classifier", model),
+        ]
+    )
 
 
 # ==================== PCA & LDA VARIANTS ====================
+
 
 def add_dr_variants(model_name, base_pipeline):
     pre = base_pipeline.named_steps["preprocessor"]
@@ -126,62 +131,77 @@ def add_dr_variants(model_name, base_pipeline):
         # numerical-only PCA (keeps OHE categoricals & binaries intact)
         (
             f"{model_name} + Num-PCA(95%)",
-            Pipeline([
-                ("preprocessor", build_numerical_only_pca_preprocessor(pre, variance=0.95)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", build_numerical_only_pca_preprocessor(pre, variance=0.95)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         ),
         # full-matrix separate replacement
         (
             f"{model_name} + Full-PCA(95%)",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                ("dr", PCA(n_components=0.95, random_state=RANDOM_STATE)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    ("dr", PCA(n_components=0.95, random_state=RANDOM_STATE)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         ),
         (
             f"{model_name} + LDA(1)",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                ("dr", LinearDiscriminantAnalysis(n_components=1)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    ("dr", LinearDiscriminantAnalysis(n_components=1)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         ),
         # joined augmentation (group-aware OOF-LDA)
         (
             f"{model_name} + Orig+OOF-LDA",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                (
-                    "dr",
-                    FeatureUnion([
-                        ("orig", "passthrough"),
-                        ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
-                    ]),
-                ),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    (
+                        "dr",
+                        FeatureUnion(
+                            [
+                                ("orig", "passthrough"),
+                                ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
+                            ]
+                        ),
+                    ),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         ),
         (
             f"{model_name} + Orig+PCA+OOF-LDA",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                (
-                    "dr",
-                    FeatureUnion([
-                        ("orig", "passthrough"),
-                        ("pca", PCA(n_components=10, random_state=RANDOM_STATE)),
-                        ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
-                    ]),
-                ),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    (
+                        "dr",
+                        FeatureUnion(
+                            [
+                                ("orig", "passthrough"),
+                                ("pca", PCA(n_components=10, random_state=RANDOM_STATE)),
+                                ("lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
+                            ]
+                        ),
+                    ),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         ),
     ]
 
 
 # ==================== SCORES & METRICS ====================
+
 
 def get_scores_and_preds(model, X):
     # supports predict_proba (HGB/RF/LR/NN/LGBM) and decision_function (SVM)
@@ -206,6 +226,7 @@ def get_metrics(y_true, scores, preds):
 
 
 # ==================== CV-ONLY EVALUATION (STAGES 1-3) ====================
+
 
 def evaluate_model_cv(stage, name, model, X_train, y_train, groups_train, splits):
     start = time.perf_counter()
@@ -260,19 +281,22 @@ def evaluate_model_cv(stage, name, model, X_train, y_train, groups_train, splits
 
 # ==================== STACKING EVALUATION (NESTED GROUP CV ONLY) ====================
 
+
 def build_meta_pipeline(class_weight="balanced"):
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        (
-            "clf",
-            LogisticRegression(
-                C=1.0,
-                class_weight=class_weight,
-                max_iter=1000,
-                random_state=RANDOM_STATE,
+    return Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "clf",
+                LogisticRegression(
+                    C=1.0,
+                    class_weight=class_weight,
+                    max_iter=1000,
+                    random_state=RANDOM_STATE,
+                ),
             ),
-        ),
-    ])
+        ]
+    )
 
 
 def evaluate_nested_stacking_cv(
@@ -296,8 +320,16 @@ def evaluate_nested_stacking_cv(
     val_aucs = []
 
     for outer_i, (otr_idx, ova_idx) in enumerate(outer_splits):
-        X_otr, y_otr, g_otr = X_train.iloc[otr_idx], y_train.iloc[otr_idx], groups_train.iloc[otr_idx]
-        X_ova, y_ova, g_ova = X_train.iloc[ova_idx], y_train.iloc[ova_idx], groups_train.iloc[ova_idx]
+        X_otr, y_otr, g_otr = (
+            X_train.iloc[otr_idx],
+            y_train.iloc[otr_idx],
+            groups_train.iloc[otr_idx],
+        )
+        X_ova, y_ova, g_ova = (
+            X_train.iloc[ova_idx],
+            y_train.iloc[ova_idx],
+            groups_train.iloc[ova_idx],
+        )
         assert len(set(g_otr) & set(g_ova)) == 0
 
         inner_cv = StratifiedGroupKFold(
@@ -373,6 +405,7 @@ def evaluate_nested_stacking_cv(
 
 # ==================== FINAL HOLDOUT EVALUATION (STAGE 5 ONLY) ====================
 
+
 def evaluate_selected_on_holdout(
     selected_name,
     model_registry,
@@ -405,14 +438,19 @@ def evaluate_selected_on_holdout(
 
     metrics = get_metrics(y_test, scores, preds)
     cm = confusion_matrix(y_test, preds)
-    metrics.update({"TN": int(cm[0, 0]), "FP": int(cm[0, 1]), "FN": int(cm[1, 0]), "TP": int(cm[1, 1])})
+    metrics.update(
+        {"TN": int(cm[0, 0]), "FP": int(cm[0, 1]), "FN": int(cm[1, 0]), "TP": int(cm[1, 1])}
+    )
     return metrics
 
 
 # ==================== MAIN PIPELINE ====================
 
+
 def main():
-    parser = argparse.ArgumentParser(description="All Classification Models Pipeline (CV Selection -> Final Holdout)")
+    parser = argparse.ArgumentParser(
+        description="All Classification Models Pipeline (CV Selection -> Final Holdout)"
+    )
     parser.add_argument(
         "--models",
         nargs="+",
@@ -422,7 +460,9 @@ def main():
     )
     args = parser.parse_args()
 
-    selected = {"hgb", "rf", "lr", "svm", "nn", "lgbm"} if "all" in args.models else set(args.models)
+    selected = (
+        {"hgb", "rf", "lr", "svm", "nn", "lgbm"} if "all" in args.models else set(args.models)
+    )
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=" * 95)
@@ -438,8 +478,7 @@ def main():
     # load & split data
     df = MakeClassificationCSV(include_additional=True)
     group_features = [
-        col for col in df.columns
-        if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
+        col for col in df.columns if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
     ]
     X_train, X_test, y_train, y_test, groups_train, groups_test = split_data(
         df, group_features=group_features
@@ -468,22 +507,30 @@ def main():
     if "rf" in selected:
         baseline_models.append(("RF Baseline", build_rf(RF_FEATURES, class_weight="balanced")))
     if "lr" in selected:
-        baseline_models.append(("LR Baseline", build_tuned_lr(LR_FEATURES, params=LR_BASELINE_PARAMS.copy())))
+        baseline_models.append(
+            ("LR Baseline", build_tuned_lr(LR_FEATURES, params=LR_BASELINE_PARAMS.copy()))
+        )
     if "svm" in selected:
-        baseline_models.append((
-            "SVM Baseline",
-            build_svm(selected_features=SVM_FEATURES, C=1.0, gamma="scale", class_weight="balanced"),
-        ))
+        baseline_models.append(
+            (
+                "SVM Baseline",
+                build_svm(
+                    selected_features=SVM_FEATURES, C=1.0, gamma="scale", class_weight="balanced"
+                ),
+            )
+        )
     if "nn" in selected and TORCH_AVAILABLE:
-        baseline_models.append((
-            "NN Baseline",
-            build_tuned_nn(
-                selected_features=NN_FEATURES,
-                params=NN_BASELINE_PARAMS.copy(),
-                device=NN_DEVICE,
-                verbose=False,
-            ),
-        ))
+        baseline_models.append(
+            (
+                "NN Baseline",
+                build_tuned_nn(
+                    selected_features=NN_FEATURES,
+                    params=NN_BASELINE_PARAMS.copy(),
+                    device=NN_DEVICE,
+                    verbose=False,
+                ),
+            )
+        )
 
     for name, model in baseline_models:
         row, oof_s = evaluate_model_cv(
@@ -549,11 +596,13 @@ def main():
     # ==================== 4. STACKING MODELS (NESTED GROUP CV ONLY) ====================
     base_avail = [n for n, _ in baseline_models]
     tuned_core = [
-        n for n in ["HGB Tuned", "RF Tuned + Orig+OOF-LDA", "SVM Tuned", "NN Tuned"]
+        n
+        for n in ["HGB Tuned", "RF Tuned + Orig+OOF-LDA", "SVM Tuned", "NN Tuned"]
         if n in oof_store
     ]
     tuned_plus_lgbm = [
-        n for n in ["HGB Tuned", "RF Tuned + Orig+OOF-LDA", "SVM Tuned", "NN Tuned", "LightGBM Tuned"]
+        n
+        for n in ["HGB Tuned", "RF Tuned + Orig+OOF-LDA", "SVM Tuned", "NN Tuned", "LightGBM Tuned"]
         if n in oof_store
     ]
 
@@ -628,22 +677,26 @@ def main():
             X_test,
             y_test,
         )
-        holdout_rows.append({
-            "Selected Model": cand_name,
-            "Selection Rule": f"Best CV AUC (Gap <= {MAX_GAP_PP:.1f}pp)" if cand_name == best_low_gap else "Best Overall CV AUC",
-            "CV AUC": cv_row["CV AUC"],
-            "CV Gap (pp)": cv_row["Gap (pp)"],
-            "Holdout AUC": hm["AUC"],
-            "Holdout PR-AUC": hm["PR-AUC"],
-            "Holdout Acc": hm["Acc"],
-            "Holdout Prec": hm["Prec"],
-            "Holdout Rec": hm["Rec"],
-            "Holdout F1": hm["F1"],
-            "TN": hm["TN"],
-            "FP": hm["FP"],
-            "FN": hm["FN"],
-            "TP": hm["TP"],
-        })
+        holdout_rows.append(
+            {
+                "Selected Model": cand_name,
+                "Selection Rule": f"Best CV AUC (Gap <= {MAX_GAP_PP:.1f}pp)"
+                if cand_name == best_low_gap
+                else "Best Overall CV AUC",
+                "CV AUC": cv_row["CV AUC"],
+                "CV Gap (pp)": cv_row["Gap (pp)"],
+                "Holdout AUC": hm["AUC"],
+                "Holdout PR-AUC": hm["PR-AUC"],
+                "Holdout Acc": hm["Acc"],
+                "Holdout Prec": hm["Prec"],
+                "Holdout Rec": hm["Rec"],
+                "Holdout F1": hm["F1"],
+                "TN": hm["TN"],
+                "FP": hm["FP"],
+                "FN": hm["FN"],
+                "TP": hm["TP"],
+            }
+        )
         print(
             f"  {cand_name:34s} | CV AUC={cv_row['CV AUC']:.4f} (Gap={cv_row['Gap (pp)']:+.2f}pp) | "
             f"Holdout AUC={hm['AUC']:.4f} | PR-AUC={hm['PR-AUC']:.4f} | "

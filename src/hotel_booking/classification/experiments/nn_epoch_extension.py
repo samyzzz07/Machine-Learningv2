@@ -4,40 +4,30 @@ import pandas as pd
 import torch
 
 from ..nn_model import build_nn
-from .nn_experiments import evaluate_nn
-
-from ..overfitting_analysis import (
-    prepare_data,
-    validate_features
-)
-
+from ..overfitting_analysis import prepare_data, validate_features
 from .nn_epoch_experiments import (
-    OUTPUT_DIR,
+    BATCH_SIZE,
     COMPARISON_PATH,
+    DEVICE,
+    DROPOUT,
     FOLD_RESULTS_PATH,
     HIDDEN_LAYERS,
-    DROPOUT,
-    WEIGHT_DECAY,
     LEARNING_RATE,
-    BATCH_SIZE,
-    DEVICE,
+    OUTPUT_DIR,
+    WEIGHT_DECAY,
+    display_comparison,
     save_results,
     save_visualizations,
-    display_comparison
 )
-
+from .nn_experiments import evaluate_nn
 
 # ==================== CONFIGURATION ====================
 
-NEW_EXPERIMENTS = [
-    (17, 11),
-    (18, 12),
-    (19, 13),
-    (20, 14)
-]
+NEW_EXPERIMENTS = [(17, 11), (18, 12), (19, 13), (20, 14)]
 
 
 # ==================== MAIN PIPELINE ====================
+
 
 def main():
 
@@ -48,95 +38,54 @@ def main():
     print("=" * 90)
 
     if not torch.cuda.is_available():
-        raise RuntimeError(
-            "CUDA is not available."
-        )
+        raise RuntimeError("CUDA is not available.")
 
-    print(
-        "GPU:",
-        torch.cuda.get_device_name(0)
-    )
+    print("GPU:", torch.cuda.get_device_name(0))
 
     # ==================== LOAD PREVIOUS RESULTS ====================
 
     if not COMPARISON_PATH.exists():
-        raise FileNotFoundError(
-            "Previous epoch experiments were not found."
-        )
+        raise FileNotFoundError("Previous epoch experiments were not found.")
 
     if not FOLD_RESULTS_PATH.exists():
-        raise FileNotFoundError(
-            "Previous epoch fold results were not found."
-        )
+        raise FileNotFoundError("Previous epoch fold results were not found.")
 
-    previous_results = pd.read_csv(
-        COMPARISON_PATH
-    )
+    previous_results = pd.read_csv(COMPARISON_PATH)
 
-    previous_fold_results = pd.read_csv(
-        FOLD_RESULTS_PATH
-    )
+    previous_fold_results = pd.read_csv(FOLD_RESULTS_PATH)
 
-    comparison = previous_results.to_dict(
-        orient="records"
-    )
+    comparison = previous_results.to_dict(orient="records")
 
-    all_fold_results = previous_fold_results.to_dict(
-        orient="records"
-    )
+    all_fold_results = previous_fold_results.to_dict(orient="records")
 
-    completed_epochs = set(
-        previous_results["epochs"].astype(int)
-    )
+    completed_epochs = set(previous_results["epochs"].astype(int))
 
     print("\nPrevious experiments loaded successfully.")
 
-    print(
-        "Completed epoch values:",
-        sorted(completed_epochs)
-    )
+    print("Completed epoch values:", sorted(completed_epochs))
 
-    print(
-        "Previous experiments:",
-        len(comparison)
-    )
+    print("Previous experiments:", len(comparison))
 
     # ==================== DATA PREPARATION ====================
 
-    (
-        df,
-        group_features,
-        X_train,
-        y_train,
-        splits
-    ) = prepare_data()
+    (df, group_features, X_train, y_train, splits) = prepare_data()
 
     all_features = X_train.columns.tolist()
 
     if len(all_features) != 25:
-        raise ValueError(
-            "Expected exactly 25 features."
-        )
+        raise ValueError("Expected exactly 25 features.")
 
     # ==================== NEW EXPERIMENTS ====================
 
     for experiment_number, epochs in NEW_EXPERIMENTS:
-
         # Avoid repeating completed experiments.
 
         if epochs in completed_epochs:
-
-            print(
-                f"\n{epochs} epochs already completed. "
-                "Skipping."
-            )
+            print(f"\n{epochs} epochs already completed. Skipping.")
 
             continue
 
-        name = (
-            f"Experiment {experiment_number} - "
-            f"{epochs} Epochs"
-        )
+        name = f"Experiment {experiment_number} - {epochs} Epochs"
 
         print("\n" + "=" * 90)
         print(name)
@@ -152,57 +101,29 @@ def main():
         # ==================== BUILD MODEL ====================
 
         model = build_nn(
-
             selected_features=all_features,
-
             class_weight="balanced",
-
             hidden_layers=HIDDEN_LAYERS,
-
             learning_rate=LEARNING_RATE,
-
             weight_decay=WEIGHT_DECAY,
-
             batch_size=BATCH_SIZE,
-
             epochs=epochs,
-
             dropout=DROPOUT,
-
             device=DEVICE,
-
-            verbose=True
+            verbose=True,
         )
 
-        validate_features(
-            model,
-            all_features
-        )
+        validate_features(model, all_features)
 
         # ==================== EVALUATE MODEL ====================
 
-        summary, fold_rows = evaluate_nn(
-
-            name,
-
-            model,
-
-            X_train,
-
-            y_train,
-
-            splits
-        )
+        summary, fold_rows = evaluate_nn(name, model, X_train, y_train, splits)
 
         # ==================== EXPERIMENT METADATA ====================
 
-        summary["features"] = len(
-            all_features
-        )
+        summary["features"] = len(all_features)
 
-        summary["hidden_layers"] = str(
-            HIDDEN_LAYERS
-        )
+        summary["hidden_layers"] = str(HIDDEN_LAYERS)
 
         summary["dropout"] = DROPOUT
 
@@ -218,9 +139,7 @@ def main():
 
         comparison.append(summary)
 
-        all_fold_results.extend(
-            fold_rows
-        )
+        all_fold_results.extend(fold_rows)
 
         completed_epochs.add(epochs)
 
@@ -228,57 +147,33 @@ def main():
 
         save_results(comparison)
 
-        pd.DataFrame(
-            all_fold_results
-        ).to_csv(
-            FOLD_RESULTS_PATH,
-            index=False
-        )
+        pd.DataFrame(all_fold_results).to_csv(FOLD_RESULTS_PATH, index=False)
 
-        print(
-            f"\nExperiment {experiment_number} saved."
-        )
+        print(f"\nExperiment {experiment_number} saved.")
 
     # ==================== FINAL COMPARISON ====================
 
-    comparison_df = save_results(
-        comparison
-    )
+    comparison_df = save_results(comparison)
 
-    display_comparison(
-        comparison_df
-    )
+    display_comparison(comparison_df)
 
     # ==================== UPDATE ALL GRAPHS ====================
 
-    save_visualizations(
-        comparison_df
-    )
+    save_visualizations(comparison_df)
 
     # ==================== EXECUTION SUMMARY ====================
 
-    execution_time = (
-        time.perf_counter() - execution_start
-    )
+    execution_time = time.perf_counter() - execution_start
 
     print("\n" + "=" * 90)
     print("EXECUTION SUMMARY")
     print("=" * 90)
 
-    print(
-        "Total completed experiments:",
-        len(comparison_df)
-    )
+    print("Total completed experiments:", len(comparison_df))
 
-    print(
-        f"Total execution time: "
-        f"{execution_time:.2f} seconds"
-    )
+    print(f"Total execution time: {execution_time:.2f} seconds")
 
-    print(
-        f"Total execution time: "
-        f"{execution_time / 60:.2f} minutes"
-    )
+    print(f"Total execution time: {execution_time / 60:.2f} minutes")
 
     print("\nUpdated results saved to:")
 
@@ -286,5 +181,4 @@ def main():
 
 
 if __name__ == "__main__":
-
     main()

@@ -50,6 +50,7 @@ The `date` field triggers generation of the six engineered predictors. Without `
 
 ```python
 import pandas as pd
+
 bookings = pd.read_csv("data/processed/H2_cleaned.csv")
 results = predictor.predict(bookings.head(10))
 ```

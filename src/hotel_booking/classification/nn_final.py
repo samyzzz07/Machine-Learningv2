@@ -1,7 +1,6 @@
 from .models import NN_FEATURES
 from .nn_tuned import build_tuned_nn
 
-
 # ==================== SINGLE-OBJECTIVE PARAMETERS ====================
 
 NN_SINGLE_OBJECTIVE_PARAMS = {
@@ -10,7 +9,7 @@ NN_SINGLE_OBJECTIVE_PARAMS = {
     "weight_decay": 0.014504494985820238,
     "learning_rate": 0.0010520425694902009,
     "batch_size": 128,
-    "epochs": 17
+    "epochs": 17,
 }
 
 
@@ -22,7 +21,7 @@ NN_ACCEPTED_SINGLE_PARAMS = {
     "weight_decay": 0.0019321058906260735,
     "learning_rate": 0.007367439805308413,
     "batch_size": 256,
-    "epochs": 5
+    "epochs": 5,
 }
 
 
@@ -38,20 +37,18 @@ NN_TUNED_PARAMS = {
     "weight_decay": 0.038403004190988556,
     "learning_rate": 0.00025081156860452336,
     "batch_size": 128,
-    "epochs": 16
+    "epochs": 16,
 }
 
 
 # ==================== FINAL MODEL BUILDER ====================
 
-def build_final_nn(
-    device="cuda",
-    verbose=False
-):
+
+def build_final_nn(device="cuda", verbose=False):
 
     return build_tuned_nn(
         selected_features=NN_FEATURES.copy(),
         params=NN_TUNED_PARAMS.copy(),
         device=device,
-        verbose=verbose
+        verbose=verbose,
     )

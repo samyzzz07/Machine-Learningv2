@@ -2,9 +2,8 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedGroupKFold
-
 from config import RANDOM_SEED
+from sklearn.model_selection import StratifiedGroupKFold
 
 
 def get_baseline_group_split(clf_df: pd.DataFrame):
@@ -28,7 +27,9 @@ def get_baseline_group_split(clf_df: pd.DataFrame):
     return train_idx, test_idx, groups
 
 
-def get_cv_splits(X_train: pd.DataFrame, y_train: pd.Series, groups_train: pd.Series, n_splits: int = 5):
+def get_cv_splits(
+    X_train: pd.DataFrame, y_train: pd.Series, groups_train: pd.Series, n_splits: int = 5
+):
     """Return deterministic StratifiedGroupKFold CV splits on training data only."""
     cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=RANDOM_SEED)
     return list(cv.split(X_train, y_train, groups_train))

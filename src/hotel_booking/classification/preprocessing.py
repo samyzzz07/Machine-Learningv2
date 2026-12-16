@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 # ==================== PATHS ====================
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -12,11 +11,7 @@ INPUT_PATH = ROOT / "data/processed/H2_cleaned.csv"
 OUTPUT_PATH = ROOT / "data/processed/H2_classification.csv"
 EXTENDED_OUTPUT_PATH = ROOT / "data/processed/H2_classification_experiment5.csv"
 
-ADDITIONAL_FEATURES = [
-    "ADR",
-    "DepositType",
-    "TotalOfSpecialRequests"
-]
+ADDITIONAL_FEATURES = ["ADR", "DepositType", "TotalOfSpecialRequests"]
 # ==================== LEAKAGE ====================
 
 LEAKAGE_COLUMNS = [
@@ -28,11 +23,12 @@ LEAKAGE_COLUMNS = [
     "TotalOfSpecialRequests",
     "RequiredCarParkingSpaces",
     "ADR",
-    "DepositType"
+    "DepositType",
 ]
 
 
 # ==================== PREPROCESSING ====================
+
 
 def MakeClassificationCSV(include_additional=False):
 
@@ -45,8 +41,7 @@ def MakeClassificationCSV(include_additional=False):
 
     # 2. Remove leakage-risk columns
     excluded_columns = [
-    col for col in LEAKAGE_COLUMNS
-    if not (include_additional and col in ADDITIONAL_FEATURES)
+        col for col in LEAKAGE_COLUMNS if not (include_additional and col in ADDITIONAL_FEATURES)
     ]
 
     df = df.drop(columns=excluded_columns)
@@ -61,38 +56,23 @@ def MakeClassificationCSV(include_additional=False):
     # 4. Feature engineering
     df["has_agent"] = (df["Agent"] != 0).astype(int)
 
-    df["total_guests"] = (
-        df["Adults"] + df["Children"] + df["Babies"]
-    )
+    df["total_guests"] = df["Adults"] + df["Children"] + df["Babies"]
 
-    df["total_nights"] = (
-        df["StaysInWeekendNights"]
-        + df["StaysInWeekNights"]
-    )
+    df["total_nights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 
-    df["has_children"] = (
-        (df["Children"] + df["Babies"]) > 0
-    ).astype(int)
+    df["has_children"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
 
-    df["is_prev_canceller"] = (
-        df["PreviousCancellations"] > 0
-    ).astype(int)
+    df["is_prev_canceller"] = (df["PreviousCancellations"] > 0).astype(int)
 
     # 5. Convert arrival date to numerical feature
     df["date"] = pd.to_datetime(df["date"])
 
-    df["arrival_days"] = (
-        df["date"] - pd.Timestamp("2015-01-01")
-    ).dt.days
+    df["arrival_days"] = (df["date"] - pd.Timestamp("2015-01-01")).dt.days
 
     df = df.drop(columns=["date"])
 
     # 6. Save classification dataset
-    output_path = (
-    EXTENDED_OUTPUT_PATH
-    if include_additional
-    else OUTPUT_PATH
-    )
+    output_path = EXTENDED_OUTPUT_PATH if include_additional else OUTPUT_PATH
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -117,6 +97,7 @@ def MakeClassificationCSV(include_additional=False):
 
 # ==================== NEW BOOKING PREPROCESSING ====================
 
+
 def preprocess_new_bookings(data):
 
     if isinstance(data, dict):
@@ -128,40 +109,22 @@ def preprocess_new_bookings(data):
     df["Country"] = df["Country"].fillna("Unknown")
     df["Agent"] = df["Agent"].fillna(0)
 
-    df["has_agent"] = (
-        df["Agent"] != 0
-    ).astype(int)
+    df["has_agent"] = (df["Agent"] != 0).astype(int)
 
-    df["total_guests"] = (
-        df["Adults"]
-        + df["Children"]
-        + df["Babies"]
-    )
+    df["total_guests"] = df["Adults"] + df["Children"] + df["Babies"]
 
-    df["total_nights"] = (
-        df["StaysInWeekendNights"]
-        + df["StaysInWeekNights"]
-    )
+    df["total_nights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 
-    df["has_children"] = (
-        (df["Children"] + df["Babies"]) > 0
-    ).astype(int)
+    df["has_children"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
 
-    df["is_prev_canceller"] = (
-        df["PreviousCancellations"] > 0
-    ).astype(int)
+    df["is_prev_canceller"] = (df["PreviousCancellations"] > 0).astype(int)
 
-    df["date"] = pd.to_datetime(
-        df["date"],
-        errors="raise"
-    )
+    df["date"] = pd.to_datetime(df["date"], errors="raise")
 
     if df["date"].isna().any():
         raise ValueError("Arrival date is required.")
 
-    df["arrival_days"] = (
-        df["date"] - pd.Timestamp("2015-01-01")
-    ).dt.days
+    df["arrival_days"] = (df["date"] - pd.Timestamp("2015-01-01")).dt.days
 
     df = df.drop(columns=["date"])
 

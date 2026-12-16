@@ -1,42 +1,31 @@
-
 import argparse
-
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
 
-from .preprocessing import preprocess_new_bookings
-
 from .nested_stacking_experiments import (
     ROOT,
     get_scores,
 )
-
+from .preprocessing import preprocess_new_bookings
 
 # ==================== CONFIGURATION ====================
 
-MODEL_PATH = (
-    ROOT
-    / "outputs/models/classification"
-    / "final_stacking_model.joblib"
-)
+MODEL_PATH = ROOT / "outputs/models/classification" / "final_stacking_model.joblib"
 
 
 # ==================== PREDICTOR ====================
 
-class HotelCancellationPredictor:
 
+class HotelCancellationPredictor:
     def __init__(self, model_path=MODEL_PATH):
 
         model_path = Path(model_path)
 
         if not model_path.exists():
-
-            raise FileNotFoundError(
-                f"Saved model not found: {model_path}"
-            )
+            raise FileNotFoundError(f"Saved model not found: {model_path}")
 
         self.bundle = joblib.load(model_path)
 
@@ -58,23 +47,17 @@ class HotelCancellationPredictor:
 
         print("Members:", " + ".join(self.members))
 
-
     # ==================== INPUT VALIDATION ====================
 
     def validate_input(self, data):
 
         if isinstance(data, dict):
-
             data = pd.DataFrame([data])
 
         if not isinstance(data, pd.DataFrame):
-
-            raise TypeError(
-                "Input must be a dictionary or DataFrame."
-            )
+            raise TypeError("Input must be a dictionary or DataFrame.")
 
         if data.empty:
-
             raise ValueError("Input data is empty.")
 
         data = data.copy()
@@ -82,33 +65,21 @@ class HotelCancellationPredictor:
         data.columns = data.columns.str.strip()
 
         if data.columns.duplicated().any():
-
-            raise ValueError(
-                "Input contains duplicate columns."
-            )
+            raise ValueError("Input contains duplicate columns.")
 
         # Handle cleaned booking records.
 
         if "date" in data.columns:
-
             data = preprocess_new_bookings(data)
 
-        missing = [
-            feature
-            for feature in self.features
-            if feature not in data.columns
-        ]
+        missing = [feature for feature in self.features if feature not in data.columns]
 
         if missing:
-
-            raise ValueError(
-                f"Missing features: {missing}"
-            )
+            raise ValueError(f"Missing features: {missing}")
 
         # Preserve the feature order used in training.
 
         return data[self.features].copy()
-
 
     # ==================== PREDICT ====================
 
@@ -121,7 +92,6 @@ class HotelCancellationPredictor:
         # Predict using all saved base classifiers.
 
         for name in self.members:
-
             base_scores[name] = get_scores(
                 self.base_models[name],
                 X,
@@ -129,45 +99,29 @@ class HotelCancellationPredictor:
 
         # Preserve the exact meta-model feature order.
 
-        meta_X = np.column_stack([
-            base_scores[name]
-            for name in self.members
-        ])
+        meta_X = np.column_stack([base_scores[name] for name in self.members])
 
         final_scores = get_scores(
             self.meta_model,
             meta_X,
         )
 
-        predictions = (
-            final_scores >= self.threshold
-        ).astype(int)
+        predictions = (final_scores >= self.threshold).astype(int)
 
         results = pd.DataFrame(index=X.index)
 
         # Dynamically generate classifier score columns.
 
         for name in self.members:
-
             model = self.base_models[name]
 
-            suffix = (
-                "probability"
-                if hasattr(model, "predict_proba")
-                else "score"
-            )
+            suffix = "probability" if hasattr(model, "predict_proba") else "score"
 
-            results[f"{name}_{suffix}"] = (
-                base_scores[name]
-            )
+            results[f"{name}_{suffix}"] = base_scores[name]
 
-        results["cancellation_probability"] = (
-            final_scores
-        )
+        results["cancellation_probability"] = final_scores
 
-        results["cancellation_percentage"] = (
-            final_scores * 100
-        )
+        results["cancellation_percentage"] = final_scores * 100
 
         results["prediction"] = predictions
 
@@ -182,11 +136,10 @@ class HotelCancellationPredictor:
 
 # ==================== COMMAND LINE ====================
 
+
 def main():
 
-    parser = argparse.ArgumentParser(
-        description="Hotel booking cancellation prediction"
-    )
+    parser = argparse.ArgumentParser(description="Hotel booking cancellation prediction")
 
     parser.add_argument(
         "--input",
@@ -213,17 +166,13 @@ def main():
     args = parser.parse_args()
 
     if args.limit is not None and args.limit < 1:
-
         parser.error("--limit must be positive.")
 
-    predictor = HotelCancellationPredictor(
-        args.model
-    )
+    predictor = HotelCancellationPredictor(args.model)
 
     data = pd.read_csv(args.input)
 
     if args.limit is not None:
-
         data = data.head(args.limit)
 
     results = predictor.predict(data)
@@ -251,9 +200,7 @@ def main():
 
     print("=" * 90)
 
-    print(
-        results.round(4).to_string(index=False)
-    )
+    print(results.round(4).to_string(index=False))
 
     print("\nTotal bookings:", len(results))
 
@@ -271,5 +218,4 @@ def main():
 
 
 if __name__ == "__main__":
-
     main()

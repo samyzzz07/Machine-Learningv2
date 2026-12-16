@@ -3,6 +3,7 @@
 Run as python -m hotel_booking.classification.predict_any --help.
 Only load trusted artifacts produced by your team.
 """
+
 import argparse
 from pathlib import Path
 
@@ -11,18 +12,41 @@ import numpy as np
 import pandas as pd
 import sklearn
 
-from .preprocessing import preprocess_new_bookings
-from .predict import HotelCancellationPredictor, MODEL_PATH
 from .nested_stacking_experiments import get_scores
+from .predict import MODEL_PATH, HotelCancellationPredictor
+from .preprocessing import preprocess_new_bookings
 
 ROOT = MODEL_PATH.parent
 STACK_ID = "stacking/exp10"
 DATE_PARTS = ["ArrivalDateYear", "ArrivalDateMonth", "ArrivalDateDayOfMonth"]
-MONTHS = {name.lower(): i for i, name in enumerate(
-    ["January", "February", "March", "April", "May", "June", "July", "August",
-     "September", "October", "November", "December"], 1)}
-ENGINEERED = {"has_agent", "total_guests", "total_nights", "has_children",
-              "is_prev_canceller", "arrival_days"}
+MONTHS = {
+    name.lower(): i
+    for i, name in enumerate(
+        [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
+        1,
+    )
+}
+ENGINEERED = {
+    "has_agent",
+    "total_guests",
+    "total_nights",
+    "has_children",
+    "is_prev_canceller",
+    "arrival_days",
+}
 
 
 def prepare_input(data, features):
@@ -38,11 +62,14 @@ def prepare_input(data, features):
     if "date" not in df and all(c in df for c in DATE_PARTS):
         month_text = df[DATE_PARTS[1]].astype(str).str.strip().str.lower()
         month = pd.to_numeric(month_text, errors="coerce").fillna(month_text.map(MONTHS))
-        df["date"] = pd.to_datetime({
-            "year": pd.to_numeric(df[DATE_PARTS[0]], errors="raise"),
-            "month": month,
-            "day": pd.to_numeric(df[DATE_PARTS[2]], errors="raise"),
-        }, errors="raise")
+        df["date"] = pd.to_datetime(
+            {
+                "year": pd.to_numeric(df[DATE_PARTS[0]], errors="raise"),
+                "month": month,
+                "day": pd.to_numeric(df[DATE_PARTS[2]], errors="raise"),
+            },
+            errors="raise",
+        )
     if "date" in df:
         required = set(features) - ENGINEERED
         missing = sorted(required - set(df.columns))
@@ -51,7 +78,9 @@ def prepare_input(data, features):
         df = preprocess_new_bookings(df)
     missing = [c for c in features if c not in df]
     if missing:
-        raise ValueError(f"Missing processed features: {missing}. Supply cleaned booking fields and date, or all processed features.")
+        raise ValueError(
+            f"Missing processed features: {missing}. Supply cleaned booking fields and date, or all processed features."
+        )
     df = df.loc[:, features].copy()
     # Match training-time imputations for already-processed input, too.
     for col, value in (("Children", 0), ("Country", "Unknown"), ("Agent", 0)):
@@ -65,8 +94,9 @@ def prepare_input(data, features):
 def available_models(model_dir=ROOT):
     root = Path(model_dir)
     individual = root / "individual"
-    ids = [p.relative_to(individual).with_suffix("").as_posix()
-           for p in individual.rglob("*.joblib")]
+    ids = [
+        p.relative_to(individual).with_suffix("").as_posix() for p in individual.rglob("*.joblib")
+    ]
     if (root / "final_stacking_model.joblib").is_file():
         ids.append(STACK_ID)
     return sorted(ids)
@@ -74,6 +104,7 @@ def available_models(model_dir=ROOT):
 
 class AnyCancellationPredictor:
     """Load exactly one trained model. Reuse this object across app requests."""
+
     def __init__(self, model_id, model_dir=ROOT):
         sklearn.set_config(enable_metadata_routing=True)
         self.model_id = model_id
@@ -103,14 +134,17 @@ class AnyCancellationPredictor:
         else:
             scores = get_scores(self.pipeline, X)
         predicted = (scores >= self.threshold).astype(int)
-        result = pd.DataFrame({
-            "model_id": self.model_id,
-            "score_kind": self.score_kind,
-            "score": scores,
-            "threshold": self.threshold,
-            "prediction": predicted,
-            "prediction_label": np.where(predicted == 1, "Canceled", "Not canceled"),
-        }, index=X.index)
+        result = pd.DataFrame(
+            {
+                "model_id": self.model_id,
+                "score_kind": self.score_kind,
+                "score": scores,
+                "threshold": self.threshold,
+                "prediction": predicted,
+                "prediction_label": np.where(predicted == 1, "Canceled", "Not canceled"),
+            },
+            index=X.index,
+        )
         if self.score_kind == "probability":
             result["cancellation_probability"] = scores
         # SVC margins are decision scores, never cancellation probabilities.
@@ -123,7 +157,9 @@ def main():
     parser.add_argument("--model", default=STACK_ID, help="Model ID or 'all'")
     parser.add_argument("--model-dir", type=Path, default=ROOT)
     parser.add_argument("--input", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("outputs/results/individual_predictions.csv"))
+    parser.add_argument(
+        "--output", type=Path, default=Path("outputs/results/individual_predictions.csv")
+    )
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     ids = available_models(args.model_dir)
@@ -152,19 +188,36 @@ def main():
         result = predictor.predict(data)
         result.insert(0, "row_number", np.arange(1, len(data) + 1))
         if y is not None:
-            from sklearn.metrics import (accuracy_score, precision_score, recall_score,
-                                         f1_score, roc_auc_score, average_precision_score,
-                                         confusion_matrix)
+            from sklearn.metrics import (
+                accuracy_score,
+                average_precision_score,
+                confusion_matrix,
+                f1_score,
+                precision_score,
+                recall_score,
+                roc_auc_score,
+            )
+
             result["actual"] = y.to_numpy()
             pred = result["prediction"]
             score = result["score"]
             tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
-            metrics.append(dict(model_id=model_id, samples=len(y),
-                accuracy=accuracy_score(y, pred), precision=precision_score(y, pred, zero_division=0),
-                recall=recall_score(y, pred, zero_division=0), f1=f1_score(y, pred, zero_division=0),
-                roc_auc=roc_auc_score(y, score) if y.nunique() == 2 else None,
-                pr_auc=average_precision_score(y, score) if y.nunique() == 2 else None,
-                tn=tn, fp=fp, fn=fn, tp=tp))
+            metrics.append(
+                dict(
+                    model_id=model_id,
+                    samples=len(y),
+                    accuracy=accuracy_score(y, pred),
+                    precision=precision_score(y, pred, zero_division=0),
+                    recall=recall_score(y, pred, zero_division=0),
+                    f1=f1_score(y, pred, zero_division=0),
+                    roc_auc=roc_auc_score(y, score) if y.nunique() == 2 else None,
+                    pr_auc=average_precision_score(y, score) if y.nunique() == 2 else None,
+                    tn=tn,
+                    fp=fp,
+                    fn=fn,
+                    tp=tp,
+                )
+            )
         frames.append(result)
         print(f"PREDICTED: {model_id} ({len(result)} rows)", flush=True)
         del predictor

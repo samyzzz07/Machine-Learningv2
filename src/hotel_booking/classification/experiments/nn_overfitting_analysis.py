@@ -3,33 +3,22 @@ import json
 import time
 from pathlib import Path
 
-import pandas as pd
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import torch
 
-from ..tuning import nn_tuning_pipeline as single
-
-from ..tuning import nn_multiobjective_tuning as multi
-
 from ..models import NN_FEATURES
-
 from ..nn_tuned import build_tuned_nn
-
-from ..overfitting_analysis import (
-    prepare_data,
-    validate_features,
-    evaluate_model
-)
-
+from ..overfitting_analysis import evaluate_model, prepare_data, validate_features
+from ..tuning import nn_multiobjective_tuning as multi
+from ..tuning import nn_tuning_pipeline as single
 
 # ==================== CONFIGURATION ====================
 
 ROOT = Path(__file__).resolve().parents[4]
 
-OUTPUT_ROOT = ROOT / (
-    "outputs/results/nn_overfitting_analysis"
-)
+OUTPUT_ROOT = ROOT / ("outputs/results/nn_overfitting_analysis")
 
 MAX_GAP = 0.015
 
@@ -41,11 +30,12 @@ METRICS = {
     "recall": "Recall",
     "f1": "F1-Score",
     "roc_auc": "ROC-AUC",
-    "pr_auc": "PR-AUC"
+    "pr_auc": "PR-AUC",
 }
 
 
 # ==================== LOAD CONFIGURATIONS ====================
+
 
 def trial_to_candidate(name, trial):
 
@@ -53,159 +43,89 @@ def trial_to_candidate(name, trial):
         "Model": name,
         "trial": trial.number,
         "parameters": trial.user_attrs["model_params"],
-        "metrics": trial.user_attrs["metrics"]
+        "metrics": trial.user_attrs["metrics"],
     }
 
 
-def load_candidates(
-    single_study,
-    single_fingerprint
-):
+def load_candidates(single_study, single_fingerprint):
 
-    completed = multi.get_completed_trials(
-        single_study
-    )
+    completed = multi.get_completed_trials(single_study)
 
-    baseline = next(
-        (
-            trial
-            for trial in completed
-            if trial.params == single.BASELINE_TRIAL
-        ),
-        None
-    )
+    baseline = next((trial for trial in completed if trial.params == single.BASELINE_TRIAL), None)
 
     if baseline is None:
+        raise RuntimeError("Baseline trial was not found.")
 
-        raise RuntimeError(
-            "Baseline trial was not found."
-        )
-
-    best_single = sorted(
-        completed,
-        key=multi.ranking_key
-    )[0]
+    best_single = sorted(completed, key=multi.ranking_key)[0]
 
     accepted = sorted(
-        [
-            trial
-            for trial in completed
-            if multi.is_accepted(trial)
-        ],
-        key=multi.ranking_key
+        [trial for trial in completed if multi.is_accepted(trial)], key=multi.ranking_key
     )
 
     candidates = [
-        trial_to_candidate(
-            "NN Baseline",
-            baseline
-        ),
-
-        trial_to_candidate(
-            "NN Single Objective",
-            best_single
-        )
+        trial_to_candidate("NN Baseline", baseline),
+        trial_to_candidate("NN Single Objective", best_single),
     ]
 
     if accepted:
+        candidates.append(trial_to_candidate("NN Best Accepted Single", accepted[0]))
 
-        candidates.append(
-            trial_to_candidate(
-                "NN Best Accepted Single",
-                accepted[0]
-            )
-        )
-
-    multi_path = (
-        multi.OUTPUT_DIR / "selected_candidate.json"
-    )
+    multi_path = multi.OUTPUT_DIR / "selected_candidate.json"
 
     if multi_path.exists():
-
-        with open(
-            multi_path,
-            encoding="utf-8"
-        ) as file:
-
+        with open(multi_path, encoding="utf-8") as file:
             selected = json.load(file)
 
-        if (
-            selected["single_objective_fingerprint"]
-            != single_fingerprint
-        ):
+        if selected["single_objective_fingerprint"] != single_fingerprint:
+            raise RuntimeError("Multi-objective results belong to a different study configuration.")
 
-            raise RuntimeError(
-                "Multi-objective results belong "
-                "to a different study configuration."
-            )
+        _, expected_multi_fingerprint = multi.get_multi_configuration(single_fingerprint)
 
-        _, expected_multi_fingerprint = (
-            multi.get_multi_configuration(
-                single_fingerprint
-            )
-        )
-
-        if (
-            selected["study_fingerprint"]
-            != expected_multi_fingerprint
-        ):
-
-            raise RuntimeError(
-                "Multi-objective configuration mismatch."
-            )
+        if selected["study_fingerprint"] != expected_multi_fingerprint:
+            raise RuntimeError("Multi-objective configuration mismatch.")
 
         if selected["selected_features"] != NN_FEATURES:
-
-            raise RuntimeError(
-                "Multi-objective selected features mismatch."
-            )
+            raise RuntimeError("Multi-objective selected features mismatch.")
 
         model_name = "NN Multi Objective"
 
         if not selected["target_met"]:
-
             model_name += " (Partial)"
 
-        candidates.append({
-            "Model": model_name,
-            "trial": selected["trial_number"],
-            "parameters": selected["parameters"],
-            "metrics": selected["metrics"]
-        })
+        candidates.append(
+            {
+                "Model": model_name,
+                "trial": selected["trial_number"],
+                "parameters": selected["parameters"],
+                "metrics": selected["metrics"],
+            }
+        )
 
     else:
+        print("\nMulti-objective results are not available yet.")
 
-        print(
-            "\nMulti-objective results are not available yet."
-        )
-
-        print(
-            "Comparing the single-objective configurations only."
-        )
+        print("Comparing the single-objective configurations only.")
 
     return candidates
 
 
 # ==================== RECORDED RESULTS ====================
 
+
 def get_recorded_results(candidates):
 
     rows = []
 
     for candidate in candidates:
-
         metrics = candidate["metrics"].copy()
 
-        metrics["overfitting_gap"] = abs(
-            metrics["train_roc_auc"]
-            - metrics["val_roc_auc"]
-        )
+        metrics["overfitting_gap"] = abs(metrics["train_roc_auc"] - metrics["val_roc_auc"])
 
         row = {
             "Model": candidate["Model"],
             "Trial": candidate["trial"],
             "Features": len(NN_FEATURES),
-            "evaluation_mode": "recorded"
+            "evaluation_mode": "recorded",
         }
 
         row.update(metrics)
@@ -217,18 +137,11 @@ def get_recorded_results(candidates):
 
 # ==================== REFIT CONFIGURATIONS ====================
 
-def refit_candidates(
-    candidates,
-    X_train,
-    y_train,
-    splits
-):
+
+def refit_candidates(candidates, X_train, y_train, splits):
 
     if not torch.cuda.is_available():
-
-        raise RuntimeError(
-            "CUDA is not available."
-        )
+        raise RuntimeError("CUDA is not available.")
 
     results = []
 
@@ -237,15 +150,11 @@ def refit_candidates(
     cache = {}
 
     for candidate in candidates:
-
         name = candidate["Model"]
 
         params = candidate["parameters"]
 
-        key = json.dumps(
-            params,
-            sort_keys=True
-        )
+        key = json.dumps(params, sort_keys=True)
 
         print("\n" + "=" * 90)
 
@@ -256,50 +165,28 @@ def refit_candidates(
         print("Parameters:", params)
 
         if key in cache:
-
             metrics, folds = cache[key]
 
-            print(
-                "Identical configuration already evaluated. "
-                "Reusing results."
-            )
+            print("Identical configuration already evaluated. Reusing results.")
 
         else:
-
             model = build_tuned_nn(
-                selected_features=NN_FEATURES,
-                params=params,
-                device=DEVICE,
-                verbose=True
+                selected_features=NN_FEATURES, params=params, device=DEVICE, verbose=True
             )
 
-            validate_features(
-                model,
-                NN_FEATURES
-            )
+            validate_features(model, NN_FEATURES)
 
-            metrics, folds = evaluate_model(
-                model,
-                X_train,
-                y_train,
-                splits
-            )
+            metrics, folds = evaluate_model(model, X_train, y_train, splits)
 
-            metrics["overfitting_gap"] = abs(
-                metrics["train_roc_auc"]
-                - metrics["val_roc_auc"]
-            )
+            metrics["overfitting_gap"] = abs(metrics["train_roc_auc"] - metrics["val_roc_auc"])
 
-            cache[key] = (
-                metrics.copy(),
-                pd.DataFrame(folds)
-            )
+            cache[key] = (metrics.copy(), pd.DataFrame(folds))
 
         row = {
             "Model": name,
             "Trial": candidate["trial"],
             "Features": len(NN_FEATURES),
-            "evaluation_mode": "refit"
+            "evaluation_mode": "refit",
         }
 
         row.update(metrics)
@@ -312,226 +199,127 @@ def refit_candidates(
 
         all_folds.append(fold_df)
 
-    return (
-        pd.DataFrame(results),
-        pd.concat(all_folds, ignore_index=True)
-    )
+    return (pd.DataFrame(results), pd.concat(all_folds, ignore_index=True))
 
 
 # ==================== GRAPH HELPER ====================
 
-def save_graph(
-    output_dir,
-    filename
-):
+
+def save_graph(output_dir, filename):
 
     plt.tight_layout()
 
-    plt.savefig(
-        output_dir / filename,
-        dpi=300,
-        bbox_inches="tight"
-    )
+    plt.savefig(output_dir / filename, dpi=300, bbox_inches="tight")
 
     plt.close()
 
 
 # ==================== METRIC COMPARISON GRAPHS ====================
 
-def plot_metric_comparisons(
-    df,
-    output_dir
-):
+
+def plot_metric_comparisons(df, output_dir):
 
     positions = np.arange(len(df))
 
     width = 0.35
 
     for metric, label in METRICS.items():
-
         plt.figure(figsize=(12, 7))
 
         train_bars = plt.bar(
-            positions - width / 2,
-            df[f"train_{metric}"] * 100,
-            width,
-            label="Training"
+            positions - width / 2, df[f"train_{metric}"] * 100, width, label="Training"
         )
 
         val_bars = plt.bar(
-            positions + width / 2,
-            df[f"val_{metric}"] * 100,
-            width,
-            label="Validation"
+            positions + width / 2, df[f"val_{metric}"] * 100, width, label="Validation"
         )
 
-        plt.bar_label(
-            train_bars,
-            fmt="%.2f",
-            padding=3
-        )
+        plt.bar_label(train_bars, fmt="%.2f", padding=3)
 
-        plt.bar_label(
-            val_bars,
-            fmt="%.2f",
-            padding=3
-        )
+        plt.bar_label(val_bars, fmt="%.2f", padding=3)
 
-        plt.xticks(
-            positions,
-            df["Model"],
-            rotation=15,
-            ha="right"
-        )
+        plt.xticks(positions, df["Model"], rotation=15, ha="right")
 
         plt.ylabel(f"{label} (%)")
 
-        plt.title(
-            f"Neural Network - Training vs Validation {label}"
-        )
+        plt.title(f"Neural Network - Training vs Validation {label}")
 
         plt.ylim(0, 105)
 
         plt.legend()
 
-        plt.grid(
-            axis="y",
-            alpha=0.2
-        )
+        plt.grid(axis="y", alpha=0.2)
 
-        save_graph(
-            output_dir,
-            f"{metric}_comparison.png"
-        )
+        save_graph(output_dir, f"{metric}_comparison.png")
 
 
 # ==================== GENERALIZATION GAP GRAPH ====================
 
-def plot_generalization_gap(
-    df,
-    output_dir
-):
+
+def plot_generalization_gap(df, output_dir):
 
     plt.figure(figsize=(12, 7))
 
-    colors = [
-        "seagreen"
-        if gap <= MAX_GAP
-        else "firebrick"
-        for gap in df["overfitting_gap"]
-    ]
+    colors = ["seagreen" if gap <= MAX_GAP else "firebrick" for gap in df["overfitting_gap"]]
 
-    bars = plt.bar(
-        df["Model"],
-        df["overfitting_gap"] * 100,
-        color=colors
-    )
+    bars = plt.bar(df["Model"], df["overfitting_gap"] * 100, color=colors)
 
-    plt.bar_label(
-        bars,
-        fmt="%.4f",
-        padding=3
-    )
+    plt.bar_label(bars, fmt="%.4f", padding=3)
 
-    plt.axhline(
-        MAX_GAP * 100,
-        color="red",
-        linestyle="--",
-        label="Maximum accepted gap: 1.5 pp"
-    )
+    plt.axhline(MAX_GAP * 100, color="red", linestyle="--", label="Maximum accepted gap: 1.5 pp")
 
-    plt.xticks(
-        rotation=15,
-        ha="right"
-    )
+    plt.xticks(rotation=15, ha="right")
 
     plt.ylabel("Generalization Gap (pp)")
 
-    plt.title(
-        "Neural Network - Overfitting Comparison"
-    )
+    plt.title("Neural Network - Overfitting Comparison")
 
     plt.legend()
 
-    plt.grid(
-        axis="y",
-        alpha=0.2
-    )
+    plt.grid(axis="y", alpha=0.2)
 
-    save_graph(
-        output_dir,
-        "generalization_gap.png"
-    )
+    save_graph(output_dir, "generalization_gap.png")
 
 
 # ==================== AUC VS GAP GRAPH ====================
 
-def plot_auc_vs_gap(
-    df,
-    output_dir
-):
+
+def plot_auc_vs_gap(df, output_dir):
 
     plt.figure(figsize=(12, 7))
 
     for _, row in df.iterrows():
-
         plt.scatter(
-            row["overfitting_gap"] * 100,
-            row["val_roc_auc"] * 100,
-            s=130,
-            label=row["Model"]
+            row["overfitting_gap"] * 100, row["val_roc_auc"] * 100, s=130, label=row["Model"]
         )
 
-    plt.axvline(
-        MAX_GAP * 100,
-        color="red",
-        linestyle="--",
-        label="Maximum accepted gap"
-    )
+    plt.axvline(MAX_GAP * 100, color="red", linestyle="--", label="Maximum accepted gap")
 
     plt.xlabel("Generalization Gap (pp)")
 
     plt.ylabel("Validation ROC-AUC (%)")
 
-    plt.title(
-        "Neural Network - Performance vs Generalization"
-    )
+    plt.title("Neural Network - Performance vs Generalization")
 
     plt.legend()
 
     plt.grid(alpha=0.3)
 
-    save_graph(
-        output_dir,
-        "auc_vs_gap.png"
-    )
+    save_graph(output_dir, "auc_vs_gap.png")
 
 
 # ==================== TRAINING TIME GRAPH ====================
 
-def plot_training_time(
-    df,
-    output_dir,
-    refit
-):
+
+def plot_training_time(df, output_dir, refit):
 
     plt.figure(figsize=(12, 7))
 
-    bars = plt.bar(
-        df["Model"],
-        df["training_time"]
-    )
+    bars = plt.bar(df["Model"], df["training_time"])
 
-    plt.bar_label(
-        bars,
-        fmt="%.3f",
-        padding=3
-    )
+    plt.bar_label(bars, fmt="%.3f", padding=3)
 
-    plt.xticks(
-        rotation=15,
-        ha="right"
-    )
+    plt.xticks(rotation=15, ha="right")
 
     plt.ylabel("Average Fit Time (s)")
 
@@ -543,18 +331,13 @@ def plot_training_time(
 
     plt.title(title)
 
-    plt.grid(
-        axis="y",
-        alpha=0.2
-    )
+    plt.grid(axis="y", alpha=0.2)
 
-    save_graph(
-        output_dir,
-        "training_time.png"
-    )
+    save_graph(output_dir, "training_time.png")
 
 
 # ==================== DISPLAY RESULTS ====================
+
 
 def display_comparison(df):
 
@@ -570,7 +353,7 @@ def display_comparison(df):
         "val_pr_auc",
         "overfitting_gap",
         "training_time",
-        "accepted"
+        "accepted",
     ]
 
     display_df = df[columns].copy()
@@ -588,7 +371,7 @@ def display_comparison(df):
             "val_pr_auc": "PR-AUC",
             "overfitting_gap": "Gap (pp)",
             "training_time": "Fit Time (s)",
-            "accepted": "Accepted"
+            "accepted": "Accepted",
         }
     )
 
@@ -598,22 +381,16 @@ def display_comparison(df):
 
     print("=" * 160)
 
-    print(
-        display_df.round(4).to_string(
-            index=False
-        )
-    )
+    print(display_df.round(4).to_string(index=False))
 
     print("\nDETAILED METRIC COMPARISON")
 
     print("-" * 100)
 
     for _, row in df.iterrows():
-
         print("\n" + row["Model"])
 
         for metric, label in METRICS.items():
-
             train = row[f"train_{metric}"]
 
             val = row[f"val_{metric}"]
@@ -627,15 +404,9 @@ def display_comparison(df):
                 f"Signed gap: {gap:.4f} pp"
             )
 
-        print(
-            f"Absolute ROC-AUC gap: "
-            f"{row['overfitting_gap'] * 100:.4f} pp"
-        )
+        print(f"Absolute ROC-AUC gap: {row['overfitting_gap'] * 100:.4f} pp")
 
-        print(
-            "Constraint:",
-            "PASSED" if row["accepted"] else "FAILED"
-        )
+        print("Constraint:", "PASSED" if row["accepted"] else "FAILED")
 
     accepted = df.loc[df["accepted"]]
 
@@ -644,39 +415,28 @@ def display_comparison(df):
     print("-" * 80)
 
     if accepted.empty:
-
         print("No configuration satisfies the constraint.")
 
         return
 
-    best = accepted.sort_values(
-        ["val_roc_auc", "overfitting_gap"],
-        ascending=[False, True]
-    ).iloc[0]
+    best = accepted.sort_values(["val_roc_auc", "overfitting_gap"], ascending=[False, True]).iloc[0]
 
     print("Model:", best["Model"])
 
-    print(
-        f"Validation ROC-AUC: "
-        f"{best['val_roc_auc']:.4%}"
-    )
+    print(f"Validation ROC-AUC: {best['val_roc_auc']:.4%}")
 
-    print(
-        f"Generalization gap: "
-        f"{best['overfitting_gap'] * 100:.4f} pp"
-    )
+    print(f"Generalization gap: {best['overfitting_gap'] * 100:.4f} pp")
 
 
 # ==================== MAIN PIPELINE ====================
+
 
 def main():
 
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
-        "--refit",
-        action="store_true",
-        help="Retrain distinct model configurations."
+        "--refit", action="store_true", help="Retrain distinct model configurations."
     )
 
     args = parser.parse_args()
@@ -687,10 +447,7 @@ def main():
 
     output_dir = OUTPUT_ROOT / mode
 
-    output_dir.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     print("=" * 100)
 
@@ -702,121 +459,55 @@ def main():
 
     # ==================== PREPARE AND VERIFY DATA ====================
 
-    (
-        dataset,
-        group_features,
-        X_train,
-        y_train,
-        splits
-    ) = prepare_data()
+    (dataset, group_features, X_train, y_train, splits) = prepare_data()
 
-    single_study, single_fingerprint = (
-        multi.load_verified_single_study(
-            dataset,
-            group_features,
-            X_train,
-            y_train,
-            splits
-        )
+    single_study, single_fingerprint = multi.load_verified_single_study(
+        dataset, group_features, X_train, y_train, splits
     )
 
-    candidates = load_candidates(
-        single_study,
-        single_fingerprint
-    )
+    candidates = load_candidates(single_study, single_fingerprint)
 
     # ==================== EVALUATE CONFIGURATIONS ====================
 
     if args.refit:
+        df, fold_df = refit_candidates(candidates, X_train, y_train, splits)
 
-        df, fold_df = refit_candidates(
-            candidates,
-            X_train,
-            y_train,
-            splits
-        )
-
-        fold_df.to_csv(
-            output_dir / "fold_results.csv",
-            index=False
-        )
+        fold_df.to_csv(output_dir / "fold_results.csv", index=False)
 
     else:
-
-        df = get_recorded_results(
-            candidates
-        )
+        df = get_recorded_results(candidates)
 
     # ==================== CALCULATE GENERALIZATION GAPS ====================
 
     for metric in METRICS:
+        df[f"gap_{metric}"] = df[f"train_{metric}"] - df[f"val_{metric}"]
 
-        df[f"gap_{metric}"] = (
-            df[f"train_{metric}"]
-            - df[f"val_{metric}"]
-        )
+    df["overfitting_gap"] = df["gap_roc_auc"].abs()
 
-    df["overfitting_gap"] = df[
-        "gap_roc_auc"
-    ].abs()
-
-    df["accepted"] = (
-        df["overfitting_gap"] <= MAX_GAP
-    )
+    df["accepted"] = df["overfitting_gap"] <= MAX_GAP
 
     baseline = df.iloc[0]
 
-    df["auc_change_pp"] = (
-        df["val_roc_auc"]
-        - baseline["val_roc_auc"]
-    ) * 100
+    df["auc_change_pp"] = (df["val_roc_auc"] - baseline["val_roc_auc"]) * 100
 
-    df["gap_reduction_pp"] = (
-        baseline["overfitting_gap"]
-        - df["overfitting_gap"]
-    ) * 100
+    df["gap_reduction_pp"] = (baseline["overfitting_gap"] - df["overfitting_gap"]) * 100
 
-    df.to_csv(
-        output_dir / "overfitting_comparison.csv",
-        index=False
-    )
+    df.to_csv(output_dir / "overfitting_comparison.csv", index=False)
 
-    with open(
-        output_dir / "model_configurations.json",
-        "w",
-        encoding="utf-8"
-    ) as file:
-
-        json.dump(
-            candidates,
-            file,
-            indent=4
-        )
+    with open(output_dir / "model_configurations.json", "w", encoding="utf-8") as file:
+        json.dump(candidates, file, indent=4)
 
     # ==================== DISPLAY AND GRAPHS ====================
 
     display_comparison(df)
 
-    plot_metric_comparisons(
-        df,
-        output_dir
-    )
+    plot_metric_comparisons(df, output_dir)
 
-    plot_generalization_gap(
-        df,
-        output_dir
-    )
+    plot_generalization_gap(df, output_dir)
 
-    plot_auc_vs_gap(
-        df,
-        output_dir
-    )
+    plot_auc_vs_gap(df, output_dir)
 
-    plot_training_time(
-        df,
-        output_dir,
-        args.refit
-    )
+    plot_training_time(df, output_dir, args.refit)
 
     duration = time.perf_counter() - start_time
 
@@ -826,10 +517,7 @@ def main():
 
     print("=" * 100)
 
-    print(
-        f"Total execution time: "
-        f"{duration:.2f} seconds"
-    )
+    print(f"Total execution time: {duration:.2f} seconds")
 
     print("\nResults saved to:")
 
@@ -837,5 +525,4 @@ def main():
 
 
 if __name__ == "__main__":
-
     main()

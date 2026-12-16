@@ -23,7 +23,6 @@ from pathlib import Path
 
 os.environ.setdefault("LOKY_MAX_CPU_COUNT", "4")
 
-import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
@@ -45,7 +44,7 @@ sys.path.insert(0, str(SRC_DIR))
 
 from config import RANDOM_SEED, RESULTS_DIR
 from data_loader import load_baseline_classification_df, load_cleaned_with_company
-from evaluation import evaluate_cv_oof, evaluate_on_test, optimize_threshold_oof
+from evaluation import evaluate_cv_oof, evaluate_on_test
 from features import build_feature_table
 from preprocessing import build_preprocessor
 from splits import get_baseline_group_split, get_chronological_split, get_cv_splits
@@ -265,10 +264,18 @@ def run_chronological_check(cleaned_df, out_csv: Path):
                 include_arrival_days=inc_days,
                 include_engineered=True,
             )
-            X_tr, y_tr = X_all.iloc[tr_idx].reset_index(drop=True), y.iloc[tr_idx].reset_index(drop=True)
-            X_te, y_te = X_all.iloc[te_idx].reset_index(drop=True), y.iloc[te_idx].reset_index(drop=True)
+            X_tr, y_tr = (
+                X_all.iloc[tr_idx].reset_index(drop=True),
+                y.iloc[tr_idx].reset_index(drop=True),
+            )
+            X_te, y_te = (
+                X_all.iloc[te_idx].reset_index(drop=True),
+                y.iloc[te_idx].reset_index(drop=True),
+            )
 
-            pre = build_preprocessor(num_cols, high_cols, low_cols, encoding="target_freq_ohe", scaling="none")
+            pre = build_preprocessor(
+                num_cols, high_cols, low_cols, encoding="target_freq_ohe", scaling="none"
+            )
             clf = LGBMClassifier(
                 n_estimators=300,
                 learning_rate=0.05,
@@ -281,18 +288,20 @@ def run_chronological_check(cleaned_df, out_csv: Path):
             )
             pipe = Pipeline([("preprocessor", pre), ("classifier", clf)])
             res, _, _ = evaluate_on_test(pipe, X_tr, y_tr, X_te, y_te)
-            rows.append({
-                "Split": "Chronological (>=2017-04-01)",
-                "Tier": tier,
-                "Include arrival_days": inc_days,
-                "Train rows": len(tr_idx),
-                "Test rows": len(te_idx),
-                "Model": "LightGBM",
-                "Test ROC-AUC": round(res["ROC-AUC"], 4),
-                "PR-AUC": round(res["PR-AUC"], 4),
-                "Accuracy": round(res["Accuracy"], 4),
-                "F1-score": round(res["F1-score"], 4),
-            })
+            rows.append(
+                {
+                    "Split": "Chronological (>=2017-04-01)",
+                    "Tier": tier,
+                    "Include arrival_days": inc_days,
+                    "Train rows": len(tr_idx),
+                    "Test rows": len(te_idx),
+                    "Model": "LightGBM",
+                    "Test ROC-AUC": round(res["ROC-AUC"], 4),
+                    "PR-AUC": round(res["PR-AUC"], 4),
+                    "Accuracy": round(res["Accuracy"], 4),
+                    "F1-score": round(res["F1-score"], 4),
+                }
+            )
     df_chrono = pd.DataFrame(rows)
     df_chrono.to_csv(out_csv, index=False)
     print("\n=== Chronological Holdout Check (>= 2017-04-01) ===")
@@ -308,10 +317,24 @@ def main():
     cleaned_df = load_cleaned_with_company()
 
     print("\n=== PHASE 3A: 9-Model Comparison on Tier A (Strict Booking-Creation) ===")
-    run_suite(cleaned_df, train_idx, test_idx, groups, tier="tier_a", out_csv=out_dir / "model_comparison_tier_a.csv")
+    run_suite(
+        cleaned_df,
+        train_idx,
+        test_idx,
+        groups,
+        tier="tier_a",
+        out_csv=out_dir / "model_comparison_tier_a.csv",
+    )
 
     print("\n=== PHASE 3B: 9-Model Comparison on Tier B (+ TotalOfSpecialRequests) ===")
-    run_suite(cleaned_df, train_idx, test_idx, groups, tier="tier_b", out_csv=out_dir / "model_comparison_tier_b.csv")
+    run_suite(
+        cleaned_df,
+        train_idx,
+        test_idx,
+        groups,
+        tier="tier_b",
+        out_csv=out_dir / "model_comparison_tier_b.csv",
+    )
 
     run_chronological_check(cleaned_df, out_dir / "chronological_holdout_check.csv")
 

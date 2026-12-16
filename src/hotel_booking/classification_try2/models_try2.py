@@ -24,6 +24,7 @@ HGB_TUNED_PARAMS = {
 
 # ==================== TRY 2 MODELS ====================
 
+
 def build_lr_try2(include_additional=True, class_weight=None):
     preprocessor = build_preprocessor_try2(
         include_additional=include_additional,
@@ -36,10 +37,12 @@ def build_lr_try2(include_additional=True, class_weight=None):
         class_weight=class_weight,
         random_state=42,
     )
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("classifier", model),
+        ]
+    )
 
 
 def build_rf_try2(include_additional=True, class_weight=None):
@@ -55,10 +58,12 @@ def build_rf_try2(include_additional=True, class_weight=None):
         random_state=42,
         n_jobs=-1,
     )
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("classifier", model),
+        ]
+    )
 
 
 def build_hgb_try2(include_additional=True, class_weight=None, tuned=True):
@@ -82,10 +87,12 @@ def build_hgb_try2(include_additional=True, class_weight=None, tuned=True):
             early_stopping=False,
             random_state=42,
         )
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("classifier", model),
+        ]
+    )
 
 
 def build_lgbm_try2(include_additional=True, class_weight=None):
@@ -104,7 +111,9 @@ def build_lgbm_try2(include_additional=True, class_weight=None):
         n_jobs=-1,
         verbose=-1,
     )
-    return Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", model),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            ("classifier", model),
+        ]
+    )

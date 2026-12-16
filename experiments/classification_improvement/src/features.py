@@ -105,7 +105,9 @@ def build_feature_table(
     high_card_cols = ["Country", "Agent", "Company"]
 
     if include_engineered:
-        out["segment_channel"] = df["MarketSegment"].astype(str) + "_" + df["DistributionChannel"].astype(str)
+        out["segment_channel"] = (
+            df["MarketSegment"].astype(str) + "_" + df["DistributionChannel"].astype(str)
+        )
         high_card_cols.append("segment_channel")
 
     # Low-cardinality categoricals

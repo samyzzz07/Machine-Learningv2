@@ -87,16 +87,28 @@ def main():
 
     # Step 3: Define Original vs Try 2 experiments
     experiments = [
-        ("Original", "ORIG: LR - Selected",          build_lr(LR_FEATURES),                         X_orig_train, X_orig_test),
-        ("Try 2",    "TRY2: LR (new prep)",          build_lr_try2(),                               X_try2_train, X_try2_test),
-        ("Original", "ORIG: RF - Selected",          build_rf(RF_FEATURES),                         X_orig_train, X_orig_test),
-        ("Try 2",    "TRY2: RF (new prep)",          build_rf_try2(),                               X_try2_train, X_try2_test),
-        ("Original", "ORIG: HGB - Selected",         build_hgb(HGB_FEATURES),                       X_orig_train, X_orig_test),
-        ("Original", "ORIG: HGB - Tuned (balanced)", build_final_hgb(),                             X_orig_train, X_orig_test),
-        ("Try 2",    "TRY2: HGB - Default",          build_hgb_try2(tuned=False),                   X_try2_train, X_try2_test),
-        ("Try 2",    "TRY2: HGB - Tuned (unweighted)", build_hgb_try2(tuned=True),                  X_try2_train, X_try2_test),
-        ("Try 2",    "TRY2: HGB - Tuned (balanced)", build_hgb_try2(tuned=True, class_weight="balanced"), X_try2_train, X_try2_test),
-        ("Try 2",    "TRY2: LightGBM (new prep)",    build_lgbm_try2(),                             X_try2_train, X_try2_test),
+        ("Original", "ORIG: LR - Selected", build_lr(LR_FEATURES), X_orig_train, X_orig_test),
+        ("Try 2", "TRY2: LR (new prep)", build_lr_try2(), X_try2_train, X_try2_test),
+        ("Original", "ORIG: RF - Selected", build_rf(RF_FEATURES), X_orig_train, X_orig_test),
+        ("Try 2", "TRY2: RF (new prep)", build_rf_try2(), X_try2_train, X_try2_test),
+        ("Original", "ORIG: HGB - Selected", build_hgb(HGB_FEATURES), X_orig_train, X_orig_test),
+        ("Original", "ORIG: HGB - Tuned (balanced)", build_final_hgb(), X_orig_train, X_orig_test),
+        ("Try 2", "TRY2: HGB - Default", build_hgb_try2(tuned=False), X_try2_train, X_try2_test),
+        (
+            "Try 2",
+            "TRY2: HGB - Tuned (unweighted)",
+            build_hgb_try2(tuned=True),
+            X_try2_train,
+            X_try2_test,
+        ),
+        (
+            "Try 2",
+            "TRY2: HGB - Tuned (balanced)",
+            build_hgb_try2(tuned=True, class_weight="balanced"),
+            X_try2_train,
+            X_try2_test,
+        ),
+        ("Try 2", "TRY2: LightGBM (new prep)", build_lgbm_try2(), X_try2_train, X_try2_test),
     ]
 
     # Step 4: Run and collect results

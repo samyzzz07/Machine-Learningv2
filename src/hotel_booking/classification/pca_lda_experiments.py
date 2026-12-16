@@ -33,6 +33,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -66,7 +67,6 @@ from hotel_booking.classification.preprocessing import (
 )
 from hotel_booking.classification.rf_tuned import build_final_rf
 
-
 # ==================== CONFIGURATION ====================
 
 OUTPUT_DIR = ROOT / "outputs/results/pca_lda_experiments"
@@ -76,6 +76,7 @@ MAX_ALLOWED_GAP_PP = 2.0
 
 
 # ==================== GROUP-AWARE OUT-OF-FOLD LDA ====================
+
 
 class OutOfFoldLDA(BaseEstimator, TransformerMixin):
     """
@@ -127,9 +128,7 @@ class OutOfFoldLDA(BaseEstimator, TransformerMixin):
 
 def make_group_oof_lda(n_splits=5, random_state=42):
     """Return an OutOfFoldLDA configured to receive groups via sklearn metadata routing."""
-    return OutOfFoldLDA(n_splits=n_splits, random_state=random_state).set_fit_request(
-        groups=True
-    )
+    return OutOfFoldLDA(n_splits=n_splits, random_state=random_state).set_fit_request(groups=True)
 
 
 def fit_pipeline_with_groups(pipe, X, y, groups):
@@ -140,6 +139,7 @@ def fit_pipeline_with_groups(pipe, X, y, groups):
 
 
 # ==================== PCA EXPLAINED-VARIANCE ANALYSIS (NUMERICAL ONLY) ====================
+
 
 def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
     """
@@ -154,8 +154,7 @@ def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     num_cols = [
-        c for c in NUMERICAL_FEATURES + ["ADR", "TotalOfSpecialRequests"]
-        if c in X_train.columns
+        c for c in NUMERICAL_FEATURES + ["ADR", "TotalOfSpecialRequests"] if c in X_train.columns
     ]
 
     X_num_scaled = StandardScaler().fit_transform(X_train[num_cols])
@@ -170,22 +169,42 @@ def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
     k95 = int(np.searchsorted(cum_var, 0.95) + 1)
     k99 = int(np.searchsorted(cum_var, 0.99) + 1)
 
-    per_comp_df = pd.DataFrame({
-        "Component": [f"PC{i + 1}" for i in range(n_total)],
-        "Individual_Variance": ind_var,
-        "Cumulative_Variance": cum_var,
-        "Retained_80pct": [i < k80 for i in range(n_total)],
-        "Retained_90pct": [i < k90 for i in range(n_total)],
-        "Retained_95pct": [i < k95 for i in range(n_total)],
-    })
+    per_comp_df = pd.DataFrame(
+        {
+            "Component": [f"PC{i + 1}" for i in range(n_total)],
+            "Individual_Variance": ind_var,
+            "Cumulative_Variance": cum_var,
+            "Retained_80pct": [i < k80 for i in range(n_total)],
+            "Retained_90pct": [i < k90 for i in range(n_total)],
+            "Retained_95pct": [i < k95 for i in range(n_total)],
+        }
+    )
     per_comp_df.to_csv(out_dir / "pca_numerical_explained_variance.csv", index=False)
 
-    thresholds_df = pd.DataFrame([
-        {"Target_Variance": "80%", "Total_Numerical_Features": n_total, "Retained_Components": k80},
-        {"Target_Variance": "90%", "Total_Numerical_Features": n_total, "Retained_Components": k90},
-        {"Target_Variance": "95%", "Total_Numerical_Features": n_total, "Retained_Components": k95},
-        {"Target_Variance": "99%", "Total_Numerical_Features": n_total, "Retained_Components": k99},
-    ])
+    thresholds_df = pd.DataFrame(
+        [
+            {
+                "Target_Variance": "80%",
+                "Total_Numerical_Features": n_total,
+                "Retained_Components": k80,
+            },
+            {
+                "Target_Variance": "90%",
+                "Total_Numerical_Features": n_total,
+                "Retained_Components": k90,
+            },
+            {
+                "Target_Variance": "95%",
+                "Total_Numerical_Features": n_total,
+                "Retained_Components": k95,
+            },
+            {
+                "Target_Variance": "99%",
+                "Total_Numerical_Features": n_total,
+                "Retained_Components": k99,
+            },
+        ]
+    )
     thresholds_df.to_csv(out_dir / "pca_numerical_retained_summary.csv", index=False)
 
     # Dedicated explained-variance plot (individual scree bars + cumulative curve)
@@ -193,7 +212,9 @@ def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
     x = np.arange(1, n_total + 1)
 
     bars = ax1.bar(x, ind_var, alpha=0.65, label="Individual Explained Variance")
-    ax1.plot(x, cum_var, marker="o", linewidth=2, color="tab:red", label="Cumulative Explained Variance")
+    ax1.plot(
+        x, cum_var, marker="o", linewidth=2, color="tab:red", label="Cumulative Explained Variance"
+    )
 
     for thresh, k, ls in [(0.90, k90, "--"), (0.95, k95, ":")]:
         ax1.axhline(thresh, linestyle=ls, color="gray", alpha=0.7)
@@ -206,13 +227,21 @@ def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
         )
 
     for b, val in zip(bars, ind_var):
-        ax1.text(b.get_x() + b.get_width() / 2, val + 0.012, f"{val * 100:.1f}%", ha="center", fontsize=7.5)
+        ax1.text(
+            b.get_x() + b.get_width() / 2,
+            val + 0.012,
+            f"{val * 100:.1f}%",
+            ha="center",
+            fontsize=7.5,
+        )
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([f"PC{i}" for i in x])
     ax1.set_xlabel("Principal Component (Scaled Numerical Features Only)")
     ax1.set_ylabel("Explained Variance Ratio")
-    ax1.set_title(f"PCA Explained Variance Analysis ({n_total} Scaled Numerical Features, X_train Only)")
+    ax1.set_title(
+        f"PCA Explained Variance Analysis ({n_total} Scaled Numerical Features, X_train Only)"
+    )
     ax1.set_ylim(0, 1.08)
     ax1.grid(axis="y", alpha=0.3)
     ax1.legend(loc="center right")
@@ -225,25 +254,32 @@ def run_pca_explained_variance_analysis(X_train, out_dir=OUTPUT_DIR):
     print(f"PCA EXPLAINED-VARIANCE ANALYSIS ({n_total} SCALED NUMERICAL FEATURES, X_TRAIN ONLY)")
     print("=" * 85)
     print(per_comp_df.round(4).to_string(index=False))
-    print(f"\nRetained components -> 80%: {k80}/{n_total} | 90%: {k90}/{n_total} | 95%: {k95}/{n_total} | 99%: {k99}/{n_total}")
+    print(
+        f"\nRetained components -> 80%: {k80}/{n_total} | 90%: {k90}/{n_total} | 95%: {k95}/{n_total} | 99%: {k99}/{n_total}"
+    )
     return per_comp_df, thresholds_df
 
 
 # ==================== PREPROCESSOR & VARIANT BUILDERS ====================
+
 
 def build_numerical_only_pca_preprocessor(orig_pre, variance=0.95):
     """Apply PCA ONLY to scaled numerical features; leave categoricals & binaries untouched."""
     transformers = []
     for name, trans, cols in orig_pre.transformers:
         if name == "numerical":
-            transformers.append((
-                "numerical_pca",
-                Pipeline([
-                    ("scaler", clone(trans)),
-                    ("pca", PCA(n_components=variance, random_state=RANDOM_STATE)),
-                ]),
-                cols,
-            ))
+            transformers.append(
+                (
+                    "numerical_pca",
+                    Pipeline(
+                        [
+                            ("scaler", clone(trans)),
+                            ("pca", PCA(n_components=variance, random_state=RANDOM_STATE)),
+                        ]
+                    ),
+                    cols,
+                )
+            )
         else:
             t_copy = trans if isinstance(trans, str) else clone(trans)
             transformers.append((name, t_copy, cols))
@@ -253,17 +289,21 @@ def build_numerical_only_pca_preprocessor(orig_pre, variance=0.95):
 def build_rf_joined_oof_lda():
     """Improved RF Tuned: Original features + 1 group-aware Out-of-Fold LDA feature."""
     base = build_final_rf()
-    return Pipeline([
-        ("preprocessor", clone(base.named_steps["preprocessor"])),
-        (
-            "dr",
-            FeatureUnion([
-                ("orig", "passthrough"),
-                ("oof_lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
-            ]),
-        ),
-        ("classifier", clone(base.named_steps["classifier"])),
-    ])
+    return Pipeline(
+        [
+            ("preprocessor", clone(base.named_steps["preprocessor"])),
+            (
+                "dr",
+                FeatureUnion(
+                    [
+                        ("orig", "passthrough"),
+                        ("oof_lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
+                    ]
+                ),
+            ),
+            ("classifier", clone(base.named_steps["classifier"])),
+        ]
+    )
 
 
 def build_variants(base_pipeline, mode="all"):
@@ -280,63 +320,84 @@ def build_variants(base_pipeline, mode="all"):
     if mode in ("separate", "all"):
         variants["Num-Only PCA (95%)"] = (
             "Numerical-PCA",
-            Pipeline([
-                ("preprocessor", build_numerical_only_pca_preprocessor(pre, variance=0.95)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", build_numerical_only_pca_preprocessor(pre, variance=0.95)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         )
         variants["Sep: Full PCA (95%)"] = (
             "Separate",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                ("dr", PCA(n_components=0.95, random_state=RANDOM_STATE)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    ("dr", PCA(n_components=0.95, random_state=RANDOM_STATE)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         )
         variants["Sep: LDA Only (1)"] = (
             "Separate",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                ("dr", LinearDiscriminantAnalysis(n_components=1)),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    ("dr", LinearDiscriminantAnalysis(n_components=1)),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         )
 
     if mode in ("joined", "all"):
         variants["Join: Orig + Group-OOF-LDA (1)"] = (
             "Joined",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                (
-                    "dr",
-                    FeatureUnion([
-                        ("orig", "passthrough"),
-                        ("oof_lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
-                    ]),
-                ),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    (
+                        "dr",
+                        FeatureUnion(
+                            [
+                                ("orig", "passthrough"),
+                                (
+                                    "oof_lda",
+                                    make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE),
+                                ),
+                            ]
+                        ),
+                    ),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         )
         variants["Join: Orig + PCA(10) + OOF-LDA(1)"] = (
             "Joined",
-            Pipeline([
-                ("preprocessor", clone(pre)),
-                (
-                    "dr",
-                    FeatureUnion([
-                        ("orig", "passthrough"),
-                        ("pca", PCA(n_components=10, random_state=RANDOM_STATE)),
-                        ("oof_lda", make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE)),
-                    ]),
-                ),
-                ("classifier", clone(clf)),
-            ]),
+            Pipeline(
+                [
+                    ("preprocessor", clone(pre)),
+                    (
+                        "dr",
+                        FeatureUnion(
+                            [
+                                ("orig", "passthrough"),
+                                ("pca", PCA(n_components=10, random_state=RANDOM_STATE)),
+                                (
+                                    "oof_lda",
+                                    make_group_oof_lda(n_splits=5, random_state=RANDOM_STATE),
+                                ),
+                            ]
+                        ),
+                    ),
+                    ("classifier", clone(clf)),
+                ]
+            ),
         )
 
     return variants
 
 
 # ==================== STRICT CV-ONLY EVALUATION ====================
+
 
 def evaluate_cv_only(pipe, X_train, y_train, groups_train, splits):
     """Evaluate strictly on StratifiedGroupKFold CV (X_train only, routing groups)."""
@@ -416,6 +477,7 @@ def plot_results(df):
 
 # ==================== MAIN ====================
 
+
 def main():
     parser = argparse.ArgumentParser(description="Group-Aware PCA & LDA Experiments (CV Only)")
     parser.add_argument("--model", choices=["all", "hgb", "rf", "lr"], default="all")
@@ -430,8 +492,7 @@ def main():
 
     df = MakeClassificationCSV(include_additional=True)
     group_features = [
-        col for col in df.columns
-        if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
+        col for col in df.columns if col != "IsCanceled" and col not in ADDITIONAL_FEATURES
     ]
     X_train, X_test, y_train, y_test, groups_train, groups_test = split_data(
         df, group_features=group_features
@@ -468,7 +529,13 @@ def main():
             if orig_auc is None:
                 orig_auc = m["Val ROC-AUC"]
             delta = m["Val ROC-AUC"] - orig_auc
-            row = {"Model": model_label, "Style": style, "Method": method_name, "Delta AUC": delta, **m}
+            row = {
+                "Model": model_label,
+                "Style": style,
+                "Method": method_name,
+                "Delta AUC": delta,
+                **m,
+            }
             rows.append(row)
             model_rows.append(row)
             print(

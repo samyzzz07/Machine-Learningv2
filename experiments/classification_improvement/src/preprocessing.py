@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+from config import RANDOM_SEED
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -9,14 +10,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (
     OneHotEncoder,
     OrdinalEncoder,
-    PowerTransformer,
     QuantileTransformer,
     RobustScaler,
     StandardScaler,
     TargetEncoder,
 )
-
-from config import RANDOM_SEED
 
 
 class FrequencyEncoder(BaseEstimator, TransformerMixin):
@@ -77,22 +75,8 @@ def build_preprocessor(
         )
     num_pipe = Pipeline(num_steps)
 
-    ohe_low = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        (
-            "ohe",
-            OneHotEncoder(
-                handle_unknown="infrequent_if_exist",
-                min_frequency=min_frequency,
-                sparse_output=False,
-            ),
-        ),
-    ])
-
-    transformers = [("num", num_pipe, num_cols)]
-
-    if encoding == "ohe":
-        ohe_all = Pipeline([
+    ohe_low = Pipeline(
+        [
             ("imputer", SimpleImputer(strategy="most_frequent")),
             (
                 "ohe",
@@ -102,49 +86,77 @@ def build_preprocessor(
                     sparse_output=False,
                 ),
             ),
-        ])
+        ]
+    )
+
+    transformers = [("num", num_pipe, num_cols)]
+
+    if encoding == "ohe":
+        ohe_all = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                (
+                    "ohe",
+                    OneHotEncoder(
+                        handle_unknown="infrequent_if_exist",
+                        min_frequency=min_frequency,
+                        sparse_output=False,
+                    ),
+                ),
+            ]
+        )
         transformers.append(("cat_ohe", ohe_all, high_card_cols + low_card_cols))
 
     elif encoding == "target_ohe":
-        te_pipe = Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("te", TargetEncoder(smooth="auto", cv=5, random_state=RANDOM_SEED)),
-        ])
+        te_pipe = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("te", TargetEncoder(smooth="auto", cv=5, random_state=RANDOM_SEED)),
+            ]
+        )
         transformers.append(("cat_te", te_pipe, high_card_cols))
         transformers.append(("cat_ohe", ohe_low, low_card_cols))
 
     elif encoding == "freq_ohe":
-        fe_pipe = Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("fe", FrequencyEncoder()),
-        ])
+        fe_pipe = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("fe", FrequencyEncoder()),
+            ]
+        )
         transformers.append(("cat_fe", fe_pipe, high_card_cols))
         transformers.append(("cat_ohe", ohe_low, low_card_cols))
 
     elif encoding == "target_freq_ohe":
-        te_pipe = Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("te", TargetEncoder(smooth="auto", cv=5, random_state=RANDOM_SEED)),
-        ])
-        fe_pipe = Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("fe", FrequencyEncoder()),
-        ])
+        te_pipe = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("te", TargetEncoder(smooth="auto", cv=5, random_state=RANDOM_SEED)),
+            ]
+        )
+        fe_pipe = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("fe", FrequencyEncoder()),
+            ]
+        )
         transformers.append(("cat_te", te_pipe, high_card_cols))
         transformers.append(("cat_fe", fe_pipe, high_card_cols))
         transformers.append(("cat_ohe", ohe_low, low_card_cols))
 
     elif encoding == "ordinal":
-        ord_pipe = Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            (
-                "ord",
-                OrdinalEncoder(
-                    handle_unknown="use_encoded_value",
-                    unknown_value=-1,
+        ord_pipe = Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                (
+                    "ord",
+                    OrdinalEncoder(
+                        handle_unknown="use_encoded_value",
+                        unknown_value=-1,
+                    ),
                 ),
-            ),
-        ])
+            ]
+        )
         transformers.append(("cat_ord", ord_pipe, high_card_cols + low_card_cols))
     else:
         raise ValueError(f"Unknown encoding: {encoding}")

@@ -1,6 +1,6 @@
 from pathlib import Path
-import pandas as pd
 
+import pandas as pd
 
 # ==================== PATHS ====================
 
@@ -55,6 +55,7 @@ ORIGINAL_GROUP_COLUMNS = [
 
 # ==================== PREPROCESSING (TRY 2) ====================
 
+
 def MakeClassificationTry2(include_additional=True):
     """
     Load H2_cleaned.csv (read-only) and add only simple, high-impact booking-time features.
@@ -66,8 +67,7 @@ def MakeClassificationTry2(include_additional=True):
 
     # 2. Remove leakage columns
     excluded = [
-        col for col in LEAKAGE_COLUMNS
-        if not (include_additional and col in ADDITIONAL_FEATURES)
+        col for col in LEAKAGE_COLUMNS if not (include_additional and col in ADDITIONAL_FEATURES)
     ]
     df = df.drop(columns=excluded)
 
