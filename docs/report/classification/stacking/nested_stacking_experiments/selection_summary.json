@@ -1,0 +1,27 @@
+{
+    "maximum_gap": 0.015,
+    "best_individual": {
+        "model": "HGB Tuned",
+        "members": "HGB",
+        "validation_roc_auc": 0.8803250618478266,
+        "validation_f1": 0.6960586491063706,
+        "generalization_gap": 0.01432718569923197,
+        "training_time": 2.5126425333389
+    },
+    "best_stacking": {
+        "model": "Exp 4 - HGB + RF + NN",
+        "members": "HGB + RF + NN",
+        "validation_roc_auc": 0.8810986487285394,
+        "validation_f1": 0.6979036970518768,
+        "generalization_gap": 0.014350824520755201,
+        "training_time": 55.303136700002746
+    },
+    "best_overall": {
+        "model": "Exp 4 - HGB + RF + NN",
+        "members": "HGB + RF + NN",
+        "validation_roc_auc": 0.8810986487285394,
+        "validation_f1": 0.6979036970518768,
+        "generalization_gap": 0.014350824520755201,
+        "training_time": 55.303136700002746
+    }
+}

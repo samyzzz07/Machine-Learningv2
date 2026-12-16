@@ -1,0 +1,5 @@
+Target Variance,Original Encoded Dims,PCA Components Needed,Compression Ratio
+80%,207,10,0.9517
+90%,207,18,0.913
+95%,207,30,0.8551
+99%,207,77,0.628

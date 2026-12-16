@@ -1,0 +1,32 @@
+{
+  "HGB Tuned": {
+    "original_cv_auc": 0.8802,
+    "best_low_gap_method": "None (Original)",
+    "best_low_gap_cv_auc": 0.8802,
+    "best_low_gap_pp": 1.42,
+    "highest_raw_method": "None (Original)",
+    "highest_raw_cv_auc": 0.8802,
+    "highest_raw_gap_pp": 1.42,
+    "recommendation": "KEEP ORIGINAL (None)"
+  },
+  "RF Tuned": {
+    "original_cv_auc": 0.8729,
+    "best_low_gap_method": "Join: Orig + OOF-LDA (1)",
+    "best_low_gap_cv_auc": 0.8753,
+    "best_low_gap_pp": 1.8,
+    "highest_raw_method": "Join: Orig + PCA(10) + OOF-LDA(1)",
+    "highest_raw_cv_auc": 0.8761,
+    "highest_raw_gap_pp": 3.21,
+    "recommendation": "KEEP Join: Orig + OOF-LDA (1) (low-gap winner)"
+  },
+  "LR Tuned": {
+    "original_cv_auc": 0.8231,
+    "best_low_gap_method": "Join: Orig + OOF-LDA (1)",
+    "best_low_gap_cv_auc": 0.8231,
+    "best_low_gap_pp": 0.43,
+    "highest_raw_method": "Join: Orig + OOF-LDA (1)",
+    "highest_raw_cv_auc": 0.8231,
+    "highest_raw_gap_pp": 0.43,
+    "recommendation": "KEEP ORIGINAL (None)"
+  }
+}
