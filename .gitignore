@@ -52,3 +52,6 @@ outputs/models/
 *.csv
 *.png
 *.pk1
+*.ipynb
+*.pkl
+*.joblib

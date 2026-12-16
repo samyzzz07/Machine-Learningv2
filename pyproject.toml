@@ -10,17 +10,19 @@ readme = "README.md"
 requires-python = ">=3.14"
 
 dependencies = [
+    "catboost>=1.2",
     "joblib>=1.6.0",
+    "lightgbm>=4.7.0",
     "matplotlib>=3.8",
     "numpy>=1.26",
+    "optuna>=5.1.0",
     "pandas>=2.2",
     "PyYAML>=6.0",
     "scikit-learn>=1.9.1",
-    "streamlit>=1.35",
     "scipy>=1.11",
+    "streamlit>=1.35",
     "torch>=2.14.1",
-    "optuna>=5.1.0",
-    "lightgbm>=4.7.0",
+    "xgboost>=3.0",
 ]
 
 [project.optional-dependencies]
@@ -37,60 +39,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = [".", "src"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
-
-# Python runtime/build files
-__pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-build/
-dist/
-
-# Local environments and secrets
-.venv/
-venv/
-env/
-.env
-.env.*
-!.env.example
-
-# Editors and notebooks
-.DS_Store
-.ipynb_checkpoints/
-.vscode/
-.idea/
-
-# Local source data: keep documentation/markers, never commit the raw CSV by default.
-data/raw/*
-!data/raw/README.md
-!data/raw/.gitkeep
-
-!data/processed/.gitkeep
-data/processed/*
-
-# Generated models and fitted preprocessing pipelines are ignored by default.
-# To track a specifically selected artifact, use: git add -f artifacts/<file>
-artifacts/*
-!artifacts/README.md
-!artifacts/.gitkeep
-
-# Generated figures and metrics; commit selected report deliverables deliberately.
-outputs/figures/*
-!outputs/figures/.gitkeep
-outputs/results/*
-!outputs/results/.gitkeep
-
-*.csv
-*.png
-*.pk1
