@@ -48,3 +48,7 @@ outputs/models/
 
 # Redundant source archives
 /src.zip
+
+*.csv
+*.png
+*.pk1
