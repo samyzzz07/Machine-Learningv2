@@ -43,8 +43,15 @@ outputs/figures/*
 outputs/results/*
 !outputs/results/.gitkeep
 
+# # Generated trained models and backups
+outputs/models/
+
+# Redundant source archives
+/src.zip
+
 *.csv
 *.png
 *.pk1
-*.ipynb 
+*.ipynb
 *.pkl
+*.joblib
