@@ -1,0 +1,66 @@
+{
+    "fingerprint": "f1401535bce12565eda2267f3a5028f1a27bc50936c385a5c13e1aef6e109d69",
+    "configuration": {
+        "single_objective_fingerprint": "a325b552457e2fd311772b30a1c462a8e369ffeffa20e73a4f6c51645dce7c93",
+        "study_name": "balanced_nn_max_gap_0p015_v1",
+        "selected_features": [
+            "Agent",
+            "Country",
+            "TotalOfSpecialRequests",
+            "CustomerType",
+            "LeadTime",
+            "arrival_days",
+            "is_prev_canceller",
+            "MarketSegment",
+            "DepositType",
+            "PreviousBookingsNotCanceled",
+            "total_nights",
+            "ADR"
+        ],
+        "architectures": {
+            "32": [
+                32
+            ],
+            "64": [
+                64
+            ],
+            "128": [
+                128
+            ],
+            "64_32": [
+                64,
+                32
+            ],
+            "128_64": [
+                128,
+                64
+            ],
+            "128_64_32": [
+                128,
+                64,
+                32
+            ],
+            "256_128_64": [
+                256,
+                128,
+                64
+            ],
+            "256_128_64_32": [
+                256,
+                128,
+                64,
+                32
+            ]
+        },
+        "population_size": 20,
+        "maximum_gap": 0.015,
+        "min_epochs": 3,
+        "max_epochs": 30,
+        "random_state": 42,
+        "objectives": [
+            "maximize_validation_roc_auc",
+            "minimize_generalization_gap"
+        ],
+        "source_hash": "439e195872f82283d386cdd1a9475a53d0b7a3290e3a8539a44ba700295f3f66"
+    }
+}

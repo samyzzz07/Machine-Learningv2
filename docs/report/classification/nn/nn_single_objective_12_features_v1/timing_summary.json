@@ -1,0 +1,8 @@
+{
+    "completed_trials": 200,
+    "target_trials": 200,
+    "accepted_trials": 13,
+    "total_completed_trial_seconds": 8168.975477900822,
+    "average_trial_seconds": 40.844877389504106,
+    "average_fit_seconds": 13.289786952336629
+}

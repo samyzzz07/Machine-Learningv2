@@ -1,0 +1,9 @@
+{
+    "C": 0.4011159336239931,
+    "solver": "liblinear",
+    "penalty": "l2",
+    "l1_ratio": null,
+    "class_weight": "balanced",
+    "max_iter": 2000,
+    "random_state": 42
+}

@@ -1,0 +1,11 @@
+{
+    "target_new_trials": 200,
+    "new_trials": 200,
+    "reused_trials": 41,
+    "total_completed_trials": 241,
+    "unique_configurations": 220,
+    "accepted_unique_configurations": 187,
+    "new_accepted_trials": 179,
+    "total_new_evaluation_seconds": 3293.2668599999743,
+    "target_met": true
+}

@@ -1,0 +1,38 @@
+{
+  "cv_strategy": "Nested StratifiedGroupKFold (3 outer x 3 inner)",
+  "selection_metric": "Nested CV ROC-AUC",
+  "selected_stacking_model": "Baseline Balanced",
+  "meta_weights": {
+    "HGB_Baseline": 1.3345,
+    "RF_Baseline": 0.5269,
+    "LR_Baseline": 0.0626
+  },
+  "cv_metrics": {
+    "Accuracy": 0.7981149858623939,
+    "Precision": 0.6284524465674567,
+    "Recall": 0.8040429366136488,
+    "F1": 0.7054860442733397,
+    "ROC-AUC": 0.8863335286078927,
+    "PR-AUC": 0.7779356465966273,
+    "TN": 23610,
+    "FP": 6067,
+    "FN": 2501,
+    "TP": 10262,
+    "Train AUC": 0.96217789717394,
+    "Val AUC Mean": 0.8864127885550572,
+    "Gap (pp)": 7.576510861888275
+  },
+  "test_metrics": {
+    "Accuracy": 0.7976437323279925,
+    "Precision": 0.6291161178509532,
+    "Recall": 0.7965517241379311,
+    "F1": 0.703001798312353,
+    "ROC-AUC": 0.8840064554833587,
+    "PR-AUC": 0.7725095021214182,
+    "TN": 5922,
+    "FP": 1498,
+    "FN": 649,
+    "TP": 2541
+  },
+  "artifact_path": "C:\\Users\\salma\\Documents\\GitHub\\Machine-Learningv2\\artifacts\\classification_stacking\\best_nested_stacking_model.joblib"
+}

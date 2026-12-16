@@ -1,0 +1,69 @@
+{
+    "trial_number": 99,
+    "selected_features": [
+        "Agent",
+        "Country",
+        "TotalOfSpecialRequests",
+        "CustomerType",
+        "LeadTime",
+        "arrival_days",
+        "is_prev_canceller",
+        "MarketSegment",
+        "DepositType",
+        "PreviousBookingsNotCanceled",
+        "total_nights",
+        "ADR"
+    ],
+    "feature_count": 12,
+    "parameters": {
+        "hidden_layers": [
+            256,
+            128,
+            64
+        ],
+        "dropout": 0.4555382641767991,
+        "weight_decay": 0.014504494985820238,
+        "learning_rate": 0.0010520425694902009,
+        "batch_size": 128,
+        "epochs": 17
+    },
+    "fixed_parameters": {
+        "class_weight": "balanced"
+    },
+    "metrics": {
+        "train_accuracy": 0.8033931015711357,
+        "val_accuracy": 0.7822571291382011,
+        "gap_accuracy": 0.02113597243293471,
+        "train_accuracy_std": 0.0024586479767928463,
+        "val_accuracy_std": 0.0034063141931093,
+        "train_precision": 0.6306752138310551,
+        "val_precision": 0.6040745981948262,
+        "gap_precision": 0.026600615636228803,
+        "train_precision_std": 0.004728410902100005,
+        "val_precision_std": 0.005563791855878924,
+        "train_recall": 0.8358142145426778,
+        "val_recall": 0.8013012153626614,
+        "gap_recall": 0.034512999180016414,
+        "train_recall_std": 0.004513255500021965,
+        "val_recall_std": 0.006330463903896529,
+        "train_f1": 0.7188685093335291,
+        "val_f1": 0.6888127867452135,
+        "gap_f1": 0.03005572258831546,
+        "train_f1_std": 0.0016235984131405387,
+        "val_f1_std": 0.003290810490402794,
+        "train_roc_auc": 0.9017623330201366,
+        "val_roc_auc": 0.8744425324383188,
+        "gap_roc_auc": 0.02731980058181797,
+        "train_roc_auc_std": 0.0009094428815390098,
+        "val_roc_auc_std": 0.0013012359682083616,
+        "train_pr_auc": 0.8070204500664918,
+        "val_pr_auc": 0.7615244225926049,
+        "gap_pr_auc": 0.045496027473887,
+        "train_pr_auc_std": 0.0024441646153833866,
+        "val_pr_auc_std": 0.0035041477628628575,
+        "training_time": 13.534611781438192,
+        "overfitting_gap": 0.02731980058181782
+    },
+    "accepted": false,
+    "objective_value": 0.8744425324383188
+}

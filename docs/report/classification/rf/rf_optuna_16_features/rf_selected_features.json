@@ -1,0 +1,18 @@
+[
+    "Country",
+    "Agent",
+    "LeadTime",
+    "CustomerType",
+    "arrival_days",
+    "MarketSegment",
+    "Meal",
+    "is_prev_canceller",
+    "PreviousCancellations",
+    "DistributionChannel",
+    "PreviousBookingsNotCanceled",
+    "IsRepeatedGuest",
+    "ReservedRoomType",
+    "ADR",
+    "DepositType",
+    "TotalOfSpecialRequests"
+]

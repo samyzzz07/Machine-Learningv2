@@ -1,0 +1,9 @@
+{
+  "LR Tuned": {
+    "original_val_roc_auc": 0.8231,
+    "best_method": "None (Original)",
+    "best_val_roc_auc": 0.8231,
+    "delta_roc_auc": 0.0,
+    "recommendation": "KEEP NEITHER (Use Original Features)"
+  }
+}
