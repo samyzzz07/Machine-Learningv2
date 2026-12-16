@@ -14,7 +14,7 @@ Predict `IsCanceled` for City Hotel (H2) bookings: 0 = not canceled, 1 = cancele
 | SVM | Yes | Yes | 13 |
 | Neural network | Yes | Yes | 12 |
 
-`model_registry.py` exposes the ten unfitted configurations. The trained deployment artifact is Experiment 10, not ten separately saved fitted models.
+`model_registry.py` exposes the ten unfitted configurations. The deployment collection contains 35 individual fitted pipelines covering baseline, tuned, PCA, LDA and combined representations, plus the official Experiment 10 stacking ensemble.
 
 ## Final ensemble
 
@@ -43,7 +43,8 @@ All files below are relative to `src/hotel_booking/classification/`.
 | Tuning | `*_tuning_pipeline.py`, `multiobjective_tuning.py`, `nn_multiobjective_tuning.py`, `svm_parallel_tuning.py` |
 | Reduction and stacking | `pca_lda_experiments.py`, `main_For_All.py`, `nested_stacking_experiments.py`, `enhanced_stacking_experiments.py`, `stacking_pipeline.py` |
 | Official training | `main_pipeline.py` |
-| Inference | `predict.py` |
+| Model export | `export_models.py` |
+| Inference | `predict.py`, `predict_any.py` |
 | Historical experiments | `experiments/` (19 relocated scripts) |
 
 Shared modules and model class paths are retained for saved-model and study compatibility. Historical Experiment 4 training now writes to `artifacts/classification_exp4/`, not the official model location.
@@ -75,7 +76,7 @@ python -m hotel_booking.classification.main_pipeline
 
 Local checks passed: 50 module imports, ten model configurations, saved artifact loading, prediction consistency before/after refactoring, single and batch input, missing/empty input, and inference with CUDA disabled. This is not a full run of every training script or a test of the actual frontend on another machine.
 
-Original results remain in `outputs/results/`. Curated results are in `docs/report/classification/`. Individual LR, PCA/LDA and stacking result files are held by Salma and still need to be collected. The unified baseline/tuned results and final test comparison are already available.
+Original results remain in `outputs/results/`. Curated results are in `docs/report/classification/`. All collected LR, PCA/LDA and stacking results have been organized. The curated report contains 234 experimental evidence files. All 36 deployed models successfully passed local 10-row inference smoke tests without retraining.
 
 - [Experiment methodology](EXPERIMENTS.md)
 - [Frontend integration](FRONTEND_INTEGRATION.md)

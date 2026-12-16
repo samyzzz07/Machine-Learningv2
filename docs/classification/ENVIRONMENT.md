@@ -44,3 +44,113 @@ If the exact environment is already installed, use `python -m pip install -e . -
 Official model SHA-256 (verified against local backup):
 
 `fb15d420970440d3bb24f03640b4d63123cd974bc1e0df158bd1f10ea50364ca`
+
+## Complete classification model collection
+
+The classification deployment contains:
+
+- 5 fitted baseline classifiers.
+- 5 fitted tuned classifiers.
+- 25 fitted dimensionality reduction variants.
+- 1 official Experiment 10 stacking ensemble.
+
+All 36 models are distributed separately from GitHub.
+
+The verified local archive is:
+
+`classification_all_models_verified.zip`
+
+## Restoration on a teammate's computer
+
+Clone or update the repository to the appropriate branch.
+
+Install the compatible Python environment and the local
+package from the repository root:
+
+```powershell
+python -m pip install -e .
+```
+
+If compatible dependencies are already installed:
+
+```powershell
+python -m pip install -e . --no-deps
+```
+
+Obtain the trusted classification model archive from
+the team through offline file sharing.
+
+For a fresh repository checkout without existing models:
+
+```powershell
+Expand-Archive "$HOME\Downloads\classification_all_models_verified.zip" -DestinationPath "outputs/models/classification"
+```
+
+If fitted models already exist, back them up before
+restoring another model collection.
+
+The expected directory structure is:
+
+```text
+outputs/models/classification/
+    final_stacking_model.joblib
+    model_metadata.json
+    individual/
+```
+
+The individual directory contains the 35 fitted pipelines
+organized by model configuration.
+
+Additional export metadata and manifests should be
+preserved when supplied.
+
+## Verify the restored collection
+
+List the available models:
+
+```powershell
+python -m hotel_booking.classification.predict_any --list
+```
+
+Count the available models:
+
+```powershell
+(python -m hotel_booking.classification.predict_any --list | Measure-Object -Line).Lines
+```
+
+Expected count: 36.
+
+Perform a prediction smoke test:
+
+```powershell
+python -m hotel_booking.classification.predict_any --model all --input data/processed/H2_cleaned.csv --output outputs/results/restoration_smoke_test.csv --limit 10
+```
+
+The cleaned dataset must be available locally before
+running this test.
+
+Expected result: 360 predictions from 36 models.
+
+This test verifies artifact loading and inference, not
+independent predictive performance.
+
+## Version control and submission policy
+
+The following directories are excluded from Git tracking:
+
+- outputs/models/
+- artifacts/ (generated contents)
+
+Do not force-add trained model binaries or local backup
+archives to GitHub.
+
+The fitted pipelines should also remain excluded from
+the official submission archive, according to the
+project submission requirements.
+
+Do not rerun training or model export merely to restore
+a working deployment.
+
+Only deserialize trusted model artifacts. Compatible
+dependency versions and original model class paths must
+be preserved.
