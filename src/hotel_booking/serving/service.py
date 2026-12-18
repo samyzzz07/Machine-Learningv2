@@ -659,13 +659,37 @@ def summarize_results(results: Sequence[PredictionResult]) -> dict[str, Any]:
             "probability_spread": float(np.ptp(probs)) if probs else None,
         }
     if task == "clustering":
-        labels = [int(r.prediction) for r in good]
-        top_seg, top_count = Counter(labels).most_common(1)[0]
+        def _profile_name(result: PredictionResult) -> str:
+            persona = result.metadata.get("persona")
+            if persona and str(persona).strip():
+                return str(persona).strip()
+            label = (result.prediction_label or "").strip()
+            if " · " in label:
+                return label.split(" · ", 1)[1].strip()
+            seg_id = int(result.prediction)
+            return "Noise (-1)" if seg_id == -1 else f"Segment {seg_id}"
+
+        profiles = [_profile_name(r) for r in good]
+        norm_keys = [" ".join(p.split()).lower() for p in profiles]
+        canonical_by_key: dict[str, str] = {}
+        for key, display in zip(norm_keys, profiles, strict=True):
+            canonical_by_key.setdefault(key, display)
+
+        top_key, top_count = Counter(norm_keys).most_common(1)[0]
+        top_profile = canonical_by_key[top_key]
+        top_seg = next(
+            int(r.prediction)
+            for r, key in zip(good, norm_keys, strict=True)
+            if key == top_key
+        )
+        n_distinct = len(set(norm_keys))
         return {
             "n_models": len(good),
+            "modal_profile": top_profile,
             "modal_segment": top_seg,
             "modal_count": top_count,
-            "unique_segments": len(set(labels)),
+            "unique_profiles": n_distinct,
+            "unique_segments": n_distinct,
         }
     values = np.asarray([float(r.prediction) for r in good], dtype="float64")
     return {

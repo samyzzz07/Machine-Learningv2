@@ -289,10 +289,16 @@ def _render_compare_panel(
         mean_p = summary.get("mean_probability")
         c3.metric("Mean Risk Score", f"{mean_p:.1%}" if mean_p is not None else "Decision scores")
     elif task == "clustering":
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Most Common Segment", f"Segment {summary['modal_segment']}")
+        c1, c2, c3 = st.columns([2.2, 1.0, 1.0])
+        c1.metric(
+            "Consensus Profile",
+            str(summary.get("modal_profile") or f"Segment {summary['modal_segment']}"),
+        )
         c2.metric("Agreement", f"{summary['modal_count']} / {summary['n_models']}")
-        c3.metric("Distinct Segments", str(summary["unique_segments"]))
+        c3.metric(
+            "Distinct Profiles",
+            str(summary.get("unique_profiles", summary["unique_segments"])),
+        )
     else:
         c1, c2, c3 = st.columns(3)
         c1.metric("Mean ADR", f"€{summary['mean']:.2f}")
