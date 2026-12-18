@@ -132,6 +132,22 @@ def test_clustering_local_models_discovery_and_inference() -> None:
         assert isinstance(res.prediction, int)
         assert res.score_kind == "cluster"
 
+    # All 5 2D PCA models attach segment persona labels and post-hoc profile metadata
+    for stem in (
+        "hdbscan_2d_model",
+        "kmeans_2d_model",
+        "emeans_2d_model",
+        "gmm_2d_model",
+        "agglomerative_2d_model",
+    ):
+        res = service.predict(stem, payload)
+        assert res.ok, f"{stem} failed: {res.error}"
+        assert " · " in res.prediction_label, f"{stem} missing persona label: {res.prediction_label}"
+        assert res.metadata.get("persona")
+        assert res.metadata.get("adr_mean") is not None
+        assert res.metadata.get("cancel_rate_pct") is not None
+        assert res.metadata.get("strategy")
+
     # GMM exposes soft segment probabilities
     gmm_res = service.predict("gmm_optuna_model", payload)
     assert gmm_res.probabilities is not None

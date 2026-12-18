@@ -104,11 +104,17 @@ def main() -> None:
                 )
 
     service = _get_service(artifact_dir_override, demo_toggle)
-    all_task_artifacts = [] if hosted else service.list_artifacts(task)
+    all_task_artifacts = (
+        []
+        if hosted
+        else [a for a in service.list_artifacts(task) if a.stage.lower() != "baseline"]
+    )
 
     effective_demo = demo_toggle or len(all_task_artifacts) == 0
     selector_pool: list[ModelArtifact] = (
-        demo_artifacts(task) if effective_demo else all_task_artifacts
+        [a for a in demo_artifacts(task) if a.stage.lower() != "baseline"]
+        if effective_demo
+        else all_task_artifacts
     )
 
     inference_mode = "Single Model"

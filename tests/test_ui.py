@@ -68,12 +68,20 @@ def test_streamlit_app_renders_all_views_and_inference_dropdown() -> None:
     at.sidebar.radio(key="sidebar_task").set_value("classification").run()
     at.sidebar.radio(key="sidebar_view").set_value("Live Inference").run()
     assert not at.exception
-    assert any(sb.label == "Model to use" for sb in at.selectbox)
+    cls_picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    assert all(not opt.endswith("/baseline") for opt in cls_picker.options)
 
     # Switch to Clustering Live Inference and verify live segment prediction renders cleanly
     at.sidebar.radio(key="sidebar_task").set_value("clustering").run()
     assert not at.exception
-    assert any(sb.label == "Model to use" for sb in at.selectbox)
+    clu_picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    assert all(not opt.endswith("/baseline") for opt in clu_picker.options)
+
+    # Check Regression Live Inference also excludes any baseline models
+    at.sidebar.radio(key="sidebar_task").set_value("regression").run()
+    assert not at.exception
+    reg_picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    assert all(not opt.endswith("/baseline") for opt in reg_picker.options)
 
     # Switch to Dataset Health & EDA
     at.sidebar.radio(key="sidebar_view").set_value("Dataset Health & EDA").run()

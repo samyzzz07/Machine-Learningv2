@@ -536,19 +536,35 @@ def _load_clustering_personas(artifact: ModelArtifact) -> dict[int, dict[str, An
     clu_out = PROJECT_ROOT / "src" / "hotel_booking" / "clustering" / "outputs"
     stem = artifact.path.stem.lower()
     candidates: list[Path] = []
-    if "gmm" in stem and "2d" not in stem:
+    if "2d" in stem:
+        if "gmm" in stem:
+            candidates.append(clu_out / "gmm_profiling_2d" / "gmm_2d_numeric_profiles.csv")
+        elif "kmeans" in stem:
+            candidates.append(clu_out / "kmeans_profiling_2d" / "kmeans_2d_numeric_profiles.csv")
+        elif "emeans" in stem:
+            candidates.append(clu_out / "emeans_profiling_2d" / "emeans_2d_numeric_profiles.csv")
+        elif "agglomerative" in stem:
+            candidates.append(
+                clu_out / "agglomerative_profiling_2d" / "agglomerative_2d_numeric_profiles.csv"
+            )
+        elif "hdbscan" in stem:
+            candidates.append(clu_out / "hdbscan_profiling_2d" / "hdbscan_2d_numeric_profiles.csv")
+    elif "gmm" in stem:
         candidates.append(clu_out / "gmm_profiling" / "gmm_numeric_profiles.csv")
-    elif "kmeans" in stem and "2d" not in stem:
+    elif "kmeans" in stem:
         candidates.append(clu_out / "kmeans_profiling" / "kmeans_numeric_profiles.csv")
-    elif "emeans" in stem and "2d" not in stem:
+    elif "emeans" in stem:
         candidates.append(clu_out / "emeans_profiling" / "emeans_numeric_profiles.csv")
-    elif "agglomerative" in stem and "2d" not in stem:
+    elif "agglomerative" in stem:
         candidates.append(clu_out / "agglomerative_profiling" / "agglomerative_numeric_profiles.csv")
     elif "hdbscan_continuous" in stem:
         candidates.append(
-            clu_out / "hdbscan_profiling" / "continuous_famd_pca3" / "hdbscan_continuous_famd_pca3_numeric_profiles.csv"
+            clu_out
+            / "hdbscan_profiling"
+            / "continuous_famd_pca3"
+            / "hdbscan_continuous_famd_pca3_numeric_profiles.csv"
         )
-    elif "hdbscan" in stem and "2d" not in stem:
+    elif "hdbscan" in stem:
         candidates.append(
             clu_out / "hdbscan_profiling" / "trial_a_4d" / "hdbscan_trial_a_4d_numeric_profiles.csv"
         )

@@ -24,68 +24,38 @@ def _is_placeholder(df: pd.DataFrame | None) -> bool:
 
 
 def _render_regression_diagnostics(diag: dict[str, Any]) -> None:
-    c1, c2 = st.columns(2)
-    with c1:
-        st.subheader("Holdout Evaluation Slices")
-        holdout = diag.get("holdout_diagnostics")
-        slices = diag.get("residual_slices")
-        if holdout is not None and not _is_placeholder(holdout) and "dimension" in holdout.columns:
-            dims = sorted(holdout["dimension"].dropna().astype(str).unique().tolist())
-            dim = st.selectbox("Slice dimension", options=dims, key="reg_diag_dim")
-            sub = holdout[holdout["dimension"].astype(str) == dim].copy()
-            metric_col = "rmse" if "rmse" in sub.columns else "mae"
-            metric_title = "RMSE (€)" if metric_col == "rmse" else "MAE (€)"
-            chart = (
-                alt.Chart(sub)
-                .mark_bar(cornerRadiusEnd=4, color=PALETTE["terracotta"])
-                .encode(
-                    y=alt.Y("slice:N", sort="-x", title=None, axis=alt.Axis(labelLimit=210)),
-                    x=alt.X(f"{metric_col}:Q", title=metric_title),
-                    tooltip=[
-                        c
-                        for c in ("slice", "n", "rmse", "mae", "r2", "bias")
-                        if c in sub.columns
-                    ],
-                )
-                .properties(height=250)
+    st.subheader("Holdout Evaluation Slices")
+    holdout = diag.get("holdout_diagnostics")
+    slices = diag.get("residual_slices")
+    if holdout is not None and not _is_placeholder(holdout) and "dimension" in holdout.columns:
+        dims = sorted(holdout["dimension"].dropna().astype(str).unique().tolist())
+        dim = st.selectbox("Slice dimension", options=dims, key="reg_diag_dim")
+        sub = holdout[holdout["dimension"].astype(str) == dim].copy()
+        metric_col = "rmse" if "rmse" in sub.columns else "mae"
+        metric_title = "RMSE (€)" if metric_col == "rmse" else "MAE (€)"
+        chart = (
+            alt.Chart(sub)
+            .mark_bar(cornerRadiusEnd=4, color=PALETTE["terracotta"])
+            .encode(
+                y=alt.Y("slice:N", sort="-x", title=None, axis=alt.Axis(labelLimit=240)),
+                x=alt.X(f"{metric_col}:Q", title=metric_title),
+                tooltip=[
+                    c
+                    for c in ("slice", "n", "rmse", "mae", "r2", "bias")
+                    if c in sub.columns
+                ],
             )
-            st.altair_chart(chart, width="stretch")
-            st.dataframe(sub, width="stretch", hide_index=True)
-        elif slices is not None and not _is_placeholder(slices):
-            st.dataframe(slices.head(20), width="stretch", hide_index=True)
-        else:
-            st.info(
-                "**Placeholder:** Replace `docs/reports/diagnostics/regression/residual_slices.csv` "
-                "with your holdout residual slices CSV to populate this chart."
-            )
-
-    with c2:
-        st.subheader("Permutation Feature Importance")
-        imp = diag.get("permutation_importance")
-        if imp is not None and not _is_placeholder(imp):
-            top = imp.dropna(subset=["importance_mean"]).sort_values(
-                "importance_mean", ascending=False
-            ).head(15)
-            chart = (
-                alt.Chart(top)
-                .mark_bar(cornerRadiusEnd=4, color=PALETTE["teal"])
-                .encode(
-                    y=alt.Y("feature:N", sort="-x", title=None, axis=alt.Axis(labelLimit=185)),
-                    x=alt.X("importance_mean:Q", title="Mean Permutation Importance"),
-                    tooltip=[
-                        "feature:N",
-                        alt.Tooltip("importance_mean:Q", format=".3f"),
-                        alt.Tooltip("importance_std:Q", format=".3f"),
-                    ],
-                )
-                .properties(height=280)
-            )
-            st.altair_chart(chart, width="stretch")
-        else:
-            st.info(
-                "**Placeholder:** Replace `docs/reports/diagnostics/regression/permutation_importance.csv` "
-                "with your regression permutation-importance CSV."
-            )
+            .properties(height=250)
+        )
+        st.altair_chart(chart, width="stretch")
+        st.dataframe(sub, width="stretch", hide_index=True)
+    elif slices is not None and not _is_placeholder(slices):
+        st.dataframe(slices.head(20), width="stretch", hide_index=True)
+    else:
+        st.info(
+            "**Placeholder:** Replace `docs/reports/diagnostics/regression/residual_slices.csv` "
+            "with your holdout residual slices CSV to populate this chart."
+        )
 
     cv_folds = diag.get("cv_folds")
     if cv_folds is not None and not _is_placeholder(cv_folds):
@@ -93,103 +63,7 @@ def _render_regression_diagnostics(diag: dict[str, Any]) -> None:
             st.dataframe(cv_folds, width="stretch", hide_index=True)
 
 
-def _render_classification_diagnostics(diag: dict[str, Any]) -> None:
-    c1, c2 = st.columns(2)
-    with c1:
-        st.subheader("Threshold Operating Curve")
-        thresh = diag.get("threshold_analysis")
-        if thresh is not None and not _is_placeholder(thresh):
-            melted = thresh.melt(
-                id_vars=["threshold"],
-                value_vars=[
-                    c
-                    for c in ("f1", "precision", "recall", "balanced_accuracy")
-                    if c in thresh.columns
-                ],
-                var_name="metric",
-                value_name="score",
-            ).dropna(subset=["score"])
-            chart = (
-                alt.Chart(melted)
-                .mark_line(point=True)
-                .encode(
-                    x=alt.X("threshold:Q", title="Decision Threshold"),
-                    y=alt.Y("score:Q", title="Score", scale=alt.Scale(domain=[0, 1])),
-                    color=alt.Color("metric:N", title="Metric"),
-                    tooltip=[
-                        "metric:N",
-                        alt.Tooltip("threshold:Q", format=".2f"),
-                        alt.Tooltip("score:Q", format=".3f"),
-                    ],
-                )
-                .properties(height=260)
-            )
-            st.altair_chart(chart, width="stretch")
-        else:
-            st.info(
-                "**Placeholder:** Replace `docs/reports/diagnostics/classification/threshold_analysis.csv` "
-                "with your classification threshold sweep CSV."
-            )
-
-    with c2:
-        st.subheader("Calibration Reliability & Feature Importance")
-        rel = diag.get("reliability_table")
-        if rel is not None and not _is_placeholder(rel):
-            cal_line = (
-                alt.Chart(rel.dropna(subset=["mean_predicted", "observed_rate"]))
-                .mark_line(point=True, color=PALETTE["terracotta"])
-                .encode(
-                    x=alt.X(
-                        "mean_predicted:Q",
-                        title="Mean Predicted P(Cancel)",
-                        scale=alt.Scale(domain=[0, 1]),
-                    ),
-                    y=alt.Y(
-                        "observed_rate:Q",
-                        title="Observed Cancellation Rate",
-                        scale=alt.Scale(domain=[0, 1]),
-                    ),
-                    tooltip=[
-                        alt.Tooltip("mean_predicted:Q", format=".3f"),
-                        alt.Tooltip("observed_rate:Q", format=".3f"),
-                        "n:Q",
-                    ],
-                )
-                .properties(height=240)
-            )
-            diag_ref = (
-                alt.Chart(pd.DataFrame({"x": [0, 1], "y": [0, 1]}))
-                .mark_line(strokeDash=[4, 4], color=PALETTE["slate"])
-                .encode(x="x:Q", y="y:Q")
-            )
-            st.altair_chart(diag_ref + cal_line, width="stretch")
-        else:
-            st.info(
-                "**Placeholder:** Replace `docs/reports/diagnostics/classification/reliability_table.csv` "
-                "with your calibration reliability CSV."
-            )
-
-        imp = diag.get("permutation_importance")
-        if imp is not None and not _is_placeholder(imp):
-            top = imp.dropna(subset=["importance_mean"]).sort_values(
-                "importance_mean", ascending=False
-            ).head(10)
-            imp_chart = (
-                alt.Chart(top)
-                .mark_bar(cornerRadiusEnd=4, color=PALETTE["teal"])
-                .encode(
-                    y=alt.Y("feature:N", sort="-x", title=None, axis=alt.Axis(labelLimit=185)),
-                    x=alt.X("importance_mean:Q", title="Importance Drop on Permutation"),
-                )
-                .properties(height=220)
-            )
-            st.altair_chart(imp_chart, width="stretch")
-        else:
-            st.info(
-                "**Placeholder:** Replace `docs/reports/diagnostics/classification/permutation_importance.csv` "
-                "with your classification feature importance CSV."
-            )
-
+def _render_classification_diagnostics(diag: dict[str, Any]) -> bool:
     thresholds_json = diag.get("thresholds_json") or {}
     if thresholds_json:
         rows = [
@@ -200,6 +74,8 @@ def _render_classification_diagnostics(diag: dict[str, Any]) -> None:
         if rows:
             with st.expander("Saved Per-Model OOF Decision Thresholds"):
                 st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            return True
+    return False
 
 
 def _render_clustering_diagnostics(diag: dict[str, Any]) -> None:
@@ -302,14 +178,16 @@ def render_reports_view(*, task: str, reports_bundle: dict[str, Any]) -> None:
         st.html(f'<dl class="hb-contract">{"".join(items)}</dl>')
 
     diagnostics = (reports_bundle.get("diagnostics") or {}).get(task) or {}
+    rendered_diag = True
     if task == "regression":
         _render_regression_diagnostics(diagnostics)
     elif task == "classification":
-        _render_classification_diagnostics(diagnostics)
+        rendered_diag = _render_classification_diagnostics(diagnostics)
     else:
         _render_clustering_diagnostics(diagnostics)
 
-    st.markdown('<div class="hb-section-rule"></div>', unsafe_allow_html=True)
+    if rendered_diag:
+        st.markdown('<div class="hb-section-rule"></div>', unsafe_allow_html=True)
 
     st.subheader("Tracked Pipeline Reports & Exports")
     md_reports: dict[str, str] = reports_bundle.get("markdown_reports") or {}

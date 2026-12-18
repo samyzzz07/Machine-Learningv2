@@ -392,6 +392,7 @@ def _render_inline_model_picker(
     pool_tag: str,
 ) -> list[ModelArtifact]:
     """Render an explicit model dropdown menu directly inside Live Inference."""
+    pool = [a for a in pool if a.stage.lower() != "baseline"]
     by_id = {a.model_id: a for a in pool}
     ids = list(by_id.keys())
     if not ids:

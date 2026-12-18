@@ -398,7 +398,7 @@ def build_classification_reports(report_dir: Path) -> list[dict[str, Any]]:
 
 
 def build_regression_reports(report_dir: Path) -> None:
-    split_contract = json.dumps(
+    split_contract_v2 = json.dumps(
         {
             "split_policy": "fixed_80_20_zero_overlap",
             "cv_policy": "5_fold_cv_max_15pct_gap",
@@ -408,10 +408,20 @@ def build_regression_reports(report_dir: Path) -> None:
             "source": "docs/regression_v2/FINAL_MODEL_REPORT.md",
         }
     )
+    split_contract_exp1 = json.dumps(
+        {
+            "split_policy": "chronological_holdout",
+            "cv_policy": "forward_chaining_group_disjoint",
+            "grouping": "near_duplicate_booking_key",
+            "train_window": "62,430 bookings (2015-07-01..2017-04-26)",
+            "holdout_window": "15,692 bookings (2017-04-27..2017-08-31)",
+            "source": "colab_runs/exp1_final_promoted/reports/regression_summary.csv",
+        }
+    )
 
     # Exact metrics from docs/regression_v2/FINAL_MODEL_REPORT.md Section 4
     best_baseline_rmse = 14.1637  # XGBoost (Untuned) CV RMSE
-    rows = [
+    v2_rows = [
         ("ensemble", "stacking", "V2FinalEnsemble (HGBR+CB+LGBM)", 13.9094, 0.3052, 13.6361, 14.6635, 8.2304, 0.8775, 12.58, "v2-final-ensemble"),
         ("optimized", "gbdt", "CatBoost (Tuned)", 14.1514, None, 13.9743, 14.9582, 8.6413, 0.8714, 11.00, "v2-catboost-tuned"),
         ("optimized", "gbdt", "HistGradientBoosting (Tuned)", 14.1619, None, 13.8713, 14.8349, 8.4277, 0.8733, 14.34, "v2-hgbr-tuned"),
@@ -421,32 +431,94 @@ def build_regression_reports(report_dir: Path) -> None:
         ("baseline", "gbdt", "HistGradientBoosting (Untuned)", 14.7094, None, 14.7260, 15.6826, 9.2584, 0.8572, 9.00, "v2-hgbr-base"),
         ("baseline", "linear", "Ridge (Untuned Baseline)", 19.4298, None, 19.8718, 20.6562, 14.0674, 0.7399, 2.71, "v2-ridge-base"),
     ]
-    records = []
-    for rank, (stage, fam, name, cv, cv_std, hold_paid, hold_all, mae, r2, gap, rid) in enumerate(rows, start=1):
+    records: list[dict[str, Any]] = []
+    for stage, fam, name, cv, cv_std, hold_paid, hold_all, mae, r2, gap, rid in v2_rows:
         records.append(
             {
-                "rank": rank,
                 "stage": stage,
                 "model_family": fam,
                 "model_name": name,
+                "eval_protocol": "V2 Paid 80/20 (17f)",
                 "primary_value": cv,
                 "rmse_cv_std": cv_std,
+                "rmse_core_cv": None,
                 "holdout_value": hold_paid,
                 "holdout_all_hybrid": hold_all,
+                "cv_mae": None,
                 "paid_test_mae": mae,
                 "paid_test_r2": r2,
                 "test_gap_pct": gap,
+                "train_time_sec": None,
                 "delta_vs_best_baseline": round(cv - best_baseline_rmse, 4),
                 "run_id": rid,
                 "git_commit": "regression-v2",
-                "params": split_contract,
+                "params": split_contract_v2,
             }
         )
-    df = pd.DataFrame(records)
+
+    # Exact tracked metrics for the 8 imported mlartifacts models (matched 8/8 by MLflow run_id
+    # in colab_runs/exp1_final_promoted/reports/regression_summary.csv).
+    # Tuple: (stage, family, name, rmse_cv, rmse_cv_std, rmse_core_cv, rmse_holdout, mae_cv, mae_holdout, r2_holdout, train_s, run_id)
+    exp1_rows = [
+        ("ensemble", "voting", "MedianVotingRegressor (Ensemble)", 26.9167, 14.2942, 19.6727, 21.9683, 14.0042, 15.4493, 0.6866, 751.16, "52798c2e771d41e8bab55e55aeb9d95a"),
+        ("ensemble", "voting", "TrimmedMeanVotingRegressor (Ensemble)", 27.0295, 14.1910, 19.7285, 22.5470, 13.9865, 15.9135, 0.6699, 548.97, "8c8e00501f284c81a6a907c27710a156"),
+        ("ensemble", "voting", "VotingRegressor (Ensemble)", 27.1273, 14.2397, 19.8766, 21.7714, 14.1843, 15.3171, 0.6922, 753.97, "9004b90e52704edca870367bdef38d44"),
+        ("ensemble", "blending", "WeightedBlending (Ensemble)", 27.5054, 13.9478, 20.1254, 23.6758, 14.2515, 16.8570, 0.6360, 461.41, "302ea77313e64c0f87db776c32250360"),
+        ("optimized", "linear", "HuberRegressor (Tuned)", 27.9614, 14.0288, 20.9180, 24.5982, 15.3713, 17.8325, 0.6071, 121.63, "4b38e748ef384542a1338a84aa2a8cd6"),
+        ("ensemble", "stacking", "StackingRegressor (Ensemble)", 28.1322, 15.0174, 21.7597, 21.4962, 16.6048, 15.3544, 0.7000, 481.09, "915540faa96e4cb9b8597079b10a699a"),
+        ("optimized", "gbdt", "XGBRegressor (Tuned)", 28.1842, 14.0822, 21.2248, 22.7730, 15.0871, 15.9420, 0.6632, 14.97, "89108a251eb14337857c58117968d4c2"),
+        ("optimized", "linear", "LinearSVR (Tuned)", 28.7295, 14.6638, 22.2555, 24.4959, 16.5912, 17.7328, 0.6104, 16.71, "49be4d2049c3497abb0fce6377f2d5ff"),
+    ]
+    for stage, fam, name, rmse_cv, rmse_std, rmse_core, rmse_hold, mae_cv, mae_hold, r2_hold, train_s, rid in exp1_rows:
+        records.append(
+            {
+                "stage": stage,
+                "model_family": fam,
+                "model_name": name,
+                "eval_protocol": "Chronological H2 (23f)",
+                "primary_value": rmse_cv,
+                "rmse_cv_std": rmse_std,
+                "rmse_core_cv": rmse_core,
+                "holdout_value": rmse_hold,
+                "holdout_all_hybrid": None,
+                "cv_mae": mae_cv,
+                "paid_test_mae": mae_hold,
+                "paid_test_r2": r2_hold,
+                "test_gap_pct": None,
+                "train_time_sec": train_s,
+                "delta_vs_best_baseline": round(rmse_cv - best_baseline_rmse, 4),
+                "run_id": rid,
+                "git_commit": "exp1-promoted",
+                "params": split_contract_exp1,
+            }
+        )
+
+    df = pd.DataFrame(records).sort_values("primary_value", ascending=True, kind="stable").reset_index(drop=True)
+    df.insert(0, "rank", range(1, len(df) + 1))
     df.to_csv(report_dir / "regression_summary.csv", index=False)
 
-    lb_cols = ["rank", "model_name", "stage", "model_family", "primary_value", "holdout_value", "paid_test_mae", "paid_test_r2", "delta_vs_best_baseline"]
-    lb_md = "# Regression Leaderboard (ADR · € RMSE)\n\n" + _df_to_markdown(df[lb_cols]) + "\n"
+    lb_cols = [
+        "rank",
+        "model_name",
+        "stage",
+        "model_family",
+        "eval_protocol",
+        "primary_value",
+        "holdout_value",
+        "cv_mae",
+        "paid_test_mae",
+        "paid_test_r2",
+        "delta_vs_best_baseline",
+    ]
+    lb_md = (
+        "# Regression Leaderboard (ADR · € RMSE)\n\n"
+        "> **Note on evaluation protocols:** `V2 Paid 80/20 (17f)` models are scored on deduplicated paid bookings "
+        "(`ADR <= 286.45` in training, 5-fold CV). `Chronological H2 (23f)` models (imported from `mlartifacts` / "
+        "`exp1_final_promoted`) were trained and evaluated on a chronological summer-2017 holdout including raw "
+        "extreme ADR outliers (explaining their higher raw RMSE vs. `rmse_core_cv` and `cv_mae`).\n\n"
+        + _df_to_markdown(df[lb_cols])
+        + "\n"
+    )
     (report_dir / "regression_leaderboard.md").write_text(lb_md, encoding="utf-8")
 
     # Copy the authoritative FINAL_MODEL_REPORT.md to docs/reports/regression_report.md
@@ -474,22 +546,41 @@ def build_clustering_reports(report_dir: Path) -> None:
         {
             "split_policy": "train_70_val_20_predict_10",
             "cv_policy": "optuna_unsupervised_silhouette",
-            "grouping": "leak_free_4d_trial_a_and_continuous_famd",
+            "grouping": "leak_free_2d_pca_4d_trial_a_and_continuous_famd",
             "train_window": "37,135 train bookings",
             "holdout_window": "10,610 validation + 5,305 holdout bookings",
-            "source": "src/hotel_booking/clustering/outputs/*_optuna/baseline_vs_tuned_*.csv",
+            "source": "src/hotel_booking/clustering/outputs/*_optuna/ + *_profiling_2d/ + hdbscan_continuous/",
         }
     )
 
     rows: list[dict[str, Any]] = []
 
-    def _add(name: str, stage: str, family: str, sil: float, db: float | None, ch: float | None, k: int | None, fit_s: float | None, rid: str) -> None:
+    def _add(
+        name: str,
+        stage: str,
+        family: str,
+        sil: float,
+        db: float | None,
+        ch: float | None,
+        k: int | None,
+        fit_s: float | None,
+        rid: str,
+        *,
+        feature_space: str,
+        sil_4d_ref: float | None = None,
+    ) -> None:
         rows.append(
             {
                 "stage": stage,
                 "model_family": family,
                 "model_name": name,
+                "feature_space": feature_space,
                 "primary_value": round(float(sil), 4),
+                "silhouette_4d_ref": (
+                    round(float(sil_4d_ref), 4)
+                    if sil_4d_ref is not None and pd.notna(sil_4d_ref)
+                    else None
+                ),
                 "holdout_value": None,
                 "davies_bouldin": round(float(db), 4) if db is not None and pd.notna(db) else None,
                 "calinski_harabasz": round(float(ch), 2) if ch is not None and pd.notna(ch) else None,
@@ -501,7 +592,7 @@ def build_clustering_reports(report_dir: Path) -> None:
             }
         )
 
-    # Read each real baseline_vs_tuned CSV
+    # Read each real 4D Trial A baseline_vs_tuned CSV
     specs = [
         ("gmm_optuna/baseline_vs_tuned_gmm.csv", "gmm", {"Baseline GMM": ("GMM (Baseline 4D)", "baseline"), "Optuna-Tuned GMM": ("GMM (Optuna 4D)", "optimized")}),
         ("kmeans_optuna/baseline_vs_tuned_kmeans.csv", "kmeans", {"Baseline K-Means": ("K-Means (Baseline 4D)", "baseline"), "Optuna-Tuned K-Means": ("K-Means (Optuna 4D)", "optimized")}),
@@ -529,6 +620,8 @@ def build_clustering_reports(report_dir: Path) -> None:
                 k_val,
                 rec.get("fit_time_sec"),
                 f"{fam}-{stage}",
+                feature_space="4D Trial A",
+                sil_4d_ref=rec["val_silhouette"],
             )
 
     # Add GMM Tuned PCA90
@@ -548,9 +641,10 @@ def build_clustering_reports(report_dir: Path) -> None:
                 r.get("n_components"),
                 r.get("fit_time_sec"),
                 "gmm-pca90",
+                feature_space="PCA90",
             )
 
-    # Add E-Means Optuna
+    # Add E-Means Optuna (4D Trial A)
     em_csv = clu_out / "emeans_optuna" / "baseline_vs_tuned_emeans.csv"
     if em_csv.is_file():
         em = pd.read_csv(em_csv)
@@ -568,35 +662,144 @@ def build_clustering_reports(report_dir: Path) -> None:
                 rec.get("n_clusters"),
                 rec.get("fit_time_sec"),
                 f"emeans-{stage}",
+                feature_space="4D Trial A",
+                sil_4d_ref=rec["val_silhouette"],
             )
 
-    df = pd.DataFrame(rows).sort_values("primary_value", ascending=False, kind="stable").reset_index(drop=True)
+    # Add all 5 2D PCA profiled models
+    specs_2d = [
+        ("gmm_profiling_2d/gmm_2d_metrics.csv", "GMM (2D PCA)", "gmm", "gmm-2d-pca"),
+        ("kmeans_profiling_2d/kmeans_2d_metrics.csv", "K-Means (2D PCA)", "kmeans", "kmeans-2d-pca"),
+        ("emeans_profiling_2d/emeans_2d_metrics.csv", "E-Means (2D PCA)", "emeans", "emeans-2d-pca"),
+        ("agglomerative_profiling_2d/agglomerative_2d_metrics.csv", "Agglomerative (2D PCA)", "agglomerative", "agglomerative-2d-pca"),
+        ("hdbscan_profiling_2d/hdbscan_2d_metrics.csv", "HDBSCAN (2D PCA)", "hdbscan", "hdbscan-2d-pca"),
+    ]
+    for rel, name, fam, rid in specs_2d:
+        fp = clu_out / rel
+        if not fp.is_file():
+            continue
+        df_2d = pd.read_csv(fp)
+        if df_2d.empty:
+            continue
+        rec = df_2d.iloc[0].to_dict()
+        _add(
+            name,
+            "optimized",
+            fam,
+            rec["val_silhouette"],
+            rec.get("val_davies_bouldin"),
+            rec.get("val_calinski_harabasz"),
+            rec.get("n_clusters"),
+            rec.get("fit_time_sec"),
+            rid,
+            feature_space="2D PCA",
+            sil_4d_ref=rec.get("val_silhouette_in_4d_ref"),
+        )
+
+    # Add HDBSCAN Continuous FAMD + PCA3
+    hdb_cont_cmp = clu_out / "hdbscan_continuous" / "old_vs_new_hdbscan_comparison.csv"
+    hdb_cont_metrics = (
+        clu_out / "hdbscan_profiling" / "continuous_famd_pca3" / "hdbscan_continuous_famd_pca3_metrics.csv"
+    )
+    if hdb_cont_cmp.is_file():
+        hc = pd.read_csv(hdb_cont_cmp)
+        tuned = hc[
+            hc["pipeline"].astype(str).str.contains("Continuous", case=False, na=False)
+            & hc["variant"].astype(str).str.contains("Optuna", case=False, na=False)
+        ]
+        if not tuned.empty:
+            r = tuned.iloc[0]
+            _add(
+                "HDBSCAN (Continuous FAMD)",
+                "optimized",
+                "hdbscan",
+                r["val_silhouette"],
+                r.get("val_davies_bouldin"),
+                r.get("val_calinski_harabasz"),
+                r.get("n_clusters"),
+                r.get("fit_time_sec"),
+                "hdbscan-continuous-famd",
+                feature_space="Continuous FAMD",
+            )
+    elif hdb_cont_metrics.is_file():
+        hm = pd.read_csv(hdb_cont_metrics)
+        if not hm.empty:
+            r = hm.iloc[0]
+            _add(
+                "HDBSCAN (Continuous FAMD)",
+                "optimized",
+                "hdbscan",
+                r["val_silhouette"],
+                r.get("val_davies_bouldin"),
+                r.get("val_calinski_harabasz"),
+                r.get("n_clusters"),
+                None,
+                "hdbscan-continuous-famd",
+                feature_space="Continuous FAMD",
+            )
+
+    df = pd.DataFrame(rows)
+    df["combined_score"] = 0.5 * df["primary_value"] + 0.5 * (1.0 / (1.0 + df["davies_bouldin"]))
+    df = df.sort_values(
+        ["combined_score", "primary_value", "davies_bouldin"],
+        ascending=[False, False, True],
+        kind="stable",
+    ).reset_index(drop=True)
     df.insert(0, "rank", range(1, len(df) + 1))
-    baselines = df[df["stage"] == "baseline"]["primary_value"]
-    best_base = float(baselines.max()) if not baselines.empty else 0.3850
-    df["delta_vs_best_baseline"] = (df["primary_value"] - best_base).round(4)
+    baselines = df[df["stage"] == "baseline"]["combined_score"]
+    best_base = float(baselines.max()) if not baselines.empty else 0.4495
+    df["delta_vs_best_baseline"] = (df["combined_score"] - best_base).round(4)
+    df["combined_score"] = df["combined_score"].round(4)
     df.to_csv(report_dir / "clustering_summary.csv", index=False)
 
-    lb_cols = ["rank", "model_name", "stage", "model_family", "primary_value", "davies_bouldin", "calinski_harabasz", "n_clusters", "delta_vs_best_baseline"]
-    lb_md = "# Clustering Leaderboard (Validation Silhouette Score)\n\n" + _df_to_markdown(df[lb_cols]) + "\n"
+    lb_cols = [
+        "rank",
+        "model_name",
+        "stage",
+        "model_family",
+        "feature_space",
+        "combined_score",
+        "primary_value",
+        "davies_bouldin",
+        "silhouette_4d_ref",
+        "calinski_harabasz",
+        "n_clusters",
+        "delta_vs_best_baseline",
+    ]
+    lb_md = (
+        "# Clustering Leaderboard (Ranked by Silhouette + Davies–Bouldin)\n\n"
+        "> **Ranking formula:** `combined_score = 0.5 × Silhouette + 0.5 × (1 / (1 + Davies–Bouldin))` "
+        "(higher is better — rewards both high Silhouette and low Davies–Bouldin equally).\n"
+        "> **Note on feature spaces:** `2D PCA` models are scored in the 2D PCA projection (`67.57%` "
+        "explained variance); `silhouette_4d_ref` reports their silhouette evaluated back in the full 4D "
+        "reference space (`0.3253–0.3474`) for direct comparison with `4D Trial A` models.\n\n"
+        + _df_to_markdown(df[lb_cols])
+        + "\n"
+    )
     (report_dir / "clustering_leaderboard.md").write_text(lb_md, encoding="utf-8")
 
     # Build clustering_report.md combining leaderboard + GMM segment profiles + DT fidelity
     lines = [
         "# Clustering & Customer Segmentation Report",
         "",
-        "Consolidates Optuna hyperparameter optimization, cluster profiling, decision-tree interpretability, "
-        "and stability analysis across all 5 clustering families (`GMM`, `K-Means`, `E-Means`, `Agglomerative`, `HDBSCAN`).",
+        "Consolidates Optuna hyperparameter optimization, 2D PCA projection models, continuous FAMD experiments, "
+        "cluster profiling, decision-tree interpretability, and stability analysis across all 5 clustering families "
+        "(`GMM`, `K-Means`, `E-Means`, `Agglomerative`, `HDBSCAN`).",
         "",
         "## 1. Model Comparison (Validation Set · `n = 10,610`)",
+        "",
+        "> Ranked jointly by **Silhouette** (↑) and **Davies–Bouldin** (↓) via "
+        "`combined_score = 0.5 × Silhouette + 0.5 × 1 / (1 + Davies–Bouldin)`. "
+        "`2D PCA` scores are computed in the 2-component PCA space (`67.57%` variance); "
+        "compare `silhouette_4d_ref` for apples-to-apples scoring against `4D Trial A` models.",
         "",
         _df_to_markdown(df[lb_cols]),
         "",
         "## 2. Collected Local Model Artifacts (`outputs/models/clustering/`)",
         "",
         "All 15 trained clustering `.pkl` files have been consolidated into `outputs/models/clustering/`. "
-        "Thirteen models expose direct `.predict()` inference in **Live Inference** (including soft cluster "
-        "membership probabilities for all 4 GMM variants).",
+        "Thirteen models expose direct `.predict()` inference in **Live Inference** (including all 5 `2D PCA` "
+        "models and soft cluster membership probabilities for all 4 GMM variants).",
         "",
     ]
     dt_summary = clu_out / "decision_tree_profiling" / "cross_model_dt_summary.md"
@@ -615,6 +818,46 @@ def build_ensemble_and_final_recommendation(report_dir: Path) -> None:
                 "meta_learner": "Equal weight (1/3 each, zero fitted blend weights)",
                 "cv_mean": 13.9094,
                 "holdout": 13.6361,
+            },
+            {
+                "task": "regression",
+                "ensemble": "MedianVotingRegressor (Ensemble)",
+                "constituents": "LogXGB; LogXGBTE100; LogLGBM; DetrendedLGBM; DetrendedXGB; DetrendedXGBPHub",
+                "meta_learner": "Pointwise median across 6 members (Chronological H2)",
+                "cv_mean": 26.9167,
+                "holdout": 21.9683,
+            },
+            {
+                "task": "regression",
+                "ensemble": "TrimmedMeanVotingRegressor (Ensemble)",
+                "constituents": "LogXGB; LogXGBTE100; LogLGBM; DetrendedLGBM; DetrendedXGB",
+                "meta_learner": "Trimmed mean (trim_count=1, Chronological H2)",
+                "cv_mean": 27.0295,
+                "holdout": 22.5470,
+            },
+            {
+                "task": "regression",
+                "ensemble": "VotingRegressor (Ensemble)",
+                "constituents": "LogXGB; LogXGBTE100; LogLGBM; DetrendedLGBM; DetrendedXGB; DetrendedXGBPHub",
+                "meta_learner": "Unweighted mean across 6 members (Chronological H2)",
+                "cv_mean": 27.1273,
+                "holdout": 21.7714,
+            },
+            {
+                "task": "regression",
+                "ensemble": "WeightedBlending (Ensemble)",
+                "constituents": "LogXGB; LogXGBTE100; LogLGBM; HuberRegressor",
+                "meta_learner": "Shrunk L1 simplex on OOF (weights 0.256 / 0.249 / 0.228 / 0.267)",
+                "cv_mean": 27.5054,
+                "holdout": 23.6758,
+            },
+            {
+                "task": "regression",
+                "ensemble": "StackingRegressor (Ensemble)",
+                "constituents": "LogXGB; LogXGBTE100; LogLGBM; HuberRegressor",
+                "meta_learner": "Ridge(alpha=100.0, positive=True) on forward-chain OOF",
+                "cv_mean": 28.1322,
+                "holdout": 21.4962,
             },
             {
                 "task": "classification",
@@ -641,7 +884,7 @@ def build_ensemble_and_final_recommendation(report_dir: Path) -> None:
 ## 1. Regression (`ADR` Nightly Rate Forecast)
 - **Recommended Champion:** **V2 Top-3 Equal-Weight Ensemble (`1/3 HGBR + 1/3 CatBoost + 1/3 LightGBM`) + Hybrid Zero-ADR Rule**
 - **Performance:** 5-Fold CV RMSE **`13.9094 ± 0.3052`**, Held-Out Paid Test RMSE **`13.6361`** (MAE `8.23`, R² `0.8775`, gap `12.58%`), All-Bookings Test RMSE **`14.6635`** (saving `-3.6544` RMSE via the deterministic zero-ADR rule).
-- **Local Serving Status:** Placeholder demo rules active in Live Inference until fitted regression `.joblib`/`.pkl` binaries are placed in `outputs/models/regression/`.
+- **Local Serving Status:** **12** fitted `.joblib` regression models installed in `outputs/models/regression/` (V2 tuned GBDTs & final ensemble plus tuned H2 baselines and multi-model ensembles).
 
 ## 2. Classification (`IsCanceled` Cancellation Risk)
 - **Recommended Champion:** **Experiment 10 — Enhanced All Five** (`HGB + RF_LDA + NN_PCA_LDA + SVM + LR_LDA`)
@@ -650,7 +893,8 @@ def build_ensemble_and_final_recommendation(report_dir: Path) -> None:
 - **Local Serving Status:** All **36** fitted `.joblib` models installed in `outputs/models/classification/`.
 
 ## 3. Clustering (Booking Persona Segmentation)
-- **Recommended Champions:** **GMM (Optuna 4D)** (Silhouette **`0.4190`**, Davies–Bouldin **`0.8999`**, soft segment probabilities) and **K-Means (Optuna 4D)** (Silhouette **`0.4175`**, 6 balanced segments), complemented by **HDBSCAN (Continuous FAMD)** (`96.51%` depth-3 decision-tree fidelity).
+- **2D PCA Projection Leaders (`67.57%` variance):** **HDBSCAN (2D PCA)** (`0.5466`), **K-Means (2D PCA)** & **E-Means (2D PCA)** (`0.5457`), **GMM (2D PCA)** (`0.5455`, Davies–Bouldin `0.5768`), and **Agglomerative (2D PCA)** (`0.5413`) — with 4D reference silhouettes of `0.3253–0.3474`.
+- **Full 4D Space Champions:** **GMM (Optuna 4D)** (Silhouette **`0.4190`**, Davies–Bouldin **`0.8999`**, soft segment probabilities) and **K-Means (Optuna 4D)** (Silhouette **`0.4175`**, 6 balanced segments), complemented by **HDBSCAN (Continuous FAMD)** (`96.51%` depth-3 decision-tree fidelity).
 - **Local Serving Status:** All **15** `.pkl` artifacts consolidated in `outputs/models/clustering/` (13 directly callable in Live Inference).
 """
     (report_dir / "final_recommendation.md").write_text(rec, encoding="utf-8")
