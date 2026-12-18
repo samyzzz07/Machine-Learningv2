@@ -70,8 +70,10 @@ DEFAULT_OUTPUT_PATH = V2_MODEL_RESULTS_DIR / "pca_evaluation_cv.json"
 
 
 def _to_dense(matrix: Any) -> np.ndarray:
-    """Convert a sparse matrix or ndarray cleanly to a dense float64 ndarray."""
-    return np.asarray(matrix.toarray() if hasattr(matrix, "toarray") else matrix, dtype=float)
+    """Convert sparse or dense input to a regular float array."""
+    if hasattr(matrix, "toarray"):
+        matrix = matrix.toarray()
+    return np.asarray(matrix, dtype=float)
 
 
 class V2NumericPCAPreprocessor(BaseEstimator, TransformerMixin):
@@ -105,13 +107,15 @@ class V2NumericPCAPreprocessor(BaseEstimator, TransformerMixin):
         base_df = self.base_prep_.transform(X)
         num_vals = base_df[V2_NUMERIC_FEATURES].to_numpy(dtype=float)
 
-        self.scaler_ = StandardScaler().fit(num_vals)
-        scaled = self.scaler_.transform(num_vals)
+        self.scaler_ = StandardScaler()
+        scaled = self.scaler_.fit_transform(num_vals)
+
         self.pca_ = PCA(
             n_components=self.n_components,
             svd_solver="full",
             random_state=self.random_state,
-        ).fit(scaled)
+        )
+        self.pca_.fit(scaled)
         self.n_pca_components_ = int(self.pca_.n_components_)
         self.pc_columns_ = [f"PC{i}" for i in range(1, self.n_pca_components_ + 1)]
         return self
@@ -146,13 +150,15 @@ class V2FullOHEPCAPreprocessor(BaseEstimator, TransformerMixin):
         dense = _to_dense(self.ohe_prep_.transform(X))
         self.n_input_features_ = int(dense.shape[1])
 
-        self.scaler_ = StandardScaler().fit(dense)
-        scaled = self.scaler_.transform(dense)
+        self.scaler_ = StandardScaler()
+        scaled = self.scaler_.fit_transform(dense)
+
         self.pca_ = PCA(
             n_components=self.n_components,
             svd_solver="full",
             random_state=self.random_state,
-        ).fit(scaled)
+        )
+        self.pca_.fit(scaled)
         self.n_pca_components_ = int(self.pca_.n_components_)
         return self
 
@@ -175,6 +181,7 @@ def compute_pca_variance_profile(X_train: pd.DataFrame) -> dict[str, Any]:
     cum_ohe = np.cumsum(pca_ohe.explained_variance_ratio_)
 
     def _k_for(cum: np.ndarray, thr: float) -> int:
+        """Return how many components are needed to reach a variance threshold."""
         return int(np.searchsorted(cum, thr) + 1)
 
     return {
@@ -210,16 +217,22 @@ def _summarize_cv_preds(
     tr_m = float(np.mean(tr_rmses))
     va_m = float(np.mean(val_rmses))
     gap = va_m - tr_m
-    rel_pct = (gap / max(va_m, 1e-9)) * 100.0
+    rel_pct = gap / max(va_m, 1e-9) * 100.0
+
+    if len(val_rmses) > 1:
+        val_rmse_std = float(np.std(val_rmses, ddof=1))
+    else:
+        val_rmse_std = 0.0
+
     out: dict[str, Any] = {
         "train_rmse_mean": round(tr_m, 4),
         "val_rmse_mean": round(va_m, 4),
-        "val_rmse_std": round(float(np.std(val_rmses, ddof=1)) if len(val_rmses) > 1 else 0.0, 4),
+        "val_rmse_std": round(val_rmse_std, 4),
         "gap_val_minus_train": round(gap, 4),
         "rel_gap_pct": round(rel_pct, 2),
         "val_mae_mean": round(float(np.mean(val_maes)), 4),
         "val_r2_mean": round(float(np.mean(val_r2s)), 4),
-        "fold_val_rmse": [round(v, 4) for v in val_rmses],
+        "fold_val_rmse": [round(value, 4) for value in val_rmses],
     }
     if avg_components is not None:
         out["avg_pca_components"] = round(avg_components, 1)
@@ -257,8 +270,7 @@ def run_pca_comparison_cv(
     kf = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
     splits = list(kf.split(X))
 
-    buckets: dict[str, dict[str, list[float]]] = {}
-    for key in (
+    result_names = (
         "no_pca_hgbr",
         "no_pca_catboost",
         "no_pca_lightgbm",
@@ -271,8 +283,11 @@ def run_pca_comparison_cv(
         "ohe_pca_hgbr",
         "ohe_pca_lightgbm",
         "ohe_pca_ridge",
-    ):
-        buckets[key] = {"tr": [], "val": [], "mae": [], "r2": []}
+    )
+    buckets: dict[str, dict[str, list[float]]] = {
+        name: {"tr": [], "val": [], "mae": [], "r2": []}
+        for name in result_names
+    }
 
     num_pca_ks: list[int] = []
     ohe_pca_ks: list[int] = []
@@ -296,9 +311,12 @@ def run_pca_comparison_cv(
 
         # --- 1. WITHOUT PCA (Current Locked 25-Feature Pipeline) ---
         nat_prep = V2NativeCategoricalPreprocessor().fit(X_tr)
-        Z_tr_nat, Z_val_nat = nat_prep.transform(X_tr), nat_prep.transform(X_val)
+        Z_tr_nat = nat_prep.transform(X_tr)
+        Z_val_nat = nat_prep.transform(X_val)
+
         cb_prep = V2CatBoostPreprocessor().fit(X_tr)
-        Z_tr_cb, Z_val_cb = cb_prep.transform(X_tr), cb_prep.transform(X_val)
+        Z_tr_cb = cb_prep.transform(X_tr)
+        Z_val_cb = cb_prep.transform(X_val)
 
         m_hgbr = HistGradientBoostingRegressor(**eff_hgbr).fit(Z_tr_nat, y_tr_f)
         m_lgb = LGBMRegressor(**eff_lgb).fit(Z_tr_nat, y_tr_f)
@@ -338,15 +356,21 @@ def run_pca_comparison_cv(
 
         # --- 2. NUMERIC PCA (95% variance on 16 numerics + 9 native categoricals) ---
         npca_nat = V2NumericPCAPreprocessor(
-            n_components=variance_threshold, cat_mode="native_cat", random_state=random_state
+            n_components=variance_threshold,
+            cat_mode="native_cat",
+            random_state=random_state,
         ).fit(X_tr)
         num_pca_ks.append(npca_nat.n_pca_components_)
-        Z_tr_npca, Z_val_npca = npca_nat.transform(X_tr), npca_nat.transform(X_val)
+        Z_tr_npca = npca_nat.transform(X_tr)
+        Z_val_npca = npca_nat.transform(X_val)
 
         npca_cb = V2NumericPCAPreprocessor(
-            n_components=variance_threshold, cat_mode="catboost", random_state=random_state
+            n_components=variance_threshold,
+            cat_mode="catboost",
+            random_state=random_state,
         ).fit(X_tr)
-        Z_tr_npca_cb, Z_val_npca_cb = npca_cb.transform(X_tr), npca_cb.transform(X_val)
+        Z_tr_npca_cb = npca_cb.transform(X_tr)
+        Z_val_npca_cb = npca_cb.transform(X_val)
 
         p_hgbr = HistGradientBoostingRegressor(**eff_hgbr).fit(Z_tr_npca, y_tr_f)
         p_lgb = LGBMRegressor(**eff_lgb).fit(Z_tr_npca, y_tr_f)
@@ -371,10 +395,13 @@ def run_pca_comparison_cv(
 
         # --- 3. FULL-FEATURE OHE PCA (95% variance on all 145 OHE features) ---
         opca = V2FullOHEPCAPreprocessor(
-            n_components=variance_threshold, min_frequency=10, random_state=random_state
+            n_components=variance_threshold,
+            min_frequency=10,
+            random_state=random_state,
         ).fit(X_tr)
         ohe_pca_ks.append(opca.n_pca_components_)
-        Z_tr_opca, Z_val_opca = opca.transform(X_tr), opca.transform(X_val)
+        Z_tr_opca = opca.transform(X_tr)
+        Z_val_opca = opca.transform(X_val)
 
         oh_hgbr = HistGradientBoostingRegressor(**eff_hgbr_dense).fit(Z_tr_opca, y_tr_f)
         oh_lgb = LGBMRegressor(**eff_lgb).fit(Z_tr_opca, y_tr_f)
@@ -414,13 +441,15 @@ def run_pca_comparison_cv(
 
     results: dict[str, Any] = {}
     for key, vals in buckets.items():
+        avg_k: float | None = None
         if key.startswith("num_pca_"):
-            avg_k: float | None = avg_num_k
+            avg_k = avg_num_k
         elif key.startswith("ohe_pca_"):
             avg_k = avg_ohe_k
-        else:
-            avg_k = None
-        results[key] = _summarize_cv_preds(vals["tr"], vals["val"], vals["mae"], vals["r2"], avg_k)
+
+        results[key] = _summarize_cv_preds(
+            vals["tr"], vals["val"], vals["mae"], vals["r2"], avg_k
+        )
 
     no_pca_ens_rmse = results["no_pca_ensemble_3m"]["val_rmse_mean"]
     num_pca_ens_rmse = results["num_pca_ensemble_3m"]["val_rmse_mean"]
@@ -459,7 +488,9 @@ def main() -> None:
     d = report["decision"]
     print("\n=== Leak-Free 5-Fold CV PCA Evaluation (0% Test Access) ===", flush=True)
     for key, m in r.items():
-        extra = f" ({m['avg_pca_components']:.0f} PCs)" if "avg_pca_components" in m else ""
+        extra = ""
+        if "avg_pca_components" in m:
+            extra = f" ({m['avg_pca_components']:.0f} PCs)"
         print(
             f"  {key:22s}{extra:10s} | Train={m['train_rmse_mean']:.4f} "
             f"| Val={m['val_rmse_mean']:.4f} +/- {m['val_rmse_std']:.4f} "

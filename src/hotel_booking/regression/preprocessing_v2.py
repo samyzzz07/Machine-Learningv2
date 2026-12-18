@@ -168,96 +168,111 @@ def extract_v2_xy(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
 
 
 def add_arrival_calendar_and_timeline(dates: pd.Series) -> pd.DataFrame:
-    """Derive deterministic arrival calendar, cyclic, and continuous timeline features."""
-    jan1 = pd.to_datetime(dates.dt.year.astype(str) + "-01-01", format="%Y-%m-%d")
-    jan1_is_sunday = jan1.dt.day_of_week == 6
-    week_num = (dates.dt.strftime("%U").astype(int) + (~jan1_is_sunday).astype(int)).to_numpy(
-        dtype=float
+    """Create calendar and timeline features from arrival dates."""
+    # Keep the project's existing week-number convention exactly.
+    january_first = pd.to_datetime(
+        dates.dt.year.astype(str) + "-01-01",
+        format="%Y-%m-%d",
     )
-    week_theta = 2.0 * np.pi * (week_num - 1.0) / float(WEEK_CYCLE_PERIOD)
+    january_starts_on_sunday = january_first.dt.day_of_week == 6
+    week_numbers = dates.dt.strftime("%U").astype(int)
+    week_numbers = week_numbers + (~january_starts_on_sunday).astype(int)
+    week_numbers = week_numbers.to_numpy(dtype=float)
 
-    doy = dates.dt.day_of_year.to_numpy(dtype=float)
-    doy_theta = 2.0 * np.pi * (doy - 1.0) / DAY_OF_YEAR_PERIOD
-    arrival_days = (dates - TIMELINE_ANCHOR).dt.days.to_numpy(dtype=float)
+    week_angles = 2.0 * np.pi * (week_numbers - 1.0) / float(WEEK_CYCLE_PERIOD)
+    days_of_year = dates.dt.day_of_year.to_numpy(dtype=float)
+    day_angles = 2.0 * np.pi * (days_of_year - 1.0) / DAY_OF_YEAR_PERIOD
+    days_since_anchor = (dates - TIMELINE_ANCHOR).dt.days.to_numpy(dtype=float)
 
-    return pd.DataFrame(
-        {
-            "ArrivalDateWeekNumber": week_num,
-            "ArrivalDateDayOfMonth": dates.dt.day.to_numpy(dtype=float),
-            "ArrivalWeekCos": np.cos(week_theta).astype(float),
-            "ArrivalDaysSinceStart": arrival_days,
-            "ArrivalDayOfYearSin": np.sin(doy_theta).astype(float),
-            "ArrivalDayOfYearCos": np.cos(doy_theta).astype(float),
-            "ArrivalDateMonth": dates.dt.month_name().astype("string").to_numpy(),
-            "ArrivalDayOfWeek": dates.dt.day_name().astype("string").to_numpy(),
-        },
-        index=dates.index,
-    )
+    features = {
+        "ArrivalDateWeekNumber": week_numbers,
+        "ArrivalDateDayOfMonth": dates.dt.day.to_numpy(dtype=float),
+        "ArrivalWeekCos": np.cos(week_angles).astype(float),
+        "ArrivalDaysSinceStart": days_since_anchor,
+        "ArrivalDayOfYearSin": np.sin(day_angles).astype(float),
+        "ArrivalDayOfYearCos": np.cos(day_angles).astype(float),
+        "ArrivalDateMonth": dates.dt.month_name().astype("string").to_numpy(),
+        "ArrivalDayOfWeek": dates.dt.day_name().astype("string").to_numpy(),
+    }
+    return pd.DataFrame(features, index=dates.index)
 
 
 def add_booking_date_features(dates: pd.Series, lead_time: pd.Series) -> pd.DataFrame:
-    """Derive BookingDate = ArrivalDate - imputed LeadTime features kept in V2."""
-    lead_days = pd.to_timedelta(np.rint(lead_time.to_numpy(dtype=float)), unit="D")
-    booking_dates = dates - lead_days
-    return pd.DataFrame(
-        {
-            "BookingDaysSinceStart": (booking_dates - TIMELINE_ANCHOR).dt.days.to_numpy(
-                dtype=float
-            ),
-            "BookingMonth": booking_dates.dt.month_name().astype("string").to_numpy(),
-        },
-        index=dates.index,
-    )
+    """Create booking-date features from arrival date minus lead time."""
+    rounded_lead_days = np.rint(lead_time.to_numpy(dtype=float))
+    lead_time_delta = pd.to_timedelta(rounded_lead_days, unit="D")
+    booking_dates = dates - lead_time_delta
+
+    days_since_anchor = (booking_dates - TIMELINE_ANCHOR).dt.days
+    booking_months = booking_dates.dt.month_name().astype("string")
+    features = {
+        "BookingDaysSinceStart": days_since_anchor.to_numpy(dtype=float),
+        "BookingMonth": booking_months.to_numpy(),
+    }
+    return pd.DataFrame(features, index=dates.index)
 
 
 def prepare_v2_base_frame(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Stateless row-level cleaning + arrival calendar/timeline derivation (learns nothing)."""
+    """Clean raw inputs and add arrival-date features without learning from the data."""
     validate_v2_inputs(X)
-    out = X[V2_RAW_NUMERIC_COLUMNS + V2_RAW_CATEGORICAL_COLUMNS].copy()
+    kept_columns = V2_RAW_NUMERIC_COLUMNS + V2_RAW_CATEGORICAL_COLUMNS
+    cleaned = X[kept_columns].copy()
 
-    for col in V2_RAW_NUMERIC_COLUMNS:
-        out[col] = pd.to_numeric(out[col], errors="raise")
+    for column in V2_RAW_NUMERIC_COLUMNS:
+        cleaned[column] = pd.to_numeric(cleaned[column], errors="raise")
 
-    agent = _whole_number_text(out["Agent"])
-    out["Agent"] = agent.mask(agent == "0").fillna("No agent")
-    out["IsRepeatedGuest"] = _whole_number_text(out["IsRepeatedGuest"]).fillna("Unknown")
+    # Normalize Agent and IsRepeatedGuest as whole-number strings.
+    agent_values = _whole_number_text(cleaned["Agent"])
+    cleaned["Agent"] = agent_values.mask(agent_values == "0").fillna("No agent")
 
-    for col in V2_RAW_CATEGORICAL_COLUMNS:
-        if col in ("Agent", "IsRepeatedGuest"):
+    repeated_guest_values = _whole_number_text(cleaned["IsRepeatedGuest"])
+    cleaned["IsRepeatedGuest"] = repeated_guest_values.fillna("Unknown")
+
+    # Clean the remaining text categories.
+    for column in V2_RAW_CATEGORICAL_COLUMNS:
+        if column in ("Agent", "IsRepeatedGuest"):
             continue
-        text = out[col].astype("string").str.strip()
-        text = text.mask(text.str.upper().isin(["", "NULL"]))
-        out[col] = text.fillna("Unknown")
+
+        values = cleaned[column].astype("string").str.strip()
+        blank_values = values.str.upper().isin(["", "NULL"])
+        values = values.mask(blank_values)
+        cleaned[column] = values.fillna("Unknown")
 
     dates = _parse_dates(X)
-    cal = add_arrival_calendar_and_timeline(dates)
-    return pd.concat([out, cal], axis=1), dates
+    calendar_features = add_arrival_calendar_and_timeline(dates)
+    result = pd.concat([cleaned, calendar_features], axis=1)
+    return result, dates
 
 
 def is_zero_adr_business_rule(X: pd.DataFrame) -> np.ndarray:
-    """Return True for stays routed to ADR = 0.0 by business rule before calling the model.
+    """Mark complimentary and zero-night bookings that must predict ADR = 0."""
+    market_segment = X["MarketSegment"].astype("string").str.strip().fillna("")
+    weekend_nights = pd.to_numeric(X["StaysInWeekendNights"], errors="coerce")
+    week_nights = pd.to_numeric(X["StaysInWeekNights"], errors="coerce")
 
-    Rules:
-    - ``MarketSegment == "Complementary"`` (complimentary stays are not paid market rates).
-    - ``StaysInWeekendNights + StaysInWeekNights == 0`` (0-night stays are 100% ADR == 0),
-      only triggered when both night counts are non-missing so missing values reach the imputer.
-    """
-    segment = X["MarketSegment"].astype("string").str.strip().fillna("")
-    weekend = pd.to_numeric(X["StaysInWeekendNights"], errors="coerce")
-    week = pd.to_numeric(X["StaysInWeekNights"], errors="coerce")
-    zero_nights = weekend.notna() & week.notna() & ((weekend + week) <= 0.0)
-    return ((segment == "Complementary") | zero_nights).to_numpy(dtype=bool)
+    # Missing night counts do not trigger the rule; the imputer handles them later.
+    both_counts_present = weekend_nights.notna() & week_nights.notna()
+    total_nights = weekend_nights + week_nights
+    zero_night_booking = both_counts_present & (total_nights <= 0.0)
+    complimentary_booking = market_segment == "Complementary"
+
+    zero_rule_mask = complimentary_booking | zero_night_booking
+    return zero_rule_mask.to_numpy(dtype=bool)
 
 
 def predict_adr_with_zero_rule(X: pd.DataFrame, fitted_model: Any) -> np.ndarray:
-    """Hybrid inference: if complimentary or 0-night stay -> 0.0, else AI model prediction."""
+    """Predict ADR, forcing complimentary and zero-night bookings to exactly zero."""
     zero_mask = is_zero_adr_business_rule(X)
-    preds = np.zeros(len(X), dtype=float)
     paid_mask = ~zero_mask
+
+    predictions = np.zeros(len(X), dtype=float)
     if paid_mask.any():
-        raw_preds = np.asarray(fitted_model.predict(X.loc[paid_mask]), dtype=float)
-        preds[paid_mask] = np.clip(raw_preds, 0.0, None)
-    return preds
+        paid_rows = X.loc[paid_mask]
+        paid_predictions = np.asarray(fitted_model.predict(paid_rows), dtype=float)
+        predictions[paid_mask] = np.clip(paid_predictions, 0.0, None)
+
+    return predictions
+
 
 
 class _BaseV2TabularPreprocessor(BaseEstimator, TransformerMixin):
@@ -283,26 +298,50 @@ class _BaseV2TabularPreprocessor(BaseEstimator, TransformerMixin):
     def _build_v2_tables(
         self, df: pd.DataFrame, dates: pd.Series
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
-        imputed = self.imputer_.transform(df[self.impute_numeric_cols_].to_numpy(dtype=float))
-        num_all = pd.DataFrame(imputed, columns=self.impute_numeric_cols_, index=df.index)
-        num_all["TotalNights"] = num_all["StaysInWeekendNights"] + num_all["StaysInWeekNights"]
-        num_all["TotalGuests"] = num_all["Adults"] + num_all["Children"] + num_all["Babies"]
+        """Build the numeric and categorical tables used by each model."""
+        raw_numeric = df[self.impute_numeric_cols_].to_numpy(dtype=float)
+        imputed_values = self.imputer_.transform(raw_numeric)
+        numeric_all = pd.DataFrame(
+            imputed_values,
+            columns=self.impute_numeric_cols_,
+            index=df.index,
+        )
 
-        booking = add_booking_date_features(dates, num_all["LeadTime"])
-        num_all["BookingDaysSinceStart"] = booking["BookingDaysSinceStart"].to_numpy(dtype=float)
+        numeric_all["TotalNights"] = (
+            numeric_all["StaysInWeekendNights"] + numeric_all["StaysInWeekNights"]
+        )
+        numeric_all["TotalGuests"] = (
+            numeric_all["Adults"] + numeric_all["Children"] + numeric_all["Babies"]
+        )
 
-        # Select only the 16 kept numeric features (dropping raw Children after TotalGuests).
-        num_df = num_all[V2_NUMERIC_FEATURES].copy()
-        base_cats = [c for c in V2_CATEGORICAL_FEATURES if c != "BookingMonth"]
-        cat_source = pd.concat([df[base_cats], booking[["BookingMonth"]]], axis=1)[
-            V2_CATEGORICAL_FEATURES
+        booking_features = add_booking_date_features(dates, numeric_all["LeadTime"])
+        numeric_all["BookingDaysSinceStart"] = booking_features[
+            "BookingDaysSinceStart"
+        ].to_numpy(dtype=float)
+
+        # Children contributes to TotalGuests but is not itself a final feature.
+        numeric_features = numeric_all[V2_NUMERIC_FEATURES].copy()
+        categorical_without_booking_month = [
+            column
+            for column in V2_CATEGORICAL_FEATURES
+            if column != "BookingMonth"
         ]
-        return num_df, cat_source
+        categorical_features = pd.concat(
+            [
+                df[categorical_without_booking_month],
+                booking_features[["BookingMonth"]],
+            ],
+            axis=1,
+        )
+        categorical_features = categorical_features[V2_CATEGORICAL_FEATURES]
+        return numeric_features, categorical_features
+
 
     def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
         del input_features
         _, _, ordered = get_v2_feature_names()
         return np.asarray(ordered, dtype=object)
+
 
 
 class V2NativeCategoricalPreprocessor(_BaseV2TabularPreprocessor):
@@ -323,17 +362,20 @@ class V2NativeCategoricalPreprocessor(_BaseV2TabularPreprocessor):
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         check_is_fitted(self, ["imputer_", "categories_", "cat_dtypes_"])
         df, dates = prepare_v2_base_frame(X)
-        num_df, cat_source = self._build_v2_tables(df, dates)
+        numeric_features, categorical_source = self._build_v2_tables(df, dates)
 
-        cat_data: dict[str, pd.Series] = {}
-        for col in self.cat_features_:
-            clean = cat_source[col].astype("string").fillna("Unknown")
-            masked = clean.where(clean.isin(self.categories_[col]), pd.NA)
-            cat_data[col] = masked.astype(self.cat_dtypes_[col])
-        cat_df = pd.DataFrame(cat_data, index=df.index)
+        categorical_data: dict[str, pd.Series] = {}
+        for column in self.cat_features_:
+            values = categorical_source[column].astype("string").fillna("Unknown")
+            is_known = values.isin(self.categories_[column])
+            values = values.where(is_known, pd.NA)
+            categorical_data[column] = values.astype(self.cat_dtypes_[column])
 
-        _, _, ordered = get_v2_feature_names()
-        return pd.concat([num_df, cat_df], axis=1)[ordered]
+        categorical_features = pd.DataFrame(categorical_data, index=df.index)
+        _, _, ordered_features = get_v2_feature_names()
+        combined_features = pd.concat([numeric_features, categorical_features], axis=1)
+        return combined_features[ordered_features]
+
 
 
 class V2CatBoostPreprocessor(_BaseV2TabularPreprocessor):
@@ -347,20 +389,23 @@ class V2CatBoostPreprocessor(_BaseV2TabularPreprocessor):
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         check_is_fitted(self, "imputer_")
         df, dates = prepare_v2_base_frame(X)
-        num_df, cat_source = self._build_v2_tables(df, dates)
+        numeric_features, categorical_source = self._build_v2_tables(df, dates)
 
-        cat_data = {
-            col: pd.Series(
-                [str(v) for v in cat_source[col].astype("string").fillna("Unknown").to_list()],
+        categorical_data: dict[str, pd.Series] = {}
+        for column in self.cat_features_:
+            values = categorical_source[column].astype("string").fillna("Unknown")
+            python_strings = [str(value) for value in values.to_list()]
+            categorical_data[column] = pd.Series(
+                python_strings,
                 index=df.index,
                 dtype=object,
             )
-            for col in self.cat_features_
-        }
-        cat_df = pd.DataFrame(cat_data, index=df.index)
+        categorical_features = pd.DataFrame(categorical_data, index=df.index)
 
-        _, _, ordered = get_v2_feature_names()
-        return pd.concat([num_df, cat_df], axis=1)[ordered]
+        _, _, ordered_features = get_v2_feature_names()
+        combined_features = pd.concat([numeric_features, categorical_features], axis=1)
+        return combined_features[ordered_features]
+
 
 
 class V2OHEPreprocessor(_BaseV2TabularPreprocessor):
@@ -371,31 +416,37 @@ class V2OHEPreprocessor(_BaseV2TabularPreprocessor):
 
     def fit(self, X: pd.DataFrame, y: Any = None) -> V2OHEPreprocessor:
         del y
-        num_df, cat_source = self._fit_numeric_and_booking(X)
-        num_cols, cat_cols, ordered = get_v2_feature_names()
-        fold_cats = list(V2_FOLD_COLUMNS)
-        other_cats = [c for c in cat_cols if c not in fold_cats]
+        numeric_features, categorical_source = self._fit_numeric_and_booking(X)
+        numeric_columns, categorical_columns, ordered_columns = get_v2_feature_names()
 
-        cat_clean = pd.DataFrame(
-            {
-                col: pd.Series(
-                    [str(v) for v in cat_source[col].astype("string").fillna("Unknown").to_list()],
-                    index=num_df.index,
-                    dtype=object,
-                )
-                for col in cat_cols
-            },
-            index=num_df.index,
+        # Agent is handled separately so rare agents can share an infrequent category.
+        fold_columns = list(V2_FOLD_COLUMNS)
+        other_categorical_columns = [
+            column for column in categorical_columns if column not in fold_columns
+        ]
+        categorical_data: dict[str, pd.Series] = {}
+        for column in categorical_columns:
+            values = categorical_source[column].astype("string").fillna("Unknown")
+            python_strings = [str(value) for value in values.to_list()]
+            categorical_data[column] = pd.Series(
+                python_strings,
+                index=numeric_features.index,
+                dtype=object,
+            )
+        categorical_features = pd.DataFrame(
+            categorical_data,
+            index=numeric_features.index,
         )
-        full_df = pd.concat([num_df, cat_clean], axis=1)[ordered]
+        full_features = pd.concat([numeric_features, categorical_features], axis=1)
+        full_features = full_features[ordered_columns]
 
         self.encoder_ = ColumnTransformer(
-            [
-                ("num", "passthrough", num_cols),
+            transformers=[
+                ("num", "passthrough", numeric_columns),
                 (
                     "cat_small",
                     OneHotEncoder(handle_unknown="ignore", sparse_output=True),
-                    other_cats,
+                    other_categorical_columns,
                 ),
                 (
                     "cat_fold",
@@ -404,32 +455,34 @@ class V2OHEPreprocessor(_BaseV2TabularPreprocessor):
                         min_frequency=self.min_frequency,
                         sparse_output=True,
                     ),
-                    fold_cats,
+                    fold_columns,
                 ),
             ]
         )
-        self.encoder_.fit(full_df)
+        self.encoder_.fit(full_features)
         return self
+
 
     def transform(self, X: pd.DataFrame) -> Any:
         check_is_fitted(self, ["imputer_", "encoder_"])
         df, dates = prepare_v2_base_frame(X)
-        num_df, cat_source = self._build_v2_tables(df, dates)
-        _, cat_cols, ordered = get_v2_feature_names()
+        numeric_features, categorical_source = self._build_v2_tables(df, dates)
 
-        cat_clean = pd.DataFrame(
-            {
-                col: pd.Series(
-                    [str(v) for v in cat_source[col].astype("string").fillna("Unknown").to_list()],
-                    index=df.index,
-                    dtype=object,
-                )
-                for col in cat_cols
-            },
-            index=df.index,
-        )
-        full_df = pd.concat([num_df, cat_clean], axis=1)[ordered]
-        return self.encoder_.transform(full_df)
+        _, categorical_columns, ordered_columns = get_v2_feature_names()
+        categorical_data: dict[str, pd.Series] = {}
+        for column in categorical_columns:
+            values = categorical_source[column].astype("string").fillna("Unknown")
+            python_strings = [str(value) for value in values.to_list()]
+            categorical_data[column] = pd.Series(
+                python_strings,
+                index=df.index,
+                dtype=object,
+            )
+        categorical_features = pd.DataFrame(categorical_data, index=df.index)
+        full_features = pd.concat([numeric_features, categorical_features], axis=1)
+        full_features = full_features[ordered_columns]
+        return self.encoder_.transform(full_features)
+
 
     def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
         del input_features
