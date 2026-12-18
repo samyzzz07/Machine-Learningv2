@@ -456,18 +456,34 @@ def build_regression_reports(report_dir: Path) -> None:
             }
         )
 
-    # Exact tracked metrics for the 8 imported mlartifacts models (matched 8/8 by MLflow run_id
-    # in colab_runs/exp1_final_promoted/reports/regression_summary.csv).
+    # Exact tracked metrics for the Chronological H2 (23f) models (matched by MLflow run_id
+    # in colab_runs/exp1_final_promoted/reports/regression_summary.csv):
+    # - 8 tuned/ensemble models (live inference + leaderboard)
+    # - 14 untuned baseline models (leaderboard only; excludes LGBM/CatBoost/HGB baselines)
     # Tuple: (stage, family, name, rmse_cv, rmse_cv_std, rmse_core_cv, rmse_holdout, mae_cv, mae_holdout, r2_holdout, train_s, run_id)
     exp1_rows = [
         ("ensemble", "voting", "MedianVotingRegressor (Ensemble)", 26.9167, 14.2942, 19.6727, 21.9683, 14.0042, 15.4493, 0.6866, 751.16, "52798c2e771d41e8bab55e55aeb9d95a"),
         ("ensemble", "voting", "TrimmedMeanVotingRegressor (Ensemble)", 27.0295, 14.1910, 19.7285, 22.5470, 13.9865, 15.9135, 0.6699, 548.97, "8c8e00501f284c81a6a907c27710a156"),
         ("ensemble", "voting", "VotingRegressor (Ensemble)", 27.1273, 14.2397, 19.8766, 21.7714, 14.1843, 15.3171, 0.6922, 753.97, "9004b90e52704edca870367bdef38d44"),
+        ("baseline", "gbdt", "DetrendedXGBRegressor (Untuned)", 27.5037, 14.4261, 20.4734, 20.6781, 14.9212, 14.6217, 0.7224, 209.94, "3ba3012aeb7d4fe6900da52f92679161"),
         ("ensemble", "blending", "WeightedBlending (Ensemble)", 27.5054, 13.9478, 20.1254, 23.6758, 14.2515, 16.8570, 0.6360, 461.41, "302ea77313e64c0f87db776c32250360"),
+        ("baseline", "gbdt", "LogXGBRegressor (Untuned)", 27.5519, 13.9472, 20.3058, 24.1200, 14.3803, 17.3208, 0.6222, 25.10, "a18b531e2757498a9ddaf113933bd7a6"),
+        ("baseline", "gbdt", "LogXGBTE100Regressor (Untuned)", 27.7654, 13.9258, 20.5352, 24.1975, 14.5411, 17.2569, 0.6198, 29.68, "8c5078ef21134ec290c2739c31385b30"),
         ("optimized", "linear", "HuberRegressor (Tuned)", 27.9614, 14.0288, 20.9180, 24.5982, 15.3713, 17.8325, 0.6071, 121.63, "4b38e748ef384542a1338a84aa2a8cd6"),
+        ("baseline", "linear", "HuberRegressor (Untuned)", 27.9614, 14.0288, 20.9180, 24.5982, 15.3713, 17.8325, 0.6071, 125.39, "787ec7b1303146a8ba50cfc3375acc47"),
+        ("baseline", "gbdt", "DetrendedXGBPHubRegressor (Untuned)", 28.0035, 14.6040, 21.1876, 20.6719, 15.3060, 14.4823, 0.7225, 211.22, "4081f9e286154c679354846e6f31ff7e"),
         ("ensemble", "stacking", "StackingRegressor (Ensemble)", 28.1322, 15.0174, 21.7597, 21.4962, 16.6048, 15.3544, 0.7000, 481.09, "915540faa96e4cb9b8597079b10a699a"),
         ("optimized", "gbdt", "XGBRegressor (Tuned)", 28.1842, 14.0822, 21.2248, 22.7730, 15.0871, 15.9420, 0.6632, 14.97, "89108a251eb14337857c58117968d4c2"),
+        ("baseline", "gbdt", "XGBRegressor (Untuned)", 28.1842, 14.0822, 21.2248, 22.7730, 15.0871, 15.9420, 0.6632, 15.36, "cdd3bdd9debc4a6d826d28544f0669e7"),
         ("optimized", "linear", "LinearSVR (Tuned)", 28.7295, 14.6638, 22.2555, 24.4959, 16.5912, 17.7328, 0.6104, 16.71, "49be4d2049c3497abb0fce6377f2d5ff"),
+        ("baseline", "linear", "LinearSVR (Untuned)", 28.7295, 14.6638, 22.2555, 24.4959, 16.5912, 17.7328, 0.6104, 16.38, "d40393e3683b46e089d0be301d79db4d"),
+        ("baseline", "linear", "Ridge (Untuned · H2)", 29.0514, 15.8409, 23.2584, 24.0590, 17.9708, 17.4903, 0.6241, 10.60, "757199d4550e40cb9dea1e029311e409"),
+        ("baseline", "forest", "RandomForestRegressor (Untuned)", 29.9418, 13.5714, 22.9728, 27.4903, 16.3949, 20.3694, 0.5093, 38.83, "ac49eec9f4be4567a5f7037c69f6c497"),
+        ("baseline", "gbdt", "TrendResidualRegressor (Untuned)", 31.1040, 13.2644, 24.0815, 26.6966, 17.9654, 19.0780, 0.5372, 86.43, "40695126d73b4c2e92963fa200a595bb"),
+        ("baseline", "neural", "MLPRegressor (Untuned)", 32.4879, 13.6811, 26.3527, 23.7546, 19.2853, 18.0453, 0.6336, 125.46, "2b5941d6342c430785d46dc177410e59"),
+        ("baseline", "linear", "ElasticNet (Untuned)", 34.2251, 11.8310, 27.6413, 35.5777, 20.9676, 25.6624, 0.1781, 11.57, "518b5b391dbd442c96a32336f7c6b7e4"),
+        ("baseline", "linear", "Lasso (Untuned)", 34.9848, 15.8187, 30.0257, 30.3556, 24.2729, 21.5827, 0.4017, 13.25, "66f9881404984fb783689f6176f75945"),
+        ("baseline", "forest", "ExtraTreesRegressor (Untuned)", 39.0865, 14.4698, 31.9767, 28.0785, 18.1115, 20.6704, 0.4881, 51.19, "a46afd7275eb4bafb61ae4bf4b74594a"),
     ]
     for stage, fam, name, rmse_cv, rmse_std, rmse_core, rmse_hold, mae_cv, mae_hold, r2_hold, train_s, rid in exp1_rows:
         records.append(
