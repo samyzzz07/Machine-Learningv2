@@ -94,41 +94,51 @@ BOOKING_TIME_COLUMNS = [
 
 
 def _sha256_file(path: Path) -> str:
+    """Return the SHA-256 checksum of a file."""
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65_536), b""):
+    with path.open("rb") as file:
+        while True:
+            chunk = file.read(65_536)
+            if not chunk:
+                break
             digest.update(chunk)
     return digest.hexdigest()
 
 
 def clean_raw_without_dedup(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Apply repository cleaning rules to raw H2 WITHOUT dropping duplicates."""
+    """Apply the repository's cleaning rules to raw H2 without deduplicating rows."""
     df = raw_df.copy()
     n_raw = len(df)
 
     missing_children = int(df["Children"].isna().sum())
-    df["Children"] = pd.to_numeric(df["Children"], errors="raise").fillna(0)
+    children = pd.to_numeric(df["Children"], errors="raise")
+    df["Children"] = children.fillna(0)
 
-    month_to_number = {calendar.month_name[m].lower(): m for m in range(1, 13)}
-    month_numbers = (
-        df["ArrivalDateMonth"].astype("string").str.strip().str.lower().map(month_to_number)
-    )
-    arrival_dates = pd.to_datetime(
-        pd.DataFrame(
-            {
-                "year": df["ArrivalDateYear"],
-                "month": month_numbers,
-                "day": df["ArrivalDateDayOfMonth"],
-            },
-            index=df.index,
-        ),
-        errors="coerce",
-    )
-    if arrival_dates.isna().any():
-        raise ValueError(f"Found {int(arrival_dates.isna().sum())} invalid arrival dates.")
+    month_to_number = {
+        calendar.month_name[month].lower(): month
+        for month in range(1, 13)
+    }
+    month_names = df["ArrivalDateMonth"].astype("string")
+    month_names = month_names.str.strip().str.lower()
+    month_numbers = month_names.map(month_to_number)
 
-    date_pos = int(df.columns.get_loc("ArrivalDateYear"))
-    df.insert(date_pos, "date", arrival_dates.dt.strftime("%Y-%m-%d"))
+    date_parts = pd.DataFrame(
+        {
+            "year": df["ArrivalDateYear"],
+            "month": month_numbers,
+            "day": df["ArrivalDateDayOfMonth"],
+        },
+        index=df.index,
+    )
+    arrival_dates = pd.to_datetime(date_parts, errors="coerce")
+    invalid_dates = int(arrival_dates.isna().sum())
+    if invalid_dates:
+        raise ValueError(f"Found {invalid_dates} invalid arrival dates.")
+
+    # Insert the combined date where ArrivalDateYear used to appear.
+    date_position = int(df.columns.get_loc("ArrivalDateYear"))
+    date_strings = arrival_dates.dt.strftime("%Y-%m-%d")
+    df.insert(date_position, "date", date_strings)
 
     columns_to_drop = [
         "Company",
@@ -139,16 +149,17 @@ def clean_raw_without_dedup(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[st
     ]
     df = df.drop(columns=columns_to_drop)
 
-    bad_rows = (
-        df["ADR"].eq(5400).fillna(False)
-        | df["Babies"].isin([9, 10]).fillna(False)
-        | df["Adults"].eq(0).fillna(False)
-    )
+    # Remove the same impossible or extreme rows as the original cleaning pipeline.
+    bad_adr = df["ADR"].eq(5400).fillna(False)
+    bad_babies = df["Babies"].isin([9, 10]).fillna(False)
+    no_adults = df["Adults"].eq(0).fillna(False)
+    bad_rows = bad_adr | bad_babies | no_adults
     n_bad_rows = int(bad_rows.sum())
     df = df.loc[~bad_rows].copy()
 
-    # Standardize missing Agent -> 0 (matching data_cleaning.py; later mapped to "No agent").
-    df["Agent"] = pd.to_numeric(df["Agent"], errors="coerce").fillna(0).astype(int)
+    # Match the repository convention: missing Agent values become zero.
+    agent_values = pd.to_numeric(df["Agent"], errors="coerce")
+    df["Agent"] = agent_values.fillna(0).astype(int)
 
     stats = {
         "n_raw": n_raw,
@@ -181,53 +192,68 @@ def build_v2_regression_dataset(
     *,
     iqr_multiplier: float | None = DEFAULT_IQR_MULTIPLIER,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Run Steps 1-4: clean/standardize, filter ADR > 0, apply 3x IQR, drop cols, collapse."""
+    """Clean the input, filter ADR, apply the IQR fence, and collapse identical profiles."""
     cleaned, stats = _prepare_cleaned_input(input_df)
 
-    # Step 2: Drop ADR <= 0 (complimentary/placeholder stays) before IQR and grouping.
-    nonpositive_mask = pd.to_numeric(cleaned[TARGET], errors="raise") <= 0
+    # Step 1: Keep paid bookings only. The zero-ADR business rule is applied at prediction time.
+    adr_values = pd.to_numeric(cleaned[TARGET], errors="raise")
+    nonpositive_mask = adr_values <= 0
     n_nonpositive_adr = int(nonpositive_mask.sum())
     paid = cleaned.loc[~nonpositive_mask].copy()
 
-    # Step 3: Apply Tukey extreme-outlier IQR filter on paid ADR (default 3.0 * IQR).
+    # Step 2: Calculate the IQR bounds using paid ADR values only.
     paid_adr = pd.to_numeric(paid[TARGET], errors="raise").astype(float)
     q1 = float(paid_adr.quantile(0.25))
     q3 = float(paid_adr.quantile(0.75))
     iqr = q3 - q1
-    if iqr_multiplier is not None:
-        if iqr_multiplier <= 0:
-            raise ValueError(f"iqr_multiplier must be positive or None, got {iqr_multiplier}.")
-        lower_bound = q1 - float(iqr_multiplier) * iqr
-        upper_bound = q3 + float(iqr_multiplier) * iqr
-        in_fence = (paid_adr >= lower_bound) & (paid_adr <= upper_bound)
-        n_iqr_removed = int((~in_fence).sum())
-        filtered = paid.loc[in_fence].copy()
-    else:
+
+    if iqr_multiplier is None:
         lower_bound = float(paid_adr.min())
         upper_bound = float(paid_adr.max())
         n_iqr_removed = 0
         filtered = paid.copy()
+    else:
+        if iqr_multiplier <= 0:
+            raise ValueError(
+                f"iqr_multiplier must be positive or None, got {iqr_multiplier}."
+            )
 
-    # Step 4: Keep only the 15 retained booking-time inputs + ADR, then collapse twins.
-    selected = filtered[BOOKING_TIME_COLUMNS + [TARGET]].copy()
+        multiplier = float(iqr_multiplier)
+        lower_bound = q1 - multiplier * iqr
+        upper_bound = q3 + multiplier * iqr
+        in_fence = (paid_adr >= lower_bound) & (paid_adr <= upper_bound)
+        n_iqr_removed = int((~in_fence).sum())
+        filtered = paid.loc[in_fence].copy()
 
-    # Ensure clean string formatting on text categoricals so identical keys always match.
-    for col in selected.columns:
-        if pd.api.types.is_object_dtype(selected[col]) or pd.api.types.is_string_dtype(
-            selected[col]
-        ):
-            selected[col] = selected[col].astype("string").str.strip()
+    # Step 3: Keep the booking-time columns and target, then standardize text values.
+    selected_columns = BOOKING_TIME_COLUMNS + [TARGET]
+    selected = filtered[selected_columns].copy()
+    for column in selected.columns:
+        is_text = (
+            pd.api.types.is_object_dtype(selected[column])
+            or pd.api.types.is_string_dtype(selected[column])
+        )
+        if is_text:
+            selected[column] = selected[column].astype("string").str.strip()
 
-    grouped = (
-        selected.groupby(BOOKING_TIME_COLUMNS, dropna=False, sort=True)[TARGET]
-        .agg(ADR="mean", _group_size="size", _n_unique_adr="nunique")
-        .reset_index()
+    # Step 4: Combine rows with identical booking-time inputs and average their ADR.
+    grouped = selected.groupby(
+        BOOKING_TIME_COLUMNS,
+        dropna=False,
+        sort=True,
+    )[TARGET].agg(
+        ADR="mean",
+        _group_size="size",
+        _n_unique_adr="nunique",
     )
+    grouped = grouped.reset_index()
+
     n_multi_adr_groups = int((grouped["_n_unique_adr"] > 1).sum())
     n_collapsed_rows = len(grouped)
     collapsed = grouped[BOOKING_TIME_COLUMNS + [TARGET]].copy()
 
-    if int(collapsed.duplicated(subset=BOOKING_TIME_COLUMNS).sum()) != 0:
+    duplicate_count = int(collapsed.duplicated(subset=BOOKING_TIME_COLUMNS).sum())
+    if duplicate_count != 0:
         raise RuntimeError("Collapsed V2 dataset still contains duplicate booking-time keys.")
 
     summary: dict[str, Any] = {
@@ -256,13 +282,16 @@ def build_v2_regression_dataset(
 
 
 def count_overlapping_profiles(train_df: pd.DataFrame, test_df: pd.DataFrame) -> int:
-    """Return number of test rows whose booking-time feature profile also appears in train."""
-    train_keys = set(train_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None))
-    return sum(
-        1
-        for row in test_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None)
-        if row in train_keys
+    """Count test profiles that also occur in the training data."""
+    train_profiles = set(
+        train_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None)
     )
+
+    overlap_count = 0
+    for profile in test_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None):
+        if profile in train_profiles:
+            overlap_count += 1
+    return overlap_count
 
 
 def split_v2_train_test(
@@ -270,8 +299,9 @@ def split_v2_train_test(
     test_size: float = 0.2,
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Step 5: Split collapsed unique-profile dataset 80/20 with verified 0% twin overlap."""
-    if int(collapsed_df.duplicated(subset=BOOKING_TIME_COLUMNS).sum()) != 0:
+    """Split unique booking profiles and confirm that train and test do not overlap."""
+    duplicate_count = int(collapsed_df.duplicated(subset=BOOKING_TIME_COLUMNS).sum())
+    if duplicate_count != 0:
         raise ValueError(
             "Input must be collapsed to unique booking-time profiles before splitting."
         )
@@ -287,19 +317,26 @@ def split_v2_train_test(
 
     overlap = count_overlapping_profiles(train_df, test_df)
     if overlap != 0:
-        raise RuntimeError(f"Expected 0 overlapping profiles across train/test, got {overlap}.")
+        raise RuntimeError(
+            f"Expected 0 overlapping profiles across train/test, got {overlap}."
+        )
     return train_df, test_df
 
 
 def _format_booking_frame(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply strictly stateless domain formatting (Agent/Children fills + string trim)."""
+    """Apply stateless formatting and keep the booking-time inputs plus ADR."""
     prepared, _ = _prepare_cleaned_input(df)
-    selected = prepared[BOOKING_TIME_COLUMNS + [TARGET]].copy()
-    for col in selected.columns:
-        if pd.api.types.is_object_dtype(selected[col]) or pd.api.types.is_string_dtype(
-            selected[col]
-        ):
-            selected[col] = selected[col].astype("string").str.strip()
+    columns_to_keep = BOOKING_TIME_COLUMNS + [TARGET]
+    selected = prepared[columns_to_keep].copy()
+
+    for column in selected.columns:
+        is_text = (
+            pd.api.types.is_object_dtype(selected[column])
+            or pd.api.types.is_string_dtype(selected[column])
+        )
+        if is_text:
+            selected[column] = selected[column].astype("string").str.strip()
+
     return selected.reset_index(drop=True)
 
 
@@ -314,38 +351,39 @@ def build_v2_zero_leakage_splits(
     leakage_mode: str = "strict",
     leakage_report_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Build strictly leak-free V2 train/test splits anchored on locked holdout indices.
+    """Build train/test data without allowing test targets to affect training preparation.
 
-    - Holdout ``test_df`` uses ``cleaned_df.iloc[test_indices]`` UNTRIMMED and UNAVERAGED
-      (keeps real ``ADR == 0`` stays and extreme high-ADR tail rows; zero target filtering).
-    - ``train_df`` uses ONLY ``cleaned_df.iloc[train_indices]``:
-        1. Drops train rows whose 15-column feature profile matches a test profile
-           (feature-only check; never reads test ``ADR``) -> 0.00% train/test twin overlap.
-        2. Drops ``ADR <= 0`` strictly on train only.
-        3. Computes Tukey's ``3.0 x IQR`` fence strictly on train paid rows only.
-        4. Collapses identical booking-time profiles by averaging ``ADR`` strictly on train.
+    The test rows remain untrimmed and unaveraged. Training rows are filtered and grouped
+    using training data only, after removing any profiles that also appear in test features.
     """
     if feature_contract not in VALID_FEATURE_CONTRACTS:
         raise ValueError(f"Unsupported feature_contract {feature_contract!r}")
     if grouping_mode not in VALID_GROUPING_MODES:
         raise ValueError(f"Unsupported grouping_mode {grouping_mode!r}")
-    if not set(train_indices).isdisjoint(set(test_indices)):
+    train_index_set = set(train_indices)
+    test_index_set = set(test_indices)
+    if not train_index_set.isdisjoint(test_index_set):
         raise ValueError("train_indices and test_indices must be strictly disjoint.")
 
-    # Step 1: Build untrimmed, unaveraged holdout test frame (stateless formatting only).
-    test_df = _format_booking_frame(cleaned_df.iloc[test_indices])
+    # Step 1: Prepare the holdout exactly as provided: no target filtering or averaging.
+    test_rows = cleaned_df.iloc[test_indices]
+    test_df = _format_booking_frame(test_rows)
 
-    # Step 2: Build training frame strictly from train_indices (never touches test ADR).
-    train_raw = _format_booking_frame(cleaned_df.iloc[train_indices])
-    test_feature_keys = set(test_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None))
-    keep_train_mask = [
-        row not in test_feature_keys
-        for row in train_raw[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None)
-    ]
-    n_train_twins_dropped_against_test = int(len(train_raw) - sum(keep_train_mask))
-    train_disjoint = train_raw.loc[keep_train_mask].reset_index(drop=True)
+    # Step 2: Prepare training rows and remove profiles also present in the test features.
+    train_rows = cleaned_df.iloc[train_indices]
+    train_raw = _format_booking_frame(train_rows)
+    test_profiles = set(
+        test_df[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None)
+    )
 
-    # Step 3: Apply ADR > 0, train-only 3.0x IQR, and train-only twin collapsing.
+    keep_train_rows = []
+    for profile in train_raw[BOOKING_TIME_COLUMNS].itertuples(index=False, name=None):
+        keep_train_rows.append(profile not in test_profiles)
+
+    n_train_twins_dropped = len(train_raw) - sum(keep_train_rows)
+    train_disjoint = train_raw.loc[keep_train_rows].reset_index(drop=True)
+
+    # Step 3: Filter ADR, apply the IQR fence, and collapse profiles using train only.
     train_df, train_summary = build_v2_regression_dataset(
         train_disjoint,
         iqr_multiplier=iqr_multiplier,
@@ -372,20 +410,21 @@ def build_v2_zero_leakage_splits(
         write_leakage_report(leakage_audit, leakage_report_dir)
 
     test_adr = pd.to_numeric(test_df[TARGET], errors="raise").astype(float)
-    upper_fence = float(train_summary["iqr_upper_bound"])
+    train_iqr_upper_bound = float(train_summary["iqr_upper_bound"])
+
     summary: dict[str, Any] = {
         "protocol": "v1_anchored_zero_preprocessing_leakage",
         "train_only_target_filtering": True,
         "test_untrimmed_and_unaveraged": True,
         "v1_train_rows_input": len(train_indices),
         "v1_test_rows_input": len(test_indices),
-        "n_train_rows_removed_matching_test_profiles": n_train_twins_dropped_against_test,
+        "n_train_rows_removed_matching_test_profiles": n_train_twins_dropped,
         "train_summary": train_summary,
         "test_summary": {
             "n_rows": len(test_df),
             "n_nonpositive_adr": int((test_adr <= 0).sum()),
             "n_paid_adr": int((test_adr > 0).sum()),
-            "n_above_train_iqr_upper_bound": int((test_adr > upper_fence).sum()),
+            "n_above_train_iqr_upper_bound": int((test_adr > train_iqr_upper_bound).sum()),
             "adr_min": round(float(test_adr.min()), 4),
             "adr_median": round(float(test_adr.median()), 4),
             "adr_mean": round(float(test_adr.mean()), 4),

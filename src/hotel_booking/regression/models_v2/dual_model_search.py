@@ -669,7 +669,7 @@ def build_pipeline_from_registry(
     registry: dict[str, ModelSpec] | None = None,
     feature_contract: str = "v2",
 ) -> Pipeline:
-    """Instantiate a fresh (preprocessor + estimator) Pipeline from the registry."""
+    """Instantiate a fresh (preprocessor + estimator) Pipeline from ``MODEL_REGISTRY``."""
     resolved_reg = registry if registry is not None else get_model_registry(include_extended=True)
     spec = resolved_reg[model_key]
     merged_params = {**spec.fixed_params, **(tuned_params or {})}
@@ -797,32 +797,38 @@ def _precompute_all_fold_views(
         if "native_cat" in needed_kinds:
             prep = build_preprocessor_for_contract("native_cat", feature_contract=feature_contract)
             prep.fit(X_tr)
-            views["native_cat"].append((prep.transform(X_tr), y_tr, prep.transform(X_val), y_val))
+            X_tr_ready = prep.transform(X_tr)
+            X_val_ready = prep.transform(X_val)
+            views["native_cat"].append((X_tr_ready, y_tr, X_val_ready, y_val))
         if "catboost" in needed_kinds:
             prep = build_preprocessor_for_contract("catboost", feature_contract=feature_contract)
             prep.fit(X_tr)
-            X_tr_cb = prep.transform(X_tr)
-            X_val_cb = prep.transform(X_val)
+            X_tr_ready = prep.transform(X_tr)
+            X_val_ready = prep.transform(X_val)
             cb_cats = (
                 list(V2_CATEGORICAL_FEATURES)
                 if feature_contract == "v2"
                 else list(getattr(prep, "cat_cols_", V2_CATEGORICAL_FEATURES))
             )
-            tr_pool = Pool(X_tr_cb, y_tr, cat_features=cb_cats)
-            val_pool = Pool(X_val_cb, cat_features=cb_cats)
+            tr_pool = Pool(X_tr_ready, y_tr, cat_features=cb_cats)
+            val_pool = Pool(X_val_ready, cat_features=cb_cats)
             views["catboost"].append((tr_pool, y_tr, val_pool, y_val))
         if "ohe" in needed_kinds:
             prep = build_preprocessor_for_contract(
                 "ohe", feature_contract=feature_contract, min_frequency=10
             )
             prep.fit(X_tr)
-            views["ohe"].append((prep.transform(X_tr), y_tr, prep.transform(X_val), y_val))
+            X_tr_ready = prep.transform(X_tr)
+            X_val_ready = prep.transform(X_val)
+            views["ohe"].append((X_tr_ready, y_tr, X_val_ready, y_val))
         if "scaled_ohe" in needed_kinds:
             prep = build_preprocessor_for_contract(
                 "scaled_ohe", feature_contract=feature_contract, min_frequency=10
             )
             prep.fit(X_tr)
-            views["scaled_ohe"].append((prep.transform(X_tr), y_tr, prep.transform(X_val), y_val))
+            X_tr_ready = prep.transform(X_tr)
+            X_val_ready = prep.transform(X_val)
+            views["scaled_ohe"].append((X_tr_ready, y_tr, X_val_ready, y_val))
         if "raw_wrapper" in needed_kinds:
             views["raw_wrapper"].append((X_tr, y_tr, X_val, y_val))
     return views, folds
@@ -835,14 +841,13 @@ def select_top_distinct_feasible_models(
     registry: dict[str, ModelSpec] | None = None,
     primary_metric: str = "rmse",
 ) -> list[dict[str, Any]]:
-    """Return the best feasible trial for each distinct model family."""
+    """Return the best feasible trial for each distinct model family, ordered by Val RMSE."""
     resolved_reg = registry if registry is not None else get_model_registry(include_extended=True)
     score_attr = "val_mae" if primary_metric == "mae" else "val_rmse"
     best_per_model: dict[str, dict[str, Any]] = {}
     for t in trials:
-        if t.state != optuna.trial.TrialState.COMPLETE:
-            continue
-        if not t.user_attrs.get("feasible", False):
+        # Ignore unfinished trials and trials that break the gap constraint.
+        if t.state != optuna.trial.TrialState.COMPLETE or not t.user_attrs.get("feasible", False):
             continue
         model_key = str(t.user_attrs["model_key"])
         val_rmse = float(t.user_attrs["val_rmse"])
@@ -885,7 +890,7 @@ def _verify_top_models_and_ensemble_5fold(
     feature_contract: str = "v2",
     min_train_checkout_days: int = 365,
 ) -> dict[str, Any]:
-    """Evaluate top feasible models + their equal-weight ensemble on full CV."""
+    """Evaluate top feasible models + their equal-weight ensemble on full 5-fold CV."""
     if not top_models:
         return {"individual_models": {}, "equal_ensemble": None}
 
@@ -925,7 +930,8 @@ def _verify_top_models_and_ensemble_5fold(
                 entry["params"],
                 registry=resolved_reg,
                 feature_contract=feature_contract,
-            ).fit(X_tr, y_tr)
+            )
+            pipe.fit(X_tr, y_tr)
             p_tr = np.asarray(pipe.predict(X_tr), dtype=float)
             p_val = np.asarray(pipe.predict(X_val), dtype=float)
             fold_tr_preds.append(p_tr)
@@ -1018,7 +1024,7 @@ def run_dual_model_search_cv(
     leakage_report_dir: Path | None = None,
     min_train_checkout_days: int = 365,
 ) -> dict[str, Any]:
-    """Run constrained dual search (|Val - Train| / Val <= max_rel_gap)."""
+    """Run constrained dual search (model + hyperparameters, |Val - Train| / Val <= max_rel_gap)."""
     if primary_metric not in ("rmse", "mae"):
         raise ValueError(
             f"Unsupported primary_metric {primary_metric!r}; expected 'rmse' or 'mae'."
@@ -1071,8 +1077,8 @@ def run_dual_model_search_cv(
         if spec.preprocessor_kind == "raw_wrapper" and feature_contract == "source":
             merged.setdefault("feature_contract", "source")
 
-        tr_rmses: list[float] = []
-        val_rmses: list[float] = []
+        tr_scores: list[float] = []
+        val_scores: list[float] = []
         tr_maes: list[float] = []
         val_maes: list[float] = []
         for X_tr_f, y_tr_f, X_val_f, y_val_f in fold_views[spec.preprocessor_kind]:
@@ -1085,13 +1091,13 @@ def run_dual_model_search_cv(
                 est.fit(X_tr_f, y_tr_f)
                 p_tr = np.asarray(est.predict(X_tr_f), dtype=float)
                 p_val = np.asarray(est.predict(X_val_f), dtype=float)
-            tr_rmses.append(float(root_mean_squared_error(y_tr_f, p_tr)))
-            val_rmses.append(float(root_mean_squared_error(y_val_f, p_val)))
+            tr_scores.append(float(root_mean_squared_error(y_tr_f, p_tr)))
+            val_scores.append(float(root_mean_squared_error(y_val_f, p_val)))
             tr_maes.append(float(mean_absolute_error(y_tr_f, p_tr)))
             val_maes.append(float(mean_absolute_error(y_val_f, p_val)))
 
-        tr_mean = float(np.mean(tr_rmses))
-        val_mean = float(np.mean(val_rmses))
+        tr_mean = float(np.mean(tr_scores))
+        val_mean = float(np.mean(val_scores))
         tr_mae_mean = float(np.mean(tr_maes))
         val_mae_mean = float(np.mean(val_maes))
 
@@ -1126,6 +1132,7 @@ def run_dual_model_search_cv(
         sampler=optuna.samplers.TPESampler(seed=random_state),
     )
 
+    # Enqueue 1 well-regularized seed trial per model so every family starts explored.
     for key in active_keys[:n_trials]:
         study.enqueue_trial(dict(full_registry[key].seed_trial))
 
