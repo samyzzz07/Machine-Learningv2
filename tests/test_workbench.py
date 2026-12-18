@@ -157,11 +157,15 @@ def test_clustering_local_models_discovery_and_inference() -> None:
     with pytest.raises(ModelLoadError):
         service.load("best_hdbscan_model")
 
-    # Multi-model clustering comparison
-    comp = service.compare(["gmm_optuna_model", "kmeans_optuna_model", "emeans_optuna_model"], payload)
+    # Multi-model clustering comparison: agreement uses segment profile name, not raw cluster ID
+    comp = service.compare(["gmm_2d_model", "kmeans_2d_model", "emeans_2d_model"], payload)
     assert all(r.ok for r in comp)
+    assert len({r.prediction for r in comp}) > 1  # different numeric cluster IDs across models
     summary = summarize_results(comp)
     assert summary["n_models"] == 3
+    assert summary["modal_count"] == 3
+    assert summary["unique_profiles"] == 1
+    assert summary["modal_profile"] == comp[0].metadata["persona"]
 
 
 def test_regression_local_models_discovery_and_inference() -> None:
