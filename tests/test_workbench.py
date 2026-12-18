@@ -148,6 +148,41 @@ def test_clustering_local_models_discovery_and_inference() -> None:
     assert summary["n_models"] == 3
 
 
+def test_regression_local_models_discovery_and_inference() -> None:
+    hgbr_path = PROJECT_ROOT / "outputs" / "models" / "regression" / "hgbr_tuned.joblib"
+    if not hgbr_path.is_file():
+        pytest.skip("Local regression hgbr_tuned.joblib artifact not installed")
+
+    service = InferenceService()
+    artifacts = service.list_artifacts("regression")
+    assert len(artifacts) >= 1
+
+    payload = _sample_booking("regression")
+    res = service.predict("hgbr_tuned", payload)
+    assert res.ok, res.error
+    assert isinstance(res.prediction, float)
+    assert res.prediction > 0.0
+
+    # Hybrid zero-ADR business rule should route Complementary stays to 0.0
+    comp = dict(payload)
+    comp["MarketSegment"] = "Complementary"
+    zero_res = service.predict("hgbr_tuned", comp)
+    assert zero_res.ok
+    assert zero_res.prediction == 0.0
+
+    # Appended tuned models from mlartifacts (LinearSVR & HuberRegressor) + multi-model compare
+    if (PROJECT_ROOT / "outputs" / "models" / "regression" / "regression_LinearSVR_tuned.joblib").is_file():
+        shared = service.get_shared_schema(
+            ["hgbr_tuned", "regression_LinearSVR_tuned", "regression_HuberRegressor_tuned"]
+        )
+        shared_payload = next(iter(shared.sample_presets().values()))
+        comp_res = service.compare(
+            ["hgbr_tuned", "regression_LinearSVR_tuned", "regression_HuberRegressor_tuned"],
+            shared_payload,
+        )
+        assert all(r.ok for r in comp_res), [(r.model_id, r.error) for r in comp_res if not r.ok]
+
+
 def test_demo_artifacts_cover_all_tasks() -> None:
     for task in ("regression", "classification", "clustering"):
         arts = demo_artifacts(task)

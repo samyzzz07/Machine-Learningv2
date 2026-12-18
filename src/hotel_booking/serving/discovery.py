@@ -76,6 +76,26 @@ _CLUSTERING_CATALOG: dict[str, tuple[str, str, str, bool]] = {
     "best_hdbscan_model": ("HDBSCAN (Fit-Only Baseline)", "baseline", "hdbscan", False),
 }
 
+_REGRESSION_CATALOG: dict[str, tuple[str, str, str, bool]] = {
+    # stem -> (display_name, stage, family, requires_catboost)
+    "regression_v2_final_ensemble": ("V2FinalEnsemble (HGBR+CB+LGBM)", "ensemble", "stacking", True),
+    "regression_StackingRegressor_ensemble": ("StackingRegressor (Ensemble)", "ensemble", "stacking", False),
+    "regression_WeightedBlending_ensemble": ("WeightedBlending (Ensemble)", "ensemble", "blending", False),
+    "regression_MedianVotingRegressor_ensemble": ("MedianVotingRegressor (Ensemble)", "ensemble", "voting", False),
+    "regression_TrimmedMeanVotingRegressor_ensemble": ("TrimmedMeanVotingRegressor (Ensemble)", "ensemble", "voting", False),
+    "regression_VotingRegressor_ensemble": ("VotingRegressor (Ensemble)", "ensemble", "voting", False),
+    "catboost_tuned": ("CatBoost (Tuned)", "optimized", "gbdt", True),
+    "hgbr_tuned": ("HistGradientBoosting (Tuned)", "optimized", "gbdt", False),
+    "lightgbm_tuned": ("LightGBM (Tuned)", "optimized", "gbdt", False),
+    "regression_XGBRegressor_tuned": ("XGBRegressor (Tuned)", "optimized", "gbdt", False),
+    "regression_HuberRegressor_tuned": ("HuberRegressor (Tuned)", "optimized", "linear", False),
+    "regression_LinearSVR_tuned": ("LinearSVR (Tuned)", "optimized", "linear", False),
+    "xgboost_baseline": ("XGBoost (Untuned)", "baseline", "gbdt", False),
+    "lightgbm_baseline": ("LightGBM (Untuned)", "baseline", "gbdt", False),
+    "hgbr_baseline": ("HistGradientBoosting (Untuned)", "baseline", "gbdt", False),
+    "ridge_baseline": ("Ridge (Untuned Baseline)", "baseline", "linear", False),
+}
+
 
 # ---------------------------------------------------------------------------
 # Filename & path parsing
@@ -110,7 +130,10 @@ def parse_artifact_filename(path: Path) -> tuple[str | None, str, str]:
         return "clustering", stem, "custom"
 
     # 3. Regression native layout: outputs/models/regression/*.{joblib,pkl}
-    if "regression" in parts_lower:
+    if "regression" in parts_lower or stem in _REGRESSION_CATALOG:
+        if stem in _REGRESSION_CATALOG:
+            name, stage, _, _ = _REGRESSION_CATALOG[stem]
+            return "regression", name, stage
         tokens = stem.split("_")
         if tokens and tokens[0].lower() == "regression":
             tokens = tokens[1:]
@@ -307,6 +330,12 @@ def discover_artifacts(
             _, _, family, supports_predict = _CLUSTERING_CATALOG[path.stem]
             extra.setdefault("model_family", family)
             extra["supports_live_predict"] = supports_predict
+
+        if parsed_task == "regression" and path.stem in _REGRESSION_CATALOG:
+            _, _, family, requires_catboost = _REGRESSION_CATALOG[path.stem]
+            extra.setdefault("model_family", family)
+            if requires_catboost:
+                extra["requires_catboost"] = True
 
         threshold = meta.pop("decision_threshold", None)
         if parsed_task == "classification" and threshold is None:

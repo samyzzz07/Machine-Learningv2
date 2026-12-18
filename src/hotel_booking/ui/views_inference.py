@@ -29,6 +29,7 @@ from hotel_booking.ui.thinking_orb import render_thinking_orb
 from hotel_booking.utils.paths import PROJECT_ROOT
 
 _TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
+_CATBOOST_AVAILABLE = importlib.util.find_spec("catboost") is not None
 
 
 def format_artifact_option(artifact: ModelArtifact) -> str:
@@ -36,25 +37,38 @@ def format_artifact_option(artifact: ModelArtifact) -> str:
     label = artifact.label()
     if artifact.extra_metadata.get("requires_torch") and not _TORCH_AVAILABLE:
         label += " · requires PyTorch"
+    elif artifact.extra_metadata.get("requires_catboost") and not _CATBOOST_AVAILABLE:
+        label += " · requires CatBoost"
     elif artifact.extra_metadata.get("supports_live_predict") is False:
         label += " · fit-only"
     return label
 
 
 def _sync_widget_state(task: str, schema: InputSchema, payload: dict[str, Any]) -> None:
-    st.session_state[f"inf_payload_{task}"] = dict(payload)
-    st.session_state[f"inf_json_{task}"] = json.dumps(payload, indent=2)
+    aligned = {spec.name: payload.get(spec.name, spec.default) for spec in schema.features}
+    memory_key = f"inf_memory_{task}"
+    memory = dict(st.session_state.get(memory_key, {}))
+    memory.update(aligned)
+    st.session_state[memory_key] = memory
+    st.session_state[f"inf_payload_{task}"] = aligned
+    st.session_state[f"inf_json_{task}"] = json.dumps(aligned, indent=2)
     for spec in schema.features:
-        val = payload.get(spec.name, spec.default)
+        val = aligned[spec.name]
         key = f"fld_{task}_{spec.name}"
         if spec.dtype == "categorical":
             st.session_state[key] = "" if val is None else str(val)
         elif spec.dtype == "binary":
-            st.session_state[key] = int(val or 0)
+            st.session_state[key] = 1 if int(val or 0) else 0
         elif spec.dtype == "int":
-            st.session_state[key] = int(val) if val is not None else 0
+            min_v = int(spec.min_value) if spec.min_value is not None else 0
+            max_v = int(spec.max_value) if spec.max_value is not None else 10000
+            cur = int(val) if val is not None else min_v
+            st.session_state[key] = max(min_v, min(max_v, cur))
         else:
-            st.session_state[key] = float(val) if val is not None else 0.0
+            min_f = float(spec.min_value) if spec.min_value is not None else 0.0
+            max_f = float(spec.max_value) if spec.max_value is not None else 10000.0
+            cur_f = float(val) if val is not None else min_f
+            st.session_state[key] = max(min_f, min(max_f, cur_f))
 
 
 def _render_feature_input(task: str, spec: FeatureSpec, current_value: Any) -> Any:
@@ -490,9 +504,25 @@ def render_inference_view(
 
     payload_key = f"inf_payload_{task}"
     json_key = f"inf_json_{task}"
+    memory_key = f"inf_memory_{task}"
+    first_preset = next(iter(schema.sample_presets().values()), schema.default_payload())
     if payload_key not in st.session_state:
-        first_preset = next(iter(schema.sample_presets().values()), schema.default_payload())
         _sync_widget_state(task, schema, first_preset)
+    else:
+        existing_payload = dict(st.session_state[payload_key])
+        if set(existing_payload.keys()) != set(schema.feature_names):
+            memory = dict(st.session_state.get(memory_key, {}))
+            memory.update(existing_payload)
+            st.session_state[memory_key] = memory
+            aligned_payload: dict[str, Any] = {}
+            for k in schema.feature_names:
+                if k in existing_payload:
+                    aligned_payload[k] = existing_payload[k]
+                elif k in memory:
+                    aligned_payload[k] = memory[k]
+                else:
+                    aligned_payload[k] = first_preset.get(k, schema.feature(k).default)
+            _sync_widget_state(task, schema, aligned_payload)
 
     intake_mode = st.radio(
         "Input method",
@@ -541,6 +571,7 @@ def render_inference_view(
                 if st.button(label, help=name, key=f"preset_{task}_{idx}"):
                     _sync_widget_state(task, schema, vals)
             if st.button("Reset", key=f"preset_reset_{task}"):
+                st.session_state.pop(memory_key, None)
                 _sync_widget_state(task, schema, schema.default_payload())
 
         errors: list[str] = []
@@ -560,21 +591,24 @@ def render_inference_view(
                 coerced, errors = schema.validate_payload(schema.default_payload() | parsed)
                 if not errors:
                     st.session_state[payload_key] = dict(coerced)
+                    st.session_state.setdefault(memory_key, {}).update(coerced)
             except (ValueError, OverflowError, RecursionError) as exc:
                 errors = [f"JSON parse error: {exc}"]
                 coerced = {}
         else:
-            candidate_payload = dict(st.session_state[payload_key])
+            current_payload = st.session_state[payload_key]
+            candidate_payload: dict[str, Any] = {}
             for idx, (group_name, specs) in enumerate(schema.grouped_features().items()):
                 with st.expander(group_name, expanded=idx == 0):
                     cols = st.columns(2)
                     for i, spec in enumerate(specs):
                         with cols[i % 2]:
                             candidate_payload[spec.name] = _render_feature_input(
-                                task, spec, candidate_payload.get(spec.name, spec.default)
+                                task, spec, current_payload.get(spec.name, spec.default)
                             )
             st.session_state[payload_key] = candidate_payload
             st.session_state[json_key] = json.dumps(candidate_payload, indent=2)
+            st.session_state.setdefault(memory_key, {}).update(candidate_payload)
             coerced, errors = schema.validate_payload(candidate_payload)
 
     with col_out:

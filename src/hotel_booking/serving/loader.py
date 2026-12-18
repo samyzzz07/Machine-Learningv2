@@ -323,19 +323,23 @@ class _ClusteringArtifactAdapter:
 
 
 class _RegressionV2Adapter:
-    """Adapter for ``V2FinalEnsemble`` (or regression pipelines requiring ``date``)."""
+    """Adapter for V2 regression pipelines and ``V2FinalEnsemble`` (15-col schema + zero rule)."""
 
     def __init__(self, estimator: Any, *, apply_zero_rule: bool = True) -> None:
         self.estimator = estimator
         self.apply_zero_rule = apply_zero_rule
 
     def _prepare(self, raw_df: pd.DataFrame) -> pd.DataFrame:
+        from hotel_booking.regression.preprocessing_v2 import V2_REQUIRED_RAW_COLUMNS
+
         df = raw_df.copy()
         if "date" not in df.columns:
             df["date"] = _build_date_series(df)
         if "Agent" in df.columns:
             df["Agent"] = _coerce_numeric_agent(df["Agent"])
-        return df
+        # Drop UI date-part columns (ArrivalDateYear/Month/DayOfMonth) so V2 leakage
+        # validation receives the exact 15 booking-time columns it expects.
+        return df.loc[:, V2_REQUIRED_RAW_COLUMNS].copy()
 
     def predict(self, raw_df: pd.DataFrame) -> np.ndarray:
         df = self._prepare(raw_df)
@@ -351,12 +355,79 @@ class _RegressionV2Adapter:
         return None
 
 
+def _is_v2_regression_estimator(obj: Any) -> bool:
+    """Detect ``V2FinalEnsemble`` or any sklearn pipeline using a V2 regression preprocessor."""
+    if type(obj).__name__ == "V2FinalEnsemble":
+        return True
+    for node in _walk(obj):
+        cls_name = type(node).__name__
+        mod_name = getattr(type(node), "__module__", "")
+        if cls_name.startswith("V2") or "regression.preprocessing_v2" in mod_name:
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Unpickling shims & schema extraction
 # ---------------------------------------------------------------------------
 
 
+def _patch_unpickled_estimator(obj: Any) -> Any:
+    """Restore compatibility attributes for pipelines pickled on earlier sklearn/repo versions."""
+    from sklearn.impute import SimpleImputer
+
+    for node in _walk(obj):
+        if isinstance(node, SimpleImputer) and not hasattr(node, "_fill_dtype"):
+            stats = getattr(node, "statistics_", None)
+            if stats is not None:
+                node._fill_dtype = getattr(node, "_fit_dtype", np.asarray(stats).dtype)
+        if type(node).__name__ == "FeatureEngineeringTransformer" and not hasattr(
+            node, "include_interactions"
+        ):
+            node.include_interactions = False
+    return obj
+
+
+def _install_xgboost_unpickle_shim() -> None:
+    """Fall back to loading the embedded ``Model`` UBJSON payload if cross-OS unserialize fails."""
+    try:
+        import ctypes
+
+        from xgboost.core import _LIB, Booster, _check_call
+    except Exception:
+        return
+    if getattr(Booster.__setstate__, "_hb_compat_patched", False):
+        return
+
+    orig_setstate = Booster.__setstate__
+    marker = b"L\x00\x00\x00\x00\x00\x00\x00\x05Model{"
+
+    def _compat_setstate(self: Any, state: dict[str, Any]) -> None:
+        try:
+            orig_setstate(self, state)
+        except Exception:
+            buf = state.get("handle")
+            if buf is None:
+                raise
+            raw = bytes(buf)
+            idx = raw.find(marker)
+            if idx == -1 or not raw.endswith(b"}"):
+                raise
+            model_ubj = bytearray(raw[idx + len(marker) - 1 : -1])
+            handle = ctypes.c_void_p()
+            _check_call(_LIB.XGBoosterCreate(None, 0, ctypes.byref(handle)))
+            self.handle = handle
+            self.load_model(model_ubj)
+            for key, value in state.items():
+                if key != "handle":
+                    setattr(self, key, value)
+
+    _compat_setstate._hb_compat_patched = True  # type: ignore[attr-defined]
+    Booster.__setstate__ = _compat_setstate
+
+
 def _install_sklearn_unpickle_shims() -> None:
+    _install_xgboost_unpickle_shim()
     try:
         import sklearn.compose._column_transformer as column_transformer
     except Exception:
@@ -382,9 +453,9 @@ def _children(obj: Any) -> list[Any]:
                     found.append(est)
             if found and attr == "estimators_":
                 break
-    for attr in ("pipeline", "model", "estimator", "final_estimator_"):
+    for attr in ("pipeline", "model", "estimator", "estimator_", "final_estimator_", "stage1_", "stage2_"):
         inner = getattr(obj, attr, None)
-        if inner is not None and hasattr(inner, "fit") and not isinstance(inner, type):
+        if inner is not None and (hasattr(inner, "fit") or hasattr(inner, "predict")) and not isinstance(inner, type):
             found.append(inner)
     if hasattr(obj, "transformers_"):
         found.extend(t for _, t, _ in obj.transformers_ if hasattr(t, "fit"))
@@ -399,6 +470,23 @@ def _walk(obj: Any, _seen: set[int] | None = None):
     yield obj
     for child in _children(obj):
         yield from _walk(child, seen)
+
+
+def _first_feature_names(estimator: Any) -> list[str] | None:
+    """Recursively locate raw ``feature_names_in_`` on pipelines or bare ensembles."""
+    names = getattr(estimator, "feature_names_in_", None)
+    if names is not None and len(names):
+        return [str(n) for n in names]
+    if hasattr(estimator, "steps") and estimator.steps:
+        first = estimator.steps[0][1]
+        names = getattr(first, "feature_names_in_", None)
+        if names is not None and len(names):
+            return [str(n) for n in names]
+    for child in _children(estimator):
+        nested = _first_feature_names(child)
+        if nested:
+            return nested
+    return None
 
 
 def _column_facts(estimator: Any) -> tuple[dict[str, str], dict[str, Any], dict[str, list[str]]]:
@@ -559,8 +647,8 @@ def extract_schema(estimator: Any, artifact: ModelArtifact | None = None) -> Inp
             raw_feature_names=cols,
         )
 
-    # Generic sklearn pipeline
-    names = getattr(estimator, "feature_names_in_", None)
+    # Generic sklearn pipeline or bare ensemble
+    names = _first_feature_names(estimator)
     raw_names = [str(n) for n in names] if names is not None and len(names) else None
     dtypes, defaults, categories = _column_facts(estimator)
     if not raw_names:
@@ -699,7 +787,12 @@ def load_model(artifact: ModelArtifact | Path | str, *, probe: bool = True) -> L
             if "torch" in str(missing_mod).lower():
                 raise ModelLoadError(
                     f"{artifact.model_name} requires PyTorch (`torch`), which is not installed in this Python environment.",
-                    "Install PyTorch (`pip install torch`) or select one of the 28 ready-to-run scikit-learn classifiers (HGB, RF, LR, SVM) from the dropdown.",
+                    "Install PyTorch (`pip install torch`) or select one of the ready-to-run scikit-learn classifiers (HGB, RF, LR, SVM) from the dropdown.",
+                ) from exc
+            if "catboost" in str(missing_mod).lower():
+                raise ModelLoadError(
+                    f"{artifact.model_name} requires CatBoost (`catboost`), which is not installed in this Python 3.15 environment.",
+                    "Select HistGradientBoosting (Tuned) or LightGBM (Tuned) from the dropdown, or run the workbench in a Python 3.13/3.14 environment with CatBoost.",
                 ) from exc
             raise ModelLoadError(
                 f"Could not unpickle {path.name}: missing dependency `{missing_mod}`.",
@@ -736,7 +829,7 @@ def load_model(artifact: ModelArtifact | Path | str, *, probe: bool = True) -> L
             inner = raw_obj.get("pipeline") or raw_obj.get("model")
         else:
             inner = raw_obj
-        if type(inner).__name__ == "V2FinalEnsemble":
+        if _is_v2_regression_estimator(inner):
             estimator = _RegressionV2Adapter(inner, apply_zero_rule=True)
         elif hasattr(inner, "predict"):
             estimator = inner
@@ -749,6 +842,7 @@ def load_model(artifact: ModelArtifact | Path | str, *, probe: bool = True) -> L
         estimator = raw_obj
         score_kind = "probability" if artifact.task == "classification" else "value"
 
+    _patch_unpickled_estimator(estimator)
     schema = extract_schema(estimator, artifact)
     loaded = LoadedModel(
         artifact=artifact,

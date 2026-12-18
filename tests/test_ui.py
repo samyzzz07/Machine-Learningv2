@@ -78,3 +78,56 @@ def test_streamlit_app_renders_all_views_and_inference_dropdown() -> None:
     # Switch to Dataset Health & EDA
     at.sidebar.radio(key="sidebar_view").set_value("Dataset Health & EDA").run()
     assert not at.exception
+
+
+def test_switching_between_wide_and_narrow_regression_schemas_prunes_extra_fields() -> None:
+    """Switching from a 23-feature model back to a 17-feature V2 model must not leave stale keys."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(PROJECT_ROOT / "app.py", default_timeout=30)
+    at.run()
+    assert not at.exception
+
+    # Open Live Inference on regression (starts on a 17-feature V2 model)
+    at.sidebar.radio(key="sidebar_task").set_value("regression").run()
+    at.sidebar.radio(key="sidebar_view").set_value("Live Inference").run()
+    assert not at.exception
+
+    picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    narrow_id = next((opt for opt in picker.options if "HistGradientBoosting" in opt), None)
+    wide_id = next(
+        (opt for opt in picker.options if "LinearSVR" in opt or "HuberRegressor" in opt),
+        None,
+    )
+    if narrow_id is None or wide_id is None:
+        pytest.skip("Both narrow (17-col) and wide (23-col) regression artifacts are required.")
+
+    # Select narrow -> wide (23 features) -> narrow (17 features) in Guided Form
+    picker.set_value(narrow_id).run()
+    assert not at.exception
+    assert not at.error
+
+    picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    picker.set_value(wide_id).run()
+    assert not at.exception
+    assert not at.error
+    assert len(at.session_state["inf_payload_regression"]) > 17
+
+    picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    picker.set_value(narrow_id).run()
+    assert not at.exception
+    assert not at.error, f"Unexpected validation errors after switching back: {[e.value for e in at.error]}"
+    assert len(at.session_state["inf_payload_regression"]) == 17
+
+    # Repeat wide -> narrow transition in Raw JSON mode to verify inf_json_regression is pruned too
+    at.radio(key="intake_mode_regression").set_value("Raw JSON").run()
+    picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    picker.set_value(wide_id).run()
+    assert not at.exception
+    assert not at.error
+
+    picker = next(sb for sb in at.selectbox if sb.label == "Model to use")
+    picker.set_value(narrow_id).run()
+    assert not at.exception
+    assert not at.error, f"Unexpected Raw JSON errors after switching back: {[e.value for e in at.error]}"
+    assert len(at.session_state["inf_payload_regression"]) == 17

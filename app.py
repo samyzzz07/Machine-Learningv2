@@ -39,6 +39,7 @@ VIEW_OPTIONS: tuple[str, ...] = (
     "Dataset Health & EDA",
 )
 _TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
+_CATBOOST_AVAILABLE = importlib.util.find_spec("catboost") is not None
 
 
 @st.cache_resource
@@ -48,12 +49,13 @@ def _get_service(artifact_dir_override: str, demo_mode: bool) -> InferenceServic
 
 
 def _default_runnable_ids(pool: list[ModelArtifact]) -> list[str]:
-    """Prefer immediately runnable models (e.g. skip torch-only or fit-only as defaults)."""
+    """Prefer immediately runnable models (skip missing optional runtime deps or fit-only)."""
     runnable = [
         a.model_id
         for a in pool
         if a.extra_metadata.get("supports_live_predict", True)
         and (_TORCH_AVAILABLE or not a.extra_metadata.get("requires_torch"))
+        and (_CATBOOST_AVAILABLE or not a.extra_metadata.get("requires_catboost"))
     ]
     return runnable if runnable else [a.model_id for a in pool]
 
